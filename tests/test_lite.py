@@ -2,8 +2,9 @@ import json, os, shutil, sys, tempfile, threading, time, unittest
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "app" / "program")]
+from unittest import mock
 import io, urllib.error, urllib.request, zipfile
-import addons, engine, fakes, game7d, phone, store, tikfinity
+import addons, engine, fakes, game7d, packages, phone, store, tikfinity
 
 
 def until(check, seconds=8):
@@ -87,7 +88,83 @@ class Counting(Base):
         self.e.act("look", {"do": "try", "code": "Sure!\n```html\n<!doctype html><p>/overlay/state</p></html>\n```\nEnjoy"})
         self.assertEqual(look.page(), first); self.assertEqual(look.page(True), "<!doctype html><p>/overlay/state</p></html>")
         before = look.revision; self.e.act("look", {"do": "use"}); self.assertNotEqual(look.revision, before); self.assertIn("<p>", look.page())
-        self.e.act("look", {"do": "original"}); self.assertEqual(look.page(), first)
+        mine = look.current(); self.e.act("look", {"do": "choose", "id": ""}); self.assertEqual(look.page(), first)
+        self.e.act("look", {"do": "choose", "id": mine}); self.e.update_settings({"profile": "seven"}); self.assertEqual(look.page(), first)
+        self.e.act("look", {"do": "choose", "id": "@clean"}); self.assertIn("border-radius:16px", look.page())
+        self.e.update_settings({"profile": "general"}); self.assertIn("<p>", look.page()); self.e.act("look", {"do": "remove", "id": mine}); self.assertEqual(look.page(), first)
+
+    def test_look_from_before_designs_is_kept(self):
+        (self.folder / "overlay-custom.html").write_text("<html>old look /overlay/state</html>"); (self.folder / "settings.json").unlink(missing_ok=True)
+        again = engine.Engine(self.folder)
+        for profile in ("general", "seven"): again.update_settings({"profile": profile}); self.assertIn("old look", again.look.page())
+        again.act("look", {"do": "choose", "id": ""}); again.save_settings(); self.assertEqual(engine.Engine(self.folder).look.current(), "")
+
+    def messages(self): return [a["text"] for a in self.e.alerts if a["kind"] == "message"]
+    def say(self, text, user="u", **more): self.n = getattr(self, "n", 0) + 1; self.e.on_event("chat", dict(comment=text, userId=user, nickname=user.title(), msgId=f"c{self.n}", **more))
+    def order(self, **row): return dict(enabled=True, command="hi", action="@message", text="{name} says hi", all_wait=0, each_wait=0) | row
+
+    def test_messages_from_gifts_and_likes_in_any_profile(self):
+        self.e.act("rules", {"rows": [dict(enabled=True, trigger="gift", value="Rose", action="@message", text="{name} {count}x{gift} {coins}"),
+                                      dict(enabled=True, trigger="viewer_likes", value=100, action="@message", text="{name} {value}")]})
+        self.e.on_event("gift", dict(giftName="Rose", diamondCount=2, repeatCount=3, giftType=0, userId="b", nickname="Bo {gift}", msgId="1"))
+        self.e.on_event("like", dict(likeCount=120, totalLikeCount=120, userId="b", nickname="Bo"))
+        self.assertEqual(self.messages(), ["Bo {gift} 3xRose 6", "Bo 100"]); self.assertEqual(self.waiting(), [])
+
+    def test_seven_keeps_messages_where_old_versions_accept_them(self):
+        self.e.update_settings({"profile": "seven"}); rows = self.e.rules()
+        self.e.act("rules", {"rows": rows + [dict(enabled=True, trigger="follow", value="", action="@message", text="hey")]})
+        self.assertEqual(len(self.e.rules()), len(rows) + 1); self.assertNotIn("@message", [r["action"] for r in self.e.settings["rules"]])
+
+    def test_commands_wait_and_belong_to_profiles(self):
+        self.e.act("commands", {"rows": [self.order(each_wait=60), self.order(command="!ONE", all_wait=60), self.order(viewer="@Boss", text="boss")]})
+        self.say("!hi"); self.say("!HI there"); self.say("!hi", "v"); self.say("!one"); self.say("!one", "v"); self.say("!hi", "w", uniqueId="boss"); self.say("hi !hi")
+        self.assertEqual(self.messages(), ["U says hi", "V says hi", "U says hi", "boss"])
+        self.e.update_settings({"profile": "seven"}); self.assertEqual(len(self.e.commands()), 3)
+        self.e.act("commands", {"rows": self.e.commands() + [self.order(command="!zombie", action="spawn:random", amount=2, each_wait=60)]})
+        self.say("!zombie"); self.assertEqual(self.waiting(), [])
+        self.on(); self.say("!zombie"); self.assertEqual(len(self.waiting()), 1); self.say("!zombie"); self.assertEqual(len(self.waiting()), 1)
+        self.e.update_settings({"profile": "general"}); self.assertEqual(len(self.e.commands()), 3)
+        self.e.act("commands", {"rows": []}); self.e.update_settings({"profile": "seven"}); self.assertEqual([c["command"] for c in self.e.commands()], ["!zombie"])
+        for bad in (dict(command="two words"), dict(command=""), dict(text=""), dict(action="spawn:a b"), dict(each_wait="x"), dict(cost=-1)):
+            with self.assertRaises(ValueError, msg=bad): self.e.act("commands", {"rows": [self.order(**bad)]})
+        with self.assertRaises(ValueError): self.e.act("commands", {"rows": [self.order(), self.order(command="!HI")]})
+
+    def test_message_and_reward_for_one_gift(self):
+        self.on(); self.e.act("rules", {"rows": [dict(enabled=True, trigger="gift", value="Rose", action="@message", text="thanks"), dict(enabled=True, trigger="coins", value=1, action="spawn:random", amount=1)]})
+        self.gift(); self.assertEqual((len(self.waiting()), self.messages()), (1, ["thanks"]))
+
+    def test_username(self):
+        for typed, kept in (("nova.live", "@nova.live"), (" @nova_1 ", "@nova_1"), ("https://www.tiktok.com/@nova?lang=en", "@nova"), ("tiktok.com/@nova/live", "@nova"), ("", "")):
+            self.e.update_settings({"handle": typed}); self.assertEqual(self.e.settings["handle"], kept)
+        with self.assertRaises(ValueError): self.e.update_settings({"handle": "two words"})
+
+    def test_points(self):
+        self.say("!points"); self.assertEqual(self.messages(), [])
+        self.e.update_settings({"points": {"on": True}}); self.e.act("commands", {"rows": self.e.commands() + [self.order(cost=8)]})
+        self.say("hello"); self.say("again"); self.say("!hi"); self.assertEqual(self.messages(), [])
+        self.e.on_event("gift", dict(giftName="Rose", diamondCount=1, repeatCount=5, giftType=0, userId="u", nickname="U", msgId="g"))
+        self.e.used.clear(); self.say("!hi"); self.say("!points"); self.assertEqual(self.messages(), ["U says hi", "U has 2 points"])
+        self.e.save_session(); self.assertEqual(engine.Engine(self.folder).balance("u"), 2)
+
+    def test_packages(self):
+        self.e.act("look", {"do": "try", "code": "<html>mine /overlay/state</html>"}); self.e.act("look", {"do": "use", "name": "Neon"})
+        self.e.update_settings({"game": {"player": "SecretName", "server_password": "hunter2"}, "socials": {"list": [dict(site="X", name="@privateme")]}})
+        self.e.act("commands", {"rows": [self.order(), self.order(command="vip", viewer="someone")]})
+        _, data = packages.make(self.e); text = b"".join(zipfile.ZipFile(io.BytesIO(data)).read(n) for n in zipfile.ZipFile(io.BytesIO(data)).namelist())
+        for secret in ("SecretName", "hunter2", "privateme", "someone", self.e.settings["game"]["token"]): self.assertNotIn(secret.encode(), text)
+        friend = engine.Engine(Path(tempfile.mkdtemp())); before = json.dumps(friend.settings["rules"])
+        name = packages.add(friend, *packages.read(data)); self.assertEqual(name, "General 2")
+        self.assertIn("mine", friend.look.page()); self.assertIn("!hi", [c["command"] for c in friend.commands()]); self.assertNotIn("!vip", [c["command"] for c in friend.commands()])
+        friend.update_settings({"profile": "general"}); self.assertNotIn("mine", friend.look.page()); self.assertNotIn("!hi", [c["command"] for c in friend.commands()]); self.assertEqual(json.dumps(friend.settings["rules"]), before)
+        kept = json.dumps(friend.settings, sort_keys=True)
+        for bad in (dict(rules=[{"trigger": "gift"}]), dict(rules=5), dict(kind="addon:none"), dict(commands=[{"command": "a b"}]), dict(kind="seven", rules=[None]), dict(overlay=3, rules="x")):
+            with self.assertRaises(ValueError, msg=bad): packages.add(friend, dict(format=1, name="Bad", kind="general") | bad)
+            self.assertEqual(json.dumps(friend.settings, sort_keys=True), kept, bad)
+        with self.assertRaises(ValueError): packages.read(b"nope")
+
+    def test_every_starter_works(self):
+        for number, starter in enumerate(self.e.starters()):
+            self.e.act("starter", {"number": number}); self.assertEqual(self.e.row()["name"], starter["name"]); self.assertEqual(len(self.e.rules()), len(starter["rules"]))
 
     def test_general_profile_never_queues(self):
         self.gift(); self.assertEqual(self.waiting(), [])
@@ -300,9 +377,11 @@ class PhoneControl(Base):
         self.assertEqual(press("notice", on=True, text="BRB"), 200); self.assertEqual(self.e.settings["notice"], dict(on=True, text="BRB"))
 
     def test_home_network_comes_first(self):
-        real = phone.socket.getaddrinfo; self.addCleanup(setattr, phone.socket, "getaddrinfo", real)
-        phone.socket.getaddrinfo = lambda *_: [(0, 0, 0, "", (a, 0)) for a in ("100.73.1.2", "10.1.1.1", "127.0.0.1", "192.168.1.5")]
-        found = phone.addresses(); self.assertEqual(found[0], "192.168.1.5"); self.assertLess(found.index("10.1.1.1"), found.index("100.73.1.2")); self.assertNotIn("127.0.0.1", found)
+        listed = [(0, 0, 0, "", (a, 0)) for a in ("100.73.1.2", "10.1.1.1", "127.0.0.1", "192.168.1.5")]
+        # This computer's own address must not get into the list.
+        with mock.patch.object(phone.socket, "getaddrinfo", return_value=listed), mock.patch.object(phone.socket, "socket", side_effect=OSError):
+            found = phone.addresses()
+        self.assertEqual(found[0], "192.168.1.5"); self.assertLess(found.index("10.1.1.1"), found.index("100.73.1.2")); self.assertNotIn("127.0.0.1", found)
 
     def test_new_link_and_off(self):
         old = self.phone.key; self.phone.set(True, new_key=True); self.assertEqual(self.ask("/state", old)[0], 403); self.assertEqual(self.ask("/state", self.phone.key)[0], 200)

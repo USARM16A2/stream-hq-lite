@@ -2,6 +2,7 @@
 import json
 import os
 import secrets
+import shutil
 import uuid
 from pathlib import Path
 
@@ -21,7 +22,7 @@ def rule(trigger, value, action, amount, enabled=True):
 
 
 def overlay_choices():
-    return {"icon": True, "viewers": True, "likes": True, "followers": False, "timer": True, "goal": False,
+    return {"icon": True, "socials": True, "viewers": True, "likes": True, "followers": False, "timer": True, "goal": False,
             "alerts": True, "reward_list": True}
 
 
@@ -31,6 +32,7 @@ def default_settings():
         "profile": "general",
         "profiles": [dict(id="general", name="General", kind="general"), dict(id="seven", name="7 Days to Die", kind="seven")],
         "stream_name": brand.get("stream_name", "My Stream"),
+        "handle": brand.get("handle", ""),  # the TikTok username, with @
         "accent": brand.get("accent", "#39ff14"),
         # Each profile remembers its own choice of what is on screen.
         "overlay": {name: overlay_choices() for name in ("general", "seven")},
@@ -48,6 +50,14 @@ def default_settings():
             "server_host": "127.0.0.1", "server_port": 8081, "server_password": "", "player": "",
             "max_alive": 40, "wave": 10, "gap": 4, "show_gifts": True, "show_chat": False, "backpack": True,
         },
+        "socials": {"seconds": 8, "rest": 30, "list": []},
+        "points": {"on": False, "chat": 5, "wait": 60, "coin": 1, "follow": 25, "share": 25},
+        "commands": [
+            dict(id="points", enabled=True, command="!points", action="@message", text="{name} has {points} points", amount=1, cost=0,
+                 all_wait=5, each_wait=60, viewer="", profile=""),
+        ],
+        "designs": {}, "looks": {}, "designs_moved": False,  # own overlay designs, and which profile uses which
+        "welcomed": not brand.get("generic", False),
         "prompts": [],  # the user's own saved prompts
         "profile_rules": {},  # rewards of every profile except 7 Days to Die, which uses "rules" below
         "rules": [
@@ -95,3 +105,35 @@ def write_json(path, value):
     if path.exists():
         os.replace(path, path.with_suffix(".bak"))
     os.replace(temporary, path)
+
+
+def icon(folder):
+    """The user's own icon if they chose one, or the one that came with the app."""
+    own = folder / "icon.png"
+    return (own if own.exists() else BASE / "icon.png").read_bytes()
+
+
+def set_icon(folder, data):
+    if not data:
+        (folder / "icon.png").unlink(missing_ok=True)
+    elif data.startswith(b"\x89PNG\r\n\x1a\n"):
+        temporary = folder / "icon.tmp"
+        temporary.write_bytes(data)
+        os.replace(temporary, folder / "icon.png")
+    else:
+        raise ValueError("Choose a PNG or JPG picture.")
+
+
+def back_up(folder, name):
+    """A copy of everything the user made, kept before each update. The newest five stay."""
+    place = folder / "backups"
+    target = place / name
+    shutil.rmtree(target, ignore_errors=True)
+    target.mkdir(parents=True)
+    for part in ("settings.json", "session.json", "points.json", "icon.png", "overlay-custom.html", "designs"):
+        if (folder / part).is_dir():
+            shutil.copytree(folder / part, target / part)
+        elif (folder / part).exists():
+            shutil.copy2(folder / part, target / part)
+    for old in sorted((p for p in place.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)[:-5]:
+        shutil.rmtree(old, ignore_errors=True)

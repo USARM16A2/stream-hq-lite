@@ -1,0 +1,95 @@
+"""Packages: a profile with its rewards, commands, overlay choices and design in one zip that others can add.
+
+Nothing private goes in: no game key, server, password, player name, phone link, viewers or points.
+"""
+import io
+import json
+import re
+import zipfile
+
+import addons
+import looks
+
+LIMIT = addons.LIMIT
+WRONG = "That isn't a Stream HQ Lite package or add-on. Nothing was changed."
+
+
+def make(engine):
+    with engine.lock:
+        s, row, look = engine.settings, engine.row(), engine.look.current()
+        own_commands = [{k: v for k, v in c.items() if k not in ("id", "profile", "viewer")}
+                        for c in engine.commands() if not c["viewer"]]
+        info = dict(format=1, name=row["name"], kind=row["kind"], overlay=s["overlay"][row["id"]],
+                    rules=[{k: v for k, v in r.items() if k != "id"} for r in engine.rules()], commands=own_commands,
+                    design=s["designs"].get(look, look))
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as bundle:
+            if look not in looks.BUILT_IN:
+                info["design_file"] = True
+                bundle.writestr("design.html", engine.look.code(look))
+            if row["kind"].startswith("addon:"):
+                # Only what the add-on came with. settings.json and logs may hold private things.
+                folder = engine.folder / "addons" / row["kind"][6:]
+                for path in sorted(folder.rglob("*")):
+                    name = path.relative_to(folder).as_posix()
+                    if path.is_file() and "__pycache__" not in name and path.name != "settings.json" and path.suffix not in (".log", ".bak", ".pyc"):
+                        bundle.write(path, "addon/" + name)
+            bundle.writestr("package.json", json.dumps(info, ensure_ascii=False, indent=1))
+        return re.sub(r"[^A-Za-z0-9 _-]", "", row["name"]).strip() or "Profile", out.getvalue()
+
+
+def read(data):
+    """What is in a file: (package info, design, add-on zip). Info is None for a plain add-on."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as bundle:
+            files = {f.filename: f for f in bundle.infolist() if not f.is_dir()}
+            if "package.json" not in files:
+                return None, None, data
+            if sum(f.file_size for f in files.values()) > LIMIT * 2 or len(files) > 2000:
+                raise ValueError("That package is too big. Nothing was changed.")
+            info = json.loads(bundle.read("package.json"))
+            if not isinstance(info, dict) or info.get("format") != 1:
+                raise ValueError("That package needs a newer Stream HQ Lite. Update first." if isinstance(info, dict) else WRONG)
+            design = looks.tidy(bundle.read("design.html").decode()) if "design.html" in files else None
+            addon = None
+            if "addon/addon.json" in files:
+                out = io.BytesIO()
+                with zipfile.ZipFile(out, "w") as inner:
+                    for name in files:
+                        if name.startswith("addon/"):
+                            inner.writestr(name[6:], bundle.read(name))
+                addon = out.getvalue()
+            return info, design, addon
+    except (zipfile.BadZipFile, UnicodeDecodeError, json.JSONDecodeError, KeyError, RuntimeError):
+        raise ValueError(WRONG) from None
+
+
+def add(engine, info, design=None, addon=None):
+    """Make a new profile from a package. Nothing the user already has is changed. Undone completely if part of it is wrong."""
+    with engine.lock:
+        if engine.rewards_on:
+            raise ValueError("Turn rewards off first.")
+        kind = str(info.get("kind", "general"))
+        if kind.startswith("addon:"):  # only ever the add-on inside the package
+            if not addon:
+                raise ValueError(WRONG)
+            kind = "addon:" + addons.install(engine.folder, addon)
+        before, was = engine.settings["designs"].copy(), engine.settings["profile"]
+        identity = None
+        try:
+            engine.add_profile(engine.free_name(info.get("name")), kind)
+            identity = engine.settings["profile"]
+            shown = info.get("overlay") if isinstance(info.get("overlay"), dict) else {}
+            engine.settings["overlay"][identity].update({k: bool(v) for k, v in shown.items() if k in engine.settings["overlay"][identity]})
+            engine.set_rules(info.get("rules", []))
+            engine.set_commands(info.get("commands", []), adding=True)
+            look = str(info.get("design", ""))
+            engine.look.choose(engine.look.add(look, design) if design else look if look in looks.BUILT_IN else "")
+            engine.save_settings()
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
+            if identity:
+                engine.remove_profile(identity)
+                engine.settings["designs"] = before
+                engine.update_settings({"profile": was})
+            raise ValueError(str(error) if isinstance(error, ValueError) else WRONG) from None
+        return engine.row()["name"]

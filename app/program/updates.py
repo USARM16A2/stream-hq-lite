@@ -118,6 +118,7 @@ class Updates:
             staging = self.versions / ("new-" + uuid.uuid4().hex[:8])
             try:
                 version = self.unpack(data, staging, expected)
+                store.back_up(self.versions.parent, f"{time.strftime('%Y-%m-%d %H%M%S')} before {version}")
                 target = self.versions / version
                 shutil.rmtree(target, ignore_errors=True)
                 os.replace(staging, target)

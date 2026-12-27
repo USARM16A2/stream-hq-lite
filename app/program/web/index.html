@@ -13,7 +13,7 @@
 </header>
 <nav id="tabs">
   <button data-tab="live">Live</button><button data-tab="overlay">Overlay</button>
-  <button data-tab="rewards" class="game">Game rewards</button><button data-tab="prompts">Prompts</button><button data-tab="setup">Setup</button>
+  <button data-tab="gifts">Gifts</button><button data-tab="likes">Likes</button><button data-tab="commands">Commands</button><button data-tab="prompts">Prompts</button><button data-tab="setup">Setup</button>
 </nav>
 <div id="update-bar" hidden><span id="update-text"></span> <button id="update-install" class="main">Update now</button> <button id="update-later">Later</button></div>
 <div id="offline" hidden>Stream HQ Lite is closed. Start it again from its folder, then this page comes back by itself.</div>
@@ -45,7 +45,7 @@
         <label>Message<input data-set="notice.text" maxlength="80"></label>
         <button id="notice-toggle"></button>
       </div>
-      <div class="panel"><h2>Top gifters</h2><ol id="top" class="queue"></ol><h3>Gifts this stream</h3><ul id="gifts" class="queue plain"></ul></div>
+      <div class="panel"><h2>Top gifters</h2><ol id="top" class="queue"></ol><h3>Gifts this stream</h3><ul id="gift-counts" class="queue plain"></ul></div>
       <div class="panel"><h2>New stream</h2><p>Sets the counts, timer and waiting rewards back to zero. Your settings stay.</p><button id="new-stream">Start a new stream</button></div>
     </div>
   </div>
@@ -55,22 +55,38 @@
     <div class="panel grow">
       <h2>Preview <span class="switch small" id="layout"><button data-layout="portrait">TikTok (tall)</button><button data-layout="wide">Wide</button></span></h2>
       <div id="stage"><iframe id="preview" title="Overlay preview"></iframe></div>
-      <div id="draft-bar" class="row" hidden><b>You're looking at a new look that isn't on stream yet.</b><button id="look-use" class="main">Put on stream</button><button id="look-drop">Discard it</button></div>
+      <div id="draft-bar" class="row" hidden><b>You're looking at a new design that isn't on stream yet.</b><input id="look-name" maxlength="40" placeholder="Name for this design" aria-label="Name for this design"><button id="look-use" class="main">Put on stream</button><button id="look-drop">Discard it</button></div>
       <div class="row"><button data-alert="follow">Test follow</button><button data-alert="gift">Test gift</button><button data-alert="share">Test share</button></div>
       <h3>Link for OBS or TikTok LIVE Studio</h3>
+      <div class="switch small" id="program"><button data-program="studio">TikTok LIVE Studio</button><button data-program="obs">OBS and others</button></div>
       <div class="copy"><code id="overlay-link"></code><button data-copy="overlay-link">Copy link</button></div>
+      <p id="studio-hint" class="small">LIVE Studio refuses the plain link, so this one has a harmless ending. Keep Stream HQ Lite open while you add it there as a link source.</p>
       <p id="overlay-size"></p>
       <h3 id="look-title">Change the look with an AI assistant</h3>
       <label>What do you want changed?<textarea id="look-wish" rows="2" placeholder="Move the likes to the bottom left and make the stream time bigger"></textarea></label>
       <div class="row"><button id="look-copy">Copy prompt</button><button id="look-more">More design prompts</button></div>
       <label class="gap">Paste its whole answer here<textarea id="look-code" rows="4" spellcheck="false"></textarea></label>
-      <div class="row"><button id="look-try">Try it in the preview</button><button id="look-original">Go back to the original look</button></div>
+      <div class="row"><button id="look-try">Try it in the preview</button></div>
     </div>
     <div class="side">
       <div class="panel"><h2>Show on stream <span class="small" id="show-profile"></span></h2><div id="shows"></div></div>
-      <div class="panel"><h2>Look</h2>
-        <label>Stream name<input data-set="stream_name" maxlength="40"></label>
-        <label>Color<input type="color" data-set="accent"></label></div>
+      <div class="panel"><h2>Design <span class="small" id="design-profile"></span></h2>
+        <label>Design for this profile<select id="design"></select></label>
+        <p id="design-old" class="warn" hidden>This design was made before socials and messages were added. The prompt “Bring my design up to date” adds what's new.</p>
+        <div class="row"><button id="design-all">Use for every profile</button><button id="design-remove">Remove design</button></div>
+        <label id="design-name-row">Name<input id="design-name" maxlength="40"></label></div>
+      <div class="panel"><h2>Socials</h2>
+        <p>They take turns in the icon's place, then your icon comes back. Tick Socials above to show them.</p>
+        <div id="socials"></div>
+        <button id="social-add">Add a social</button>
+        <div class="fields two"><label>Seconds for each<input type="number" min="3" max="60" data-set="socials.seconds"></label>
+        <label>Seconds for the icon<input type="number" min="3" max="3600" data-set="socials.rest"></label></div></div>
+      <div class="panel"><h2>Name, color and icon</h2>
+        <label>TikTok username<input data-set="handle" maxlength="80" placeholder="@yourname" autocomplete="off" spellcheck="false"></label>
+        <label>Stream name or brand<input data-set="stream_name" maxlength="40"></label>
+        <label>Color<input type="color" data-set="accent"></label>
+        <div class="row"><img class="own-icon" src="icon.png" alt="Your icon" width="54" height="54"><button class="icon-pick">Choose a picture</button><button id="icon-reset">Use the app's icon</button></div>
+        <input type="file" id="icon-file" accept="image/png,image/jpeg,image/webp" hidden></div>
       <div class="panel"><h2>Goal</h2>
         <label>Counts<select data-set="goal.kind"><option value="likes">Likes</option><option value="followers">New followers</option><option value="coins">Coins</option></select></label>
         <label>Label<input data-set="goal.label" maxlength="40"></label>
@@ -85,25 +101,42 @@
     </div>
   </div>
 </section>
-<section id="rewards">
+<section id="gifts">
   <div class="panel">
-    <h2>What viewers can trigger</h2>
+    <h2>Gifts, follows and shares</h2>
     <p>A gift with its own row uses that row. Any other gift uses the highest “any gift worth” row it reaches. A streak of 5 Roses counts 5 times.</p>
-    <div class="table"><table><thead><tr><th>On</th><th>When</th><th>Which</th><th>What happens</th><th>Amount</th><th></th></tr></thead><tbody id="rules"></tbody></table></div>
-    <div class="row"><button id="add-rule">Add a reward</button><button id="save-rules" class="main">Save rewards</button><button id="undo-rules" hidden>Undo changes</button><span id="rules-note" role="status"></span></div>
+    <div class="table"><table><thead><tr><th>On</th><th>When</th><th>Which</th><th>What happens</th><th>Amount</th><th></th></tr></thead><tbody id="gift-rows"></tbody></table></div>
+    <div class="row"><button class="add-rule" data-trigger="gift">Add a gift</button><button class="add-rule" data-trigger="coins">Add a coin amount</button><button class="add-rule" data-trigger="follow">Add a follow</button><button class="add-rule" data-trigger="share">Add a share</button></div>
+    <div class="row"><button class="save-rules main">Save</button><button class="undo-rules" hidden>Undo changes</button><span class="rules-note" role="status"></span></div>
+    <p class="hint">In a message, {name}, {gift}, {count} and {coins} are filled in for you.</p>
     <p id="unknown" class="warn" hidden></p>
   </div>
-  <div class="panel seven">
-    <h2>Limits and items</h2>
-    <div class="fields">
-      <label>Most zombies alive at once<input type="number" min="1" max="100" data-set="game.max_alive"></label>
-      <label>Zombies per wave<input type="number" min="1" max="50" data-set="game.wave"></label>
-      <label>Seconds between waves<input type="number" min="1" max="120" data-set="game.gap"></label>
-    </div>
-    <label class="check"><input type="checkbox" data-set="game.backpack">Put items straight in my backpack</label>
-    <p>Keep a few slots free. When the backpack is full, the game throws the item away without a message. Switch this off to have small amounts dropped at your feet instead. On a dedicated server the game always drops them.</p>
-    <label class="check"><input type="checkbox" data-set="game.show_gifts">Show gifts in the game's chat</label>
-    <label class="check"><input type="checkbox" data-set="game.show_chat">Show TikTok chat in the game's chat</label>
+</section>
+<section id="likes">
+  <div class="panel">
+    <h2>Likes</h2>
+    <p>Total likes count everyone together. One viewer's likes count for each person.</p>
+    <div class="table"><table><thead><tr><th>On</th><th>When</th><th>How many</th><th>What happens</th><th>Amount</th><th></th></tr></thead><tbody id="like-rows"></tbody></table></div>
+    <div class="row"><button class="add-rule" data-trigger="likes">Add total likes</button><button class="add-rule" data-trigger="viewer_likes">Add one viewer's likes</button></div>
+    <div class="row"><button class="save-rules main">Save</button><button class="undo-rules" hidden>Undo changes</button><span class="rules-note" role="status"></span></div>
+    <p class="hint">In a message, {name} and {value} are filled in for you.</p>
+  </div>
+</section>
+<section id="commands">
+  <div class="panel">
+    <h2>Chat commands</h2>
+    <p>Viewers type these in TikTok chat. A command can start a game reward or show a message on stream. Messages work in every profile, game rewards in the profile you add them in.</p>
+    <div class="table"><table><thead><tr><th>On</th><th>Command</th><th>What happens</th><th>Amount</th><th class="points">Points</th><th>Wait, everyone</th><th>Wait, each viewer</th><th>Only for</th><th></th></tr></thead><tbody id="command-rows"></tbody></table></div>
+    <div class="row"><button id="add-command">Add a command</button><button id="save-commands" class="main">Save</button><button id="undo-commands" hidden>Undo changes</button><span id="commands-note" role="status"></span></div>
+    <p class="hint">Waits are in seconds. In a message, {name} and {points} are filled in. “Only for” takes one TikTok name, or leave it empty for everyone. The app can't write in TikTok chat, so for typed answers use the Chatbot in TikFinity.</p>
+  </div>
+  <div class="panel">
+    <h2>Viewer points <span class="small" id="wallets"></span></h2>
+    <label class="check"><input type="checkbox" data-set="points.on">Viewers earn points and pay with them for commands</label>
+    <p>Points are kept from stream to stream. While this is off, commands are free.</p>
+    <div class="fields"><label>For a chat message<input type="number" min="0" data-set="points.chat"></label><label>Seconds between messages that earn<input type="number" min="0" data-set="points.wait"></label>
+    <label>For each gift coin<input type="number" min="0" data-set="points.coin"></label><label>For a first follow<input type="number" min="0" data-set="points.follow"></label><label>For a share<input type="number" min="0" data-set="points.share"></label></div>
+    <button id="points-reset">Clear everyone's points</button>
   </div>
 </section>
 <section id="setup">
@@ -132,9 +165,21 @@
       <label>Console password, if it has one<input type="password" autocomplete="off" data-set="game.server_password"></label>
     </div>
   </div>
-  <div class="panel game"><h2>Try a reward</h2>
-    <div class="row"><select id="try-action" aria-label="Reward to try"></select><input id="try-amount" type="number" min="1" value="1" aria-label="Amount"><button id="try">Send to game</button></div>
-    <p>Use a test world the first time. If another program already turns your gifts into game rewards, switch those off so viewers don't trigger both.</p>
+  <div class="panel seven">
+    <h2>Limits and items</h2>
+    <div class="fields">
+      <label>Most zombies alive at once<input type="number" min="1" max="100" data-set="game.max_alive"></label>
+      <label>Zombies per wave<input type="number" min="1" max="50" data-set="game.wave"></label>
+      <label>Seconds between waves<input type="number" min="1" max="120" data-set="game.gap"></label>
+    </div>
+    <label class="check"><input type="checkbox" data-set="game.backpack">Put items straight in my backpack</label>
+    <p>Keep a few slots free. When the backpack is full, the game throws the item away without a message. Switch this off to have small amounts dropped at your feet instead. On a dedicated server the game always drops them.</p>
+    <label class="check"><input type="checkbox" data-set="game.show_gifts">Show gifts in the game's chat</label>
+    <label class="check"><input type="checkbox" data-set="game.show_chat">Show TikTok chat in the game's chat</label>
+  </div>
+  <div class="panel"><h2>Try a reward</h2>
+    <div class="row"><select id="try-action" aria-label="Reward to try"></select><input id="try-text" maxlength="120" placeholder="Message" aria-label="Message" hidden><input id="try-amount" type="number" min="1" value="1" aria-label="Amount"><button id="try">Send to game</button></div>
+    <p class="game">Use a test world the first time. If another program already turns your gifts into game rewards, switch those off so viewers don't trigger both.</p>
   </div>
   <div class="panel"><h2>Phone control</h2>
     <p>Use your phone to read chat, switch profiles, start and stop rewards, and change what's on stream.</p>
@@ -148,21 +193,27 @@
       <p class="after">Anyone on your network with this link can press these buttons, so don't show it on stream. It isn't encrypted, so only use it on a network you trust. People outside your network can't open it.</p>
       <button id="phone-key">Make a new link</button>
     </div></div>
-  <div class="panel"><h2>Add-ons</h2>
-    <p>An add-on connects another game or an older gift tool. The Prompts tab helps your AI assistant make one. Add-ons run on this computer like any other program, so only install one you made or that comes from someone you trust.</p>
+  <div class="panel"><h2>Packages and add-ons</h2>
+    <p>A package is a ready profile: rewards, commands, overlay choices and a design. Adding one makes a new profile and changes nothing you already have.</p>
+    <ul id="starters" class="plain"></ul>
+    <div class="row"><button id="addon-file">Add a package or add-on file</button><button id="package-save">Save this profile as a package</button></div>
+    <p>Your saved package leaves out your game key, passwords, player name, viewers and points, so you can share it. Add-ons connect another game or an older gift tool. They run on this computer like any other program, so only use ones you made or that come from someone you trust.</p>
     <ul id="addons" class="queue plain"></ul>
-    <div class="row"><button id="addon-file">Install an add-on file</button><button id="addon-folder">Open the add-ons folder</button></div>
+    <button id="addon-folder">Open the add-ons folder</button>
     <input type="file" id="addon-pick" accept=".zip" hidden></div>
   <div class="panel"><h2>Updates <span id="version" class="small"></span></h2>
     <p id="update-note" role="status"></p>
-    <div class="row"><button id="update-check">Check for updates</button><button id="update-file">Install an update file</button><button id="update-back">Go back to the version before</button></div>
+    <div class="row"><button id="update-now" class="main" hidden>Update now</button><button id="update-check">Check for updates</button><button id="update-file">Install an update file</button><button id="update-back">Go back to the version before</button></div>
     <input type="file" id="update-pick" accept=".zip" hidden>
-    <p>An update takes a few seconds and keeps your settings, overlay look and waiting rewards.</p></div>
+    <p>An update takes a few seconds. Your settings, designs, profiles, commands, points and add-ons stay as they are, and a backup is made first.</p></div>
   <div class="panel"><h2>Something not working?</h2><p>This copies details about the problem so you can send them to the person who gave you the app. It leaves out your game key, passwords and viewer names.</p><button id="report">Copy problem report</button></div>
   <div class="panel"><h2>Close Stream HQ Lite</h2><p>Closing this window leaves the overlay and rewards running. This stops them.</p><button id="quit">Close everything</button></div>
 </section>
 <section id="prompts">
   <div class="panel"><h2>Prompt library</h2><p>Pick one, say what you want, and copy it into ChatGPT or another AI assistant. Your app's details are filled in for you, never your game key or passwords.</p></div>
+  <div class="panel"><h2>About you</h2><p id="handle-missing" class="warn" hidden>Add your TikTok username, so the prompts use it.</p>
+    <div class="fields"><label>TikTok username<input data-set="handle" maxlength="80" placeholder="@yourname" autocomplete="off" spellcheck="false"></label><label>Stream name or brand<input data-set="stream_name" maxlength="40"></label></div>
+    <p>Every prompt below uses these. In your own prompts, {handle}, {name} and {color} are filled in when you copy.</p></div>
   <div id="library"></div>
   <div class="panel"><h2>My own prompts</h2>
     <div id="own"></div>
@@ -171,6 +222,17 @@
     <button id="own-save">Save prompt</button></div>
 </section>
 </main>
+<dialog id="welcome" aria-labelledby="welcome-title">
+  <h2 id="welcome-title">Welcome to Stream HQ Lite</h2>
+  <p>Make it yours. You can change all of this later in the Overlay tab.</p>
+  <label>TikTok username<input id="welcome-handle" maxlength="80" placeholder="@yourname" autocomplete="off" spellcheck="false"></label>
+  <label>Stream name or brand<input id="welcome-name" maxlength="40"></label>
+  <label>Color<input type="color" id="welcome-color"></label>
+  <div class="row"><img class="own-icon" src="icon.png" alt="Your icon" width="54" height="54"><button class="icon-pick">Choose a picture</button></div>
+  <p>Next, open TikFinity Desktop and connect it to your TikTok account. The Setup tab has the rest.</p>
+  <button id="welcome-done" class="main">Start</button>
+</dialog>
+<dialog id="ask" aria-labelledby="ask-title"><h2 id="ask-title">Before you add this</h2><p id="ask-text"></p><div class="row"><button id="ask-yes" class="main">Continue</button><button id="ask-no">Cancel</button></div></dialog>
 <dialog id="profile-dialog" aria-labelledby="profile-title">
   <h2 id="profile-title">Profiles</h2>
   <p>Each profile keeps its own reward list and its own choice of what shows on stream. Alt and a number switches to it.</p>

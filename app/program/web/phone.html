@@ -42,7 +42,7 @@ const $ = id => document.getElementById(id), key = new URLSearchParams(location.
 const el = (tag, text = "", cls = "") => Object.assign(document.createElement(tag), {textContent: text, className: cls});
 const clock = s => [s / 3600, s / 60 % 60, s % 60].map(n => String(Math.floor(n)).padStart(2, "0")).join(":");
 let s = null, filter = "all", feedKey = "", actionKey = "", misses = 0, timer;
-const SHOWS = {icon: "Icon", viewers: "Viewers", likes: "Likes", followers: "New followers", timer: "Stream time", goal: "Goal bar", alerts: "Alerts", reward_list: "Reward list"};
+const SHOWS = {icon: "Icon", socials: "Socials", viewers: "Viewers", likes: "Likes", followers: "New followers", timer: "Stream time", goal: "Goal bar", alerts: "Alerts", reward_list: "Reward list"};
 $("icon").src = "/icon.png?key=" + encodeURIComponent(key);
 function toast(text) { $("toast").textContent = text; $("toast").hidden = false; clearTimeout(timer); timer = setTimeout(() => $("toast").hidden = true, 4000); }
 async function press(name, body = {}) {
@@ -60,7 +60,7 @@ twice($("timer-reset"), "Press again", () => press("timer", {do: "reset"})); twi
 for (const b of $("filter").children) b.onclick = () => { filter = b.dataset.f; feedKey = ""; draw(); };
 for (const [what, text] of Object.entries(SHOWS)) { const b = el("button", text); b.dataset.what = what; b.onclick = () => press("show", {what, on: !s.show[what]}); $("shows").append(b); }
 function draw() {
-  const game = s.kind !== "general";
+  const game = s.game_rewards;
   document.documentElement.style.setProperty("--accent", s.accent); const [r, g, b] = [1, 3, 5].map(i => parseInt(s.accent.slice(i, i + 2), 16)); document.documentElement.style.setProperty("--on", r * .3 + g * .59 + b * .11 > 130 ? "#0b0e0c" : "#fff");
   $("name").textContent = s.name || "Stream HQ Lite"; $("link").textContent = !s.connected ? "TikFinity is closed" : s.live ? "TikTok is live" : "TikFinity connected"; $("link").classList.toggle("ok", s.connected);
   const ids = s.profiles.map(p => p.id + p.name).join();

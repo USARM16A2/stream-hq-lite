@@ -1,15 +1,21 @@
 "use strict";
 // The prompt library. Each entry makes one complete prompt that works in any AI assistant.
+// Who the user is. The username and the brand are different things, so say which is which.
+const meLine = s => { const brand = s.stream_name && s.stream_name !== "My Stream" && s.stream_name !== s.handle ? s.stream_name : "";
+  return (s.handle ? `My TikTok username is ${s.handle}.` : "I stream live on TikTok.") + (brand ? ` My stream name or brand is ${brand}${s.handle ? ". Use my username, not the brand, when you write my handle" : ""}.` : "") + ` My color is ${s.accent}.`; };
 const LOOK_RULES = `Below is the complete current overlay page for my TikTok live stream. Make the change I ask for and reply with the complete new page in one code block, from <!doctype html> to </html>, with nothing left out.
 
 Keep these working:
 - It is one HTML file with everything inside it. No outside links, fonts, scripts or images. The only picture is icon.png, my icon: size and place it as you like, but don't redraw or recolor it.
-- It reads fetch("/overlay/state") about once a second. That returns: accent (my color), name, profile (the name of the profile I'm using, such as General), viewers, likes, followers, elapsed (stream time in seconds), goal {label, target, value}, notice {on, text}, alerts [{id, kind, text, coins}], alert_seconds, rewards [[when, what]], top [{name, coins}] (top gifters), gifts [[gift name, count]], and show {icon, viewers, likes, followers, timer, goal, alerts, reward_list}, each true or false.
+- It reads fetch("/overlay/state") about once a second. That returns: accent (my color), name (my brand), handle (my TikTok username with @, can be empty), profile (the name of the profile I'm using, such as General), viewers, likes, followers, elapsed (stream time in seconds), goal {label, target, value}, notice {on, text}, alerts [{id, kind, text, coins}] (kind is follow, gift, share or message), alert_seconds, rewards [[when, what]], top [{name, coins}] (top gifters), gifts [[gift name, count]], socials {seconds, rest, list [{site, name}]} (each one takes the icon's place for that many seconds, then the icon rests for that long), and show {icon, socials, viewers, likes, followers, timer, goal, alerts, reward_list}, each true or false.
 - Anything whose show value is false stays hidden, so my on and off switches keep working. A count of 0 still shows.
+- TikTok LIVE Studio may use an older browser: no ?? or ?. in the script, no replaceChildren, and margins instead of gap in flex rows.
 - The background stays see-through. The page is 1920 x 1080, or 1080 x 1920 when the address has ?layout=portrait. Both need to look right.
 - Put viewer names and text on the page with textContent only, never innerHTML.
 - Old alerts don't replay when the page opens, and nothing shows if the app is closed.`;
 const lookPrompt = (wish, c) => `You are changing the overlay page for my stream. ${LOOK_RULES}
+
+About me: ${c.me}
 
 What I want changed: ${wish}
 
@@ -17,8 +23,8 @@ Current page:
 
 ${c.page}`;
 const ABOUT = c => `About my setup
-- I stream live on TikTok as ${c.name}. My color is ${c.accent}.
-- I use Stream HQ Lite ${c.version}, a small Windows app that a friend gave me. It gets TikTok events from TikFinity Desktop, shows chat and gifts, runs one overlay page, and sends rewards to games.
+- ${c.me}
+- I use Stream HQ Lite ${c.version}, a small Windows app that I was given. It gets TikTok events from TikFinity Desktop, shows chat and gifts, runs one overlay page, and sends rewards to games.
 - It has profiles, and I switch between them at the top of the app. Mine are: ${c.profiles}. Each profile keeps its own reward list and its own choice of what shows on stream.`;
 const TALK = "Explain things in plain steps. I'm not a programmer. Ask me everything you need to know in one go before you start.";
 
@@ -33,6 +39,9 @@ const PROMPTS = [
   {group: "Designs", title: "Different overlay for each profile", about: "For example, one look for shooters and another for just chatting.", ask: "How should each profile look?", hint: "General: only the bar at the top. Playrooms: a top gifters list on the left", after: "look",
     make: (w, c) => lookPrompt(`Use the "profile" value to show a different look or layout for each of my profiles (${c.profiles}). An unknown profile uses the General look. What I want: ${w}`, c)},
 
+  {group: "Designs", title: "Bring my design up to date", about: "Adds what newer app versions can show to a design you already have.", ask: "Anything else to change?", hint: "No, just add what's new", after: "look",
+    make: (w, c) => lookPrompt(`Keep my design exactly as it is, but add what it doesn't show yet. Compare the page with the list above and add whatever is missing, for example socials taking turns with the icon. Give the new parts the same style as the rest. Tell me what you added. Also: ${w}`, c)},
+
   {group: "Games and gifts", title: "Bring in my own gift tracker", about: "Moves a gift tracker you already use, with all its games, into this app.", ask: "What does your tracker do now, and for which games?", hint: "Tracks TikTok gifts and triggers things in Playrooms and two other games. I start it from my desktop", after: "addon",
     make: (w, c) => `I already have a gift tracker program that was made for me. I want its games and functions inside Stream HQ Lite, so I run one app instead of two. Help me move it over, one game at a time, without losing anything it does today.
 
@@ -45,13 +54,14 @@ How we'll do it
 2. Show me a list of everything it does: each game, each gift and what it triggers, every follow, share, like or coin rule, every counter or picture it shows, and every button I use. For each one, say where it goes:
    - Counting gifts, viewers, likes, top gifters, alerts, goals and stream time: Stream HQ Lite already does this, so it isn't moved.
    - A game it controls: becomes one add-on for that game, which gets its own profile.
-   - Which gift triggers what: becomes that profile's reward list.
+   - Which gift or like count triggers what: becomes that profile's list in the Gifts and Likes tabs.
+   - Chat commands and viewer points: become rows in the Commands tab, with their points and waiting times.
    - The way it looks: becomes a change to the overlay page.
    - Anything that doesn't fit: say so plainly and give me a choice. Don't drop it quietly.
    Wait for my OK on that list.
 3. Build the add-on for the game I play most. Reuse the tracker's own working code for talking to that game, and leave out its TikTok part. Follow the add-on guide below exactly. Give it to me as one zip I can download, with addon.json and addon.py at the top.
-4. Give me the reward list to fill in on the Game rewards tab, as a table: When, Which, What happens, Amount. Copy the values from my tracker, don't invent new ones.
-5. Give me a short test with no real gifts: install the zip in Setup > Add-ons, turn rewards on, and use Try a reward for each reward once, in a save I don't mind losing.
+4. Give me the lists to fill in on the Gifts, Likes and Commands tabs, as tables with the same columns: When, Which, What happens, Amount, and for commands also points and waiting times. Copy the values from my tracker, don't invent new ones.
+5. Give me a short test with no real gifts: install the zip in Setup > Packages and add-ons, turn rewards on, and use Try a reward for each reward once, in a save I don't mind losing.
 6. Only when that game works, go on to the next one.
 7. For the look, tell me what to type into the design prompts in this app, so the tracker's style carries over and matches the rest of the overlay.
 
@@ -59,7 +69,7 @@ Rules
 - My old tracker stays as it is, and I keep a copy of its folder. Never change its files. Work on copies.
 - Only one program may react to gifts at a time, or viewers get rewards twice. Remind me to close the old tracker before I turn rewards on here.
 - Don't edit Stream HQ Lite itself. Its updates replace those files. Add-ons, reward lists and overlay changes are safe from updates.
-- If the tracker can do something Stream HQ Lite can't, write me a short note I can send to the friend who gave me the app.
+- If the tracker can do something Stream HQ Lite can't, write me a short note I can send to whoever gave me the app.
 - Say clearly what you tested and what you couldn't test.
 - ${TALK}
 
@@ -77,14 +87,14 @@ Work in this order
 1. Find out how another program can safely control this game: a built-in console or remote link first, then a well-known mod that accepts commands. Check current information, and tell me what you found and how sure you are. If the game is online or has anti-cheat that could ban me, stop and tell me.
 2. Suggest up to 12 rewards, from small and helpful to big and chaotic. Wait for my OK.
 3. Build the add-on following the guide below exactly. Give it to me as one zip I can download, with addon.json and addon.py at the top.
-4. Tell me how to set up the game side, how to install the zip in Setup > Add-ons, and how to test each reward with Try a reward in a save I don't mind losing.
+4. Tell me how to set up the game side, how to install the zip in Setup > Packages and add-ons, and how to test each reward with Try a reward in a save I don't mind losing.
 
 Tell me what you couldn't test. ${TALK}
 
 THE ADD-ON GUIDE
 
 ${c.guide}`},
-  {group: "Games and gifts", title: "Plan my reward list", about: "Which gift should do what.", ask: "What kind of stream is it?", hint: "7 Days to Die, small chat, I want cheap gifts to help me and big ones to cause trouble",
+  {group: "Games and gifts", title: "Plan my reward list", about: "Which gift, like count or command should do what.", ask: "What kind of stream is it?", hint: "7 Days to Die, small chat, I want cheap gifts to help me and big ones to cause trouble",
     make: (w, c) => `Help me plan which TikTok gifts, follows and likes trigger what in my game.
 
 ${ABOUT(c)}
@@ -94,11 +104,14 @@ My stream: ${w}
 The profile I have open is ${c.profile}. Its reward list now, as when > what:
 ${c.rules}
 
+Chat commands now:
+${c.commands}
+
 Everything this profile can do: ${c.actions}
 
 How the list works: a gift with its own row uses that row. Any other gift uses the highest "any gift worth" row it reaches. A streak of 5 gifts counts 5 times. There are also rows for a first follow, a share, every so many likes from one viewer, and every so many likes in total.
 
-Suggest a balanced list as a table with the same columns as the app: When, Which, What happens, Amount. Use only rewards from the list above. Check current TikTok coin prices for any gift you name, and tell me if you can't. Say which rows could get out of hand if someone sends 50 at once. Don't promise viewers anything for money that the game might not deliver.`},
+Suggest a balanced list as a table with the same columns as the app: When, Which, What happens, Amount. Add a few chat commands too, with a waiting time for each. Use only rewards from the list above. Check current TikTok coin prices for any gift you name, and tell me if you can't. Say which rows could get out of hand if someone sends 50 at once. Don't promise viewers anything for money that the game might not deliver.`},
   {group: "Games and gifts", title: "A 7 Days to Die mod for more control", about: "For things the app can't do by itself, such as timed effects or the viewer's name on a zombie.", ask: "What should it be able to do?", hint: "Show the viewer's name above the zombie they sent, and give me slow motion for 10 seconds", after: "addon",
     make: (w, c) => `Help me add a small 7 Days to Die mod that gives my stream more control over the game than Stream HQ Lite has by itself.
 
@@ -127,13 +140,13 @@ ${ABOUT(c)}
 
 What happened: ${w}
 
-Don't edit the app's own files: its updates replace them. If it looks like a fault in the app, write a short note I can send to the friend who gave it to me: what happens, how to make it happen again, and what you think causes it. ${TALK}
+Don't edit the app's own files: its updates replace them. If it looks like a fault in the app, write a short note I can send to whoever gave it to me: what happens, how to make it happen again, and what you think causes it. ${TALK}
 
 Problem report:
 
 ${c.report}`},
   {group: "Help", title: "Suggest a new feature", about: "Turns your idea into a clear note for the person who gave you the app.", ask: "What would you like the app to do?", hint: "Play a sound when someone passes 1,000 coins",
-    make: (w, c) => `Turn my idea for Stream HQ Lite into a clear, short request that I can send to the friend who makes it.
+    make: (w, c) => `Turn my idea for Stream HQ Lite into a clear, short request that I can send to the person who makes it.
 
 ${ABOUT(c)}
 

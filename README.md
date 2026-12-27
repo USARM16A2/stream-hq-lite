@@ -1,14 +1,23 @@
+<img src="generic/icon.png" width="128" alt="Stream HQ Lite icon">
+
 # Stream HQ Lite
+
+### [⬇ Download for Windows](https://github.com/USARM16A2/stream-hq-lite/raw/main/download/Stream-HQ-Lite.zip)
+
+Unzip it, open **Start Stream HQ Lite**, and fill in your TikTok username, name, color and icon. Nothing to install. `Start here.txt` in the folder has the rest.
 
 A lightweight Windows control panel for TikTok LIVE streamers.
 
 - **One window** for chat, gifts, follows, shares, likes and viewers.
-- **One overlay link** for OBS or TikTok LIVE Studio: viewers, likes, stream time, goal bar, alerts and an on-screen notice. Each can be switched on or off while live, and the look can be changed with an AI assistant.
-- **7 Days to Die (optional):** gifts, follows and likes trigger zombies, items, XP and air drops from a list you edit.
-- **Profiles:** switch with one click. Each keeps its own reward list and overlay choices.
+- **One overlay** for OBS or TikTok LIVE Studio, with a link for each: viewers, likes, stream time, goal bar, alerts and an on-screen notice. Each can be switched on or off while live, and the look can be changed with an AI assistant.
+- **Gifts, Likes and Commands tabs:** each gift, like count, follow or chat command can show a message on stream or start a game reward. Viewer points are optional.
+- **7 Days to Die (optional):** zombies, items, XP and air drops, with no mod needed.
+- **Your own designs:** keep several overlay designs and use a different one in each profile. Socials can take turns with your icon.
+- **Packages:** add a ready profile, or save yours as a file for someone else.
+- **Profiles:** switch with one click. Each keeps its own rewards, design and overlay choices.
 - **Phone control** on your own Wi-Fi: read chat, switch profiles, run rewards.
 - **Prompt library** for changing designs or connecting other games with an AI assistant, through add-ons.
-- **Updates** show up in the app. It installs them only when you press the button, keeps your settings, and goes back by itself if a new version doesn't start.
+- **Updates** show up in the app. It installs them only when you press the button, keeps everything you made (settings, designs, profiles, add-ons), makes a backup first, and goes back by itself if a new version doesn't start.
 
 It needs Windows and TikFinity Desktop. Everything runs on your own computer.
 
@@ -19,6 +28,7 @@ This page holds the shared program and its updates. It isn't affiliated with Tik
 ## For developers
 - `app/program` is the program, and all an update replaces. Keep personal details out of it.
 - `package` holds the guides and starters that go in each download. `package/HANDOFF.md` has the design notes.
-- **New person:** make `people/<name>/person.json` (`person`, `stream_name`, `accent`, `color`, `games`) and `icon.jpg`, then `python make_copy.py people/<name> <runtime folder> <output folder>`. `people` stays off GitHub. `<runtime folder>` is `runtime` from any earlier download.
+- **Shared download:** `python make_copy.py generic <runtime folder> download`. `generic/make_icon.py` draws the neutral icon.
+- **Ready-made copy for one person:** make `people/<name>/person.json` (`person`, `handle`, `stream_name`, `accent`, `color`, `games`) and `icon.jpg`, then `python make_copy.py people/<name> <runtime folder> <output folder>`. `people` stays off GitHub. `<runtime folder>` is `runtime` from any earlier download.
 - **New update:** change `version` and `notes` in `app/program/version.json`, run both files in `tests`, then `python make_update.py updates`, commit and push. Everyone is offered it within about 6 hours, so publish only with the owner's OK.
 - Something only one person wants becomes a setting that is off for everyone else.

@@ -1,0 +1,4 @@
+
+/* Corner stack: everything down the left side, so the middle stays free */
+#bar{flex-direction:column;align-items:flex-start;gap:8px;top:24px;left:24px;transform:none}#bar .plate{margin-left:0;min-width:230px;text-align:left;padding:8px 36px}
+.portrait #bar{top:170px}#goal{top:auto;bottom:26px}.portrait #goal{top:auto;bottom:470px}#alert{top:90px;left:56%}.portrait #alert{top:640px;left:50%}#reward{left:auto;right:26px}.portrait #reward{left:26px;right:auto}

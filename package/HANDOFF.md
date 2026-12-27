@@ -12,6 +12,8 @@
 | `app/program/engine.py` | Counts, alerts, reward rules, waiting list, delivery loop, settings checks. |
 | `app/program/tikfinity.py` | WebSocket client for TikFinity Desktop, `ws://127.0.0.1:21213/`. |
 | `app/program/game7d.py` | The 7 Days to Die link and the list of rewards. |
+| `app/program/looks.py`, `web/design-*.css` | Overlay designs: built-in ones and the user's own. |
+| `app/program/packages.py`, `starters.json` | Packages: profiles to share, and the ready ones. |
 | `app/program/addons.py` | Add-ons: loads, installs and runs them. `web/addon-guide.txt` is the guide for writing one. |
 | `app/program/phone.py`, `qr.py`, `web/phone.html` | Phone control on port 18771. |
 | `app/program/store.py` | Default settings, saving with a backup copy. |
@@ -22,7 +24,7 @@
 Settings, session and `log.txt` are in `%LOCALAPPDATA%\Stream HQ Lite`. Run the tests with `runtime\python.exe -B tests\test_lite.py` and the same for `tests\test_updates.py`.
 
 ## Rules the code keeps
-- Rewards start off every time. The General profile never queues anything.
+- Rewards start off every time. A profile without a game only shows messages (`@message`), which work with rewards off.
 - A gift streak counts once, when it ends. Repeated message ids are ignored. A follow pays once per viewer, ever.
 - Like milestones passed before the app connected are never paid.
 - `Hold` means nothing happened, so it stays waiting. `Uncertain` means it may have happened, so it is never repeated. `Failed` means the game said no.
@@ -36,6 +38,7 @@ Settings, session and `log.txt` are in `%LOCALAPPDATA%\Stream HQ Lite`. Run the 
 - The download must match the SHA-256 in `latest.json`. That catches damage, not a stolen account: whoever controls the update address controls what people are offered.
 - `launch.py` counts starts. A version that crashes, or twice doesn't stay up for 3 seconds, is marked bad and the one before it is used.
 - An update can set a new update address with `"address"` in `program/version.json`.
+- Everything a person makes is in the settings folder, never in `program`. `store.back_up` copies it to `backups` before each update. `test_updates.py` checks that it survives.
 - Settings must keep loading in older versions, because people can go back.
 
 ## Profiles and add-ons
@@ -44,12 +47,25 @@ Settings, session and `log.txt` are in `%LOCALAPPDATA%\Stream HQ Lite`. Run the 
 - `Engine.kind()` returns what the profile can do: `SevenDays` or `addons.AddOn`, with the same methods.
 - Add-ons are in `addons\<id>` in the settings folder. Their code only runs while their profile's rewards are on.
 
+## Gifts, likes and commands
+- Gifts and Likes tabs show the same rule list, split by trigger. In the 7 Days to Die profile, message rows are kept in `profile_rules.seven`, because older versions would refuse them in `rules`.
+- Commands are in `settings.commands`. An empty `profile` means everywhere. A row for one viewer wins over the same word for everyone.
+- Waiting times and points only count when the command was carried out. Points are in `points.json`.
+- The app can't write in TikTok chat.
+
+## Packages
+- A zip with `package.json`, optionally `design.html` and `addon/`. Adding one makes a new profile and is undone if part of it is wrong. A package with an add-on asks first, because add-ons are programs.
+- Nothing private is written into one. If you add a setting that belongs in packages, check that first.
+
 ## Phone control
 - Off until switched on. It has its own server, a random key in the link, and only the buttons in `phone.ALLOWED`. It never returns settings, the game key or files. Plain http, so home network only.
 
+## Overlay link for LIVE Studio
+- LIVE Studio (1.42.4, read from its code) only accepts a link with a dot followed by 2 to 6 letters, so `x=a.html` is added at the end. The server ignores it. LIVE Studio then requests the page, so the app must be running.
+
 ## Overlay looks
-- What shows is saved per profile in `settings.overlay.general` and `settings.overlay.seven`.
-- `Look` in `engine.py` keeps a changed page as `overlay-draft.html` (preview only, `/overlay?draft=1`) and then `overlay-custom.html` in the settings folder. `app/program/web/overlay.html` is the original and is never overwritten.
+- What shows is saved per profile in `settings.overlay[id]`, and the design in `settings.looks[id]` (empty is the original, `@name` a built-in one).
+- A new design is `overlay-draft.html` first (preview only, `/overlay?draft=1`) and then `designs\<id>.html` in the settings folder. `overlay-custom.html` from before 1.5 becomes the first design and is left in place. `app/program/web/overlay.html` is the original and is never overwritten.
 - `main.py` adds a small script to every overlay page so sources reload when the look changes, and a content policy that lets the page read `/overlay/state` and nothing else.
 - The prompt for ChatGPT is `LOOK_RULES` in `prompts.js`. Update it if `/overlay/state` changes.
 - Stream time starts and stops with TikFinity's viewer and stream-end events unless `auto_timer` is off. If the app opens mid-stream, it counts from then.

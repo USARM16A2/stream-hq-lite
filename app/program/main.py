@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import addons  # noqa: E402
+import packages  # noqa: E402
 import store  # noqa: E402
 from engine import Engine  # noqa: E402
 from phone import Phone  # noqa: E402
@@ -33,7 +34,7 @@ OVERLAY_POLICY = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'un
                   "font-src data:; media-src data:; "
                   f"connect-src http://127.0.0.1:{PORT}/overlay/state http://localhost:{PORT}/overlay/state")
 RELOAD = """<script>(() => { const had = %s; setInterval(async () => { try {
-const now = (await (await fetch("/overlay/state")).json()).revision; if (now && now !== had) location.reload(); } catch {} }, 3000); })();</script>"""
+const now = (await (await fetch("/overlay/state")).json()).revision; if (now && now !== had) location.reload(); } catch (e) {} }, 3000); })();</script>"""
 
 
 class Server(ThreadingHTTPServer):
@@ -48,7 +49,7 @@ class Handler(BaseHTTPRequestHandler):
     def reply(self, code, body, kind="application/json", policy=""):
         body = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
         self.send_response(code)
-        self.send_header("Content-Type", kind if kind.startswith("image") else kind + "; charset=utf-8")
+        self.send_header("Content-Type", kind if kind.startswith(("image", "application/zip")) else kind + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -69,7 +70,7 @@ class Handler(BaseHTTPRequestHandler):
             name, kind = PAGES[path]
             self.reply(200, (WEB / name).read_bytes(), kind)
         elif path == "/icon.png":
-            self.reply(200, (store.BASE / "icon.png").read_bytes(), "image/png")
+            self.reply(200, store.icon(self.engine.folder), "image/png")
         elif path == "/api/report" and self.headers.get("X-Stream-HQ") == "1":
             self.reply(200, problem_report(self.engine).encode(), "text/plain")
         elif path == "/overlay":
@@ -77,12 +78,16 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, (page + RELOAD % json.dumps(self.engine.look.revision)).encode(), "text/html", OVERLAY_POLICY)
         elif path == "/overlay/code":
             self.reply(200, self.engine.look.page().encode(), "text/plain")
+        elif path == "/api/package" and self.headers.get("X-Stream-HQ") == "1":
+            _, data = packages.make(self.engine)
+            self.reply(200, data, "application/zip")
         elif path == "/ping":
             self.reply(200, {"app": "Stream HQ Lite", "version": self.engine.updates.version})
         elif path == "/overlay/state":
             self.reply(200, self.engine.overlay_state())
         elif path == "/api/state" and self.headers.get("X-Stream-HQ") == "1":
-            self.reply(200, self.engine.state() | {"updates": self.engine.updates.state(), "phone": self.engine.phone.state(), "address": ADDRESS})
+            self.reply(200, self.engine.state() | {"updates": self.engine.updates.state(), "phone": self.engine.phone.state(), "address": ADDRESS,
+                             "starters": [dict(name=x["name"], about=x["about"]) for x in self.engine.starters()], "own_icon": (self.engine.folder / "icon.png").exists()})
         else:
             self.reply(404, {"error": "Not found"})
 
@@ -96,7 +101,12 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("That file is too big to be an update.")
                 data = self.rfile.read(size)
                 return self.update(lambda: self.engine.updates.install(data))
-            if self.path == "/api/addon/file":
+            if self.path == "/api/icon":
+                if not 0 <= size <= 4_000_000:
+                    raise ValueError("That picture is too big.")
+                store.set_icon(self.engine.folder, self.rfile.read(size))
+                return self.reply(200, {"ok": True})
+            if self.path.split("?")[0] == "/api/addon/file":
                 if not 0 < size <= addons.LIMIT:
                     raise ValueError("That file is too big to be an add-on.")
                 data = self.rfile.read(size)
@@ -135,18 +145,25 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(500, {"error": f"Could not save: {error}"})
 
     def add_on(self, data):
+        """A package, or an add-on by itself."""
         engine = self.engine
         if engine.rewards_on:
             raise ValueError("Turn rewards off first.")
-        identity = addons.install(engine.folder, data)
-        with engine.lock:
-            known = next((p for p in engine.settings["profiles"] if p["kind"] == "addon:" + identity), None)
-            if known:
-                engine.update_settings({"profile": known["id"]})
-            else:
-                name, taken = addons.load(engine.folder, identity).name, [p["name"].casefold() for p in engine.settings["profiles"]]
-                engine.add_profile(name if name.casefold() not in taken else f"{name[:24]} add-on", "addon:" + identity)
-        self.reply(200, {"ok": True, "name": engine.row()["name"]})
+        info, design, addon = packages.read(data)
+        if info is not None and addon and "ok=1" not in self.path:
+            return self.reply(200, {"ask": f"{str(info.get('name'))[:40]} includes an add-on, which is a small program that runs on this computer. "
+                                           "If you already have that add-on, this version replaces it. Only continue if you trust the person it came from."})
+        if info is None:
+            identity = addons.install(engine.folder, addon)
+            name = addons.load(engine.folder, identity).name
+            with engine.lock:
+                known = next((p for p in engine.settings["profiles"] if p["kind"] == "addon:" + identity), None)
+                if known:
+                    engine.update_settings({"profile": known["id"]})
+                else:
+                    engine.add_profile(engine.free_name(name), "addon:" + identity)
+                return self.reply(200, {"ok": True, "name": engine.row()["name"]})
+        self.reply(200, {"ok": True, "name": packages.add(engine, info, design, addon)})
 
     def update(self, change):
         if self.engine.rewards_on or self.engine.live:
@@ -189,11 +206,12 @@ def problem_report(engine):
     lines = [f"Stream HQ Lite {engine.updates.version} problem report", f"Windows: {platform.platform()}, Python {platform.python_version()}",
              f"Profile: {state['settings']['profile']}, TikFinity connected: {state['connected']}, live: {state['live']}",
              f"Rewards on: {state['rewards_on']}, game: {state['game']['text']}, waiting: {len(state['queue'])}",
-             f"Game settings: {json.dumps(game)}", f"Own overlay look: {state['look']['custom']}, failed update: {engine.updates.saved().get('failed') or 'none'}",
+             f"Game settings: {json.dumps(game)}", f"Own overlay design: {state['look']['own']}, failed update: {engine.updates.saved().get('failed') or 'none'}",
              f"Profiles: {', '.join(p['kind'] for p in state['settings']['profiles'])}, phone control on: {engine.phone.server is not None}",
              "Add-ons: " + (", ".join(a["id"] + (f" ({a['problem']})" if a["problem"] else "") for a in state["addons"]) or "none"),
              f"Creature names found: {len(state['creatures'])}", "Rewards: " + "; ".join(
                  f"{r['trigger']} {r['value']} -> {r['action']} x{r['amount']}" for r in state["rules"] if r["enabled"]),
+             "Commands: " + "; ".join(f"{c['command']} -> {c['action']} x{c['amount']}" for c in state["commands"] if c["enabled"]),
              "", "Recent problems:"]
     lines += [time.strftime("%H:%M:%S ", time.localtime(e["at"])) + e.get("safe", e["text"])
               for e in state["events"] if e["kind"] in ("system", "problem")][-40:]

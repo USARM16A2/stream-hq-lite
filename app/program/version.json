@@ -1,10 +1,14 @@
 {
- "version": "1.4",
+ "version": "1.5",
  "notes": [
-  "Phone control",
-  "A prompt library for designs, games and your own gift tracker",
-  "Add your own profiles and switch with one click",
-  "Items go straight into your 7 Days to Die backpack"
+  "An overlay link that TikTok LIVE Studio accepts, in the Overlay tab",
+  "Fill in your TikTok username at the top of the Prompts tab, and every prompt uses it",
+  "Gifts, Likes and Commands tabs",
+  "Chat commands, on-screen messages and optional viewer points",
+  "Keep several designs, one for each profile",
+  "Ready packages, and share your own profile as a file",
+  "Socials that take turns with your icon",
+  "Choose your own icon in the Overlay tab"
  ],
  "address": "https://raw.githubusercontent.com/USARM16A2/stream-hq-lite/main/updates/latest.json"
 }

@@ -47,3 +47,6 @@ body:not(.is-seven) .seven,body:not(.has-game) .game{display:none}
 dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:20px 22px;width:min(520px,94vw)}dialog::backdrop{background:#000a}
 #profile-list .row{flex-wrap:nowrap;margin:6px 0}#profile-list input{flex:1;min-width:0}
 @media(max-width:860px){.side{max-width:none}}
+#commands td select{min-width:190px}#commands td.amount input{min-width:76px;width:76px}.fields.two{grid-template-columns:1fr 1fr;margin-top:12px}.social{flex-wrap:nowrap}.social input{min-width:0;flex:1}.own-icon{border-radius:6px;object-fit:contain}
+.starter{display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:8px 0}.starter span{display:block;color:var(--soft)}
+td.tools{white-space:nowrap}.hint{margin-top:10px}

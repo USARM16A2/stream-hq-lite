@@ -100,9 +100,9 @@ class Phone:
         with e.lock:
             s = e.state()
             settings = s["settings"]
-            return dict(name=settings["stream_name"], accent=settings["accent"], profile=settings["profile"], kind=s["kind"],
+            return dict(name=settings["stream_name"], accent=settings["accent"], profile=settings["profile"], kind=s["kind"], game_rewards=s["game_rewards"],
                         profiles=[dict(id=p["id"], name=p["name"]) for p in settings["profiles"]], notice=settings["notice"],
-                        show=settings["overlay"][settings["profile"]], actions=s["actions"], events=s["events"][-60:], queue=s["queue"][:10],
+                        show=settings["overlay"][settings["profile"]], actions={k: v for k, v in s["actions"].items() if not k.startswith("@")}, events=s["events"][-60:], queue=s["queue"][:10],
                         waiting=len(s["queue"]), **{k: s[k] for k in ("stats", "connected", "live", "elapsed", "timer", "rewards_on",
                                                                        "hazards_paused", "game", "top")})
 
@@ -148,7 +148,7 @@ class Handler(BaseHTTPRequestHandler):
         elif parts.path == "/":
             self.reply(200, (WEB / "phone.html").read_bytes(), "text/html")
         elif parts.path == "/icon.png":
-            self.reply(200, (store.BASE / "icon.png").read_bytes(), "image/png")
+            self.reply(200, store.icon(self.phone.engine.folder), "image/png")
         elif parts.path == "/state":
             self.reply(200, self.phone.page_state())
         else:

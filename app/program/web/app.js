@@ -1,7 +1,7 @@
 "use strict";
 const $ = (s, root = document) => root.querySelector(s), $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const el = (tag, text = "", cls = "") => Object.assign(document.createElement(tag), {textContent: text, className: cls});
-let state = null, tab = "live", filter = "all", layout = "portrait", feedKey = "", rulesDirty = false, rows = [];
+let state = null, tab = "live", filter = "all", layout = "portrait", feedKey = "", rulesDirty = false, rows = [], commandsDirty = false, commandRows = [];
 
 async function call(path, body) {
   try {
@@ -23,7 +23,7 @@ const dig = (o, path) => path.split(".").reduce((v, k) => v[k], o);
 // Black or white text, whichever reads better on the chosen colour.
 const onColour = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); return r * .3 + g * .59 + b * .11 > 130 ? "#0b0e0c" : "#ffffff"; };
 
-const SHOWS = {icon: "Your icon", viewers: "Viewers", likes: "Likes", followers: "New followers", timer: "Stream time", goal: "Goal bar", alerts: "Alerts", reward_list: "Game reward list (while rewards are on)"};
+const SHOWS = {icon: "Your icon", socials: "Socials, taking turns with your icon", viewers: "Viewers", likes: "Likes", followers: "New followers", timer: "Stream time", goal: "Goal bar", alerts: "Alerts", reward_list: "Game reward list (while rewards are on)"};
 for (const [key, text] of Object.entries(SHOWS)) {
   const box = Object.assign(el("input"), {type: "checkbox"}); box.dataset.show = key; box.onchange = () => press("settings", {overlay: {[state.settings.profile]: {[key]: box.checked}}});
   const line = el("label", "", "check"); line.append(box, text); $("#shows").append(line);
@@ -35,44 +35,75 @@ for (const field of $$("[data-set]")) field.addEventListener("change", async () 
 
 const TRIGGERS = {gift: "This gift", coins: "Any gift worth", follow: "First follow", share: "Share", viewer_likes: "One viewer's likes, every", likes: "Total likes, every"};
 function options(select, pairs, value) { select.replaceChildren(...pairs.map(([v, t]) => Object.assign(el("option", t), {value: v}))); select.value = value; }
+const LIKE_TRIGGERS = ["likes", "viewer_likes"], MESSAGE = "@message";
+const free = () => state.kind === "seven"; // other creatures and items can be typed in
+/* The "what happens" and "amount" cells, the same for gifts, likes and commands. */
+function whatCells(row, i, cell, edit, changed) {
+  const known = {...state.actions}, custom = !(row.action in known), kind = row.action.split(":")[0], action = el("select");
+  options(action, [...Object.entries(known), ...(free() ? [["custom:spawn", "Other creature"], ["custom:item", "Other item"]] : custom ? [["custom:" + kind, "Choose a reward"]] : [])], custom ? "custom:" + kind : row.action);
+  action.setAttribute("aria-label", `What happens, row ${i + 1}`);
+  action.addEventListener("change", () => { row.action = action.value.startsWith("custom:") ? action.value.slice(7) + ":" : action.value; if (row.action === "xp") row.amount = 1000; else if (+row.amount > 100) row.amount = 1; changed(true); });
+  const what = cell(action);
+  if (row.action === MESSAGE) { what.append(edit(Object.assign(el("input"), {value: row.text ?? "", maxLength: 120, placeholder: "{name} is here!", className: "custom"}), "Message", "text")); cell(""); return; }
+  if (custom && free()) { const name = Object.assign(el("input"), {value: row.action.slice(kind.length + 1), placeholder: kind === "spawn" ? "Creature name in the game" : "Item name in the game", className: "custom"});
+    if (kind === "spawn") name.setAttribute("list", "creatures"); what.append(edit(name, "Name", "action", () => `${kind}:${name.value.trim()}`)); }
+  cell(edit(Object.assign(el("input"), {type: "number", min: 1, value: row.amount}), "Amount", "amount")).className = "amount";
+}
+function rowTools(tr, row, i, dirty) {
+  return {cell: (...c) => { const td = el("td"); td.append(...c); tr.append(td); return td; },
+    edit: (node, name, key, get) => { node.setAttribute("aria-label", `${name}, row ${i + 1}`); node.addEventListener("input", () => { row[key] = get ? get() : node.value; dirty(); }); return node; }};
+}
 function drawRules() {
-  $("#rules").replaceChildren(...rows.map((row, i) => {
-    const tr = el("tr"), cell = (...c) => { const td = el("td"); td.append(...c); tr.append(td); return td; };
-    const edit = (node, name, key, get) => { node.setAttribute("aria-label", `${name}, row ${i + 1}`); node.addEventListener("input", () => { row[key] = get ? get() : node.value; rulesDirty = true; note(); }); return node; };
+  const dirty = redraw => { rulesDirty = true; if (redraw === true) drawRules(); else note(); };
+  const line = (row, i) => {
+    const tr = el("tr"), {cell, edit} = rowTools(tr, row, i, dirty), likes = LIKE_TRIGGERS.includes(row.trigger);
     const on = Object.assign(el("input"), {type: "checkbox", checked: row.enabled}); cell(edit(on, "On", "enabled", () => on.checked));
-    const when = el("select"); options(when, Object.entries(TRIGGERS), row.trigger); cell(edit(when, "When", "trigger"));
-    when.addEventListener("change", () => { row.value = {gift: "", coins: 10, likes: 1000, viewer_likes: 500}[row.trigger] ?? ""; drawRules(); });
+    const when = el("select"); options(when, Object.entries(TRIGGERS).filter(([k]) => LIKE_TRIGGERS.includes(k) === likes), row.trigger); cell(edit(when, "When", "trigger"));
+    when.addEventListener("change", () => { row.value = START[row.trigger] ?? ""; drawRules(); });
     if (["follow", "share"].includes(row.trigger)) cell("");
     else { const which = Object.assign(el("input"), {value: row.value, placeholder: row.trigger === "gift" ? "Gift name" : ""}); if (row.trigger !== "gift") { which.type = "number"; which.min = 1; } cell(edit(which, "Which", "value")); }
-    const action = el("select"), known = {...state.actions};
-    const custom = !(row.action in known);
-    options(action, [...Object.entries(known), ...(free() ? [["custom:spawn", "Other creature"], ["custom:item", "Other item"]] : custom ? [["custom:" + row.action.split(":")[0], "Choose a reward"]] : [])], custom ? "custom:" + row.action.split(":")[0] : row.action);
-    action.setAttribute("aria-label", `What happens, row ${i + 1}`);
-    action.addEventListener("change", () => { row.action = action.value.startsWith("custom:") ? action.value.slice(7) + ":" : action.value; if (row.action === "xp") row.amount = 1000; else if (+row.amount > 100) row.amount = 1; rulesDirty = true; drawRules(); });
-    const what = cell(action);
-    if (custom && free()) { const kind = row.action.split(":")[0]; const name = Object.assign(el("input"), {value: row.action.slice(kind.length + 1), placeholder: kind === "spawn" ? "Creature name in the game" : "Item name in the game", className: "custom"});
-      if (kind === "spawn") name.setAttribute("list", "creatures"); what.append(edit(name, "Name", "action", () => `${kind}:${name.value.trim()}`)); }
-    const amount = Object.assign(el("input"), {type: "number", min: 1, value: row.amount}); cell(edit(amount, "Amount", "amount")).className = "amount";
-    const remove = el("button", "Remove"); remove.setAttribute("aria-label", `Remove row ${i + 1}`); remove.onclick = () => { rows.splice(i, 1); rulesDirty = true; drawRules(); }; cell(remove);
+    whatCells(row, i, cell, edit, dirty);
+    const remove = el("button", "Remove"); remove.setAttribute("aria-label", `Remove row ${i + 1}`); remove.onclick = () => { rows.splice(rows.indexOf(row), 1); dirty(true); }; cell(remove);
     return tr;
-  }));
+  };
+  $("#gift-rows").replaceChildren(...rows.filter(r => !LIKE_TRIGGERS.includes(r.trigger)).map(line));
+  $("#like-rows").replaceChildren(...rows.filter(r => LIKE_TRIGGERS.includes(r.trigger)).map(line));
   note();
 }
-const note = () => { $("#rules-note").textContent = rulesDirty ? "Not saved yet" : ""; $("#undo-rules").hidden = !rulesDirty; };
-$("#undo-rules").onclick = () => { rulesDirty = false; rows = structuredClone(state.rules); drawRules(); };
-$("#add-rule").onclick = () => { rows.push({enabled: true, trigger: "gift", value: "", action: Object.keys(state.actions)[0], amount: 1}); rulesDirty = true; drawRules(); };
-const free = () => state.kind === "seven"; // other creatures and items can be typed in
-$("#save-rules").onclick = async () => { try { await call("/api/rules", {rows}); rulesDirty = false; rows = null; toast("Rewards saved."); refresh(); } catch {} };
+const START = {gift: "", coins: 10, likes: 1000, viewer_likes: 500};
+const note = () => { $$(".rules-note").forEach(n => n.textContent = rulesDirty ? "Not saved yet" : ""); $$(".undo-rules").forEach(b => b.hidden = !rulesDirty); };
+$$(".undo-rules").forEach(b => b.onclick = () => { rulesDirty = false; rows = structuredClone(state.rules); drawRules(); });
+$$(".add-rule").forEach(b => b.onclick = () => { rows.push({enabled: true, trigger: b.dataset.trigger, value: START[b.dataset.trigger] ?? "", action: Object.keys(state.actions)[0], amount: 1}); rulesDirty = true; drawRules(); });
+$$(".save-rules").forEach(b => b.onclick = async () => { try { await call("/api/rules", {rows}); rulesDirty = false; rows = null; toast("Saved."); refresh(); } catch {} });
+function drawCommands() {
+  const dirty = redraw => { commandsDirty = true; if (redraw === true) drawCommands(); else commandNote(); };
+  $("#command-rows").replaceChildren(...commandRows.map((row, i) => {
+    const tr = el("tr"), {cell, edit} = rowTools(tr, row, i, dirty), field = (name, key, more) => edit(Object.assign(el("input"), {value: row[key] ?? "", ...more}), name, key), num = {type: "number", min: 0};
+    const on = Object.assign(el("input"), {type: "checkbox", checked: row.enabled}); cell(edit(on, "On", "enabled", () => on.checked));
+    cell(field("Command", "command", {placeholder: "!zombie", maxLength: 30}));
+    whatCells(row, i, cell, edit, dirty);
+    cell(field("Points", "cost", num)).className = "amount points"; cell(field("Seconds to wait for everyone", "all_wait", num)).className = "amount"; cell(field("Seconds to wait for each viewer", "each_wait", num)).className = "amount";
+    cell(field("Only for", "viewer", {placeholder: "Everyone", maxLength: 60}));
+    const test = el("button", "Test"), remove = el("button", "Remove"); test.disabled = !row.id; test.onclick = () => commandsDirty ? toast("Save your commands first.") : press("command_test", {id: row.id});
+    remove.setAttribute("aria-label", `Remove row ${i + 1}`); remove.onclick = () => { commandRows.splice(i, 1); dirty(true); }; const last = cell(test, " ", remove); last.className = "tools";
+    return tr;
+  }));
+  commandNote();
+}
+const commandNote = () => { $("#commands-note").textContent = commandsDirty ? "Not saved yet" : ""; $("#undo-commands").hidden = !commandsDirty; };
+$("#undo-commands").onclick = () => { commandsDirty = false; commandRows = structuredClone(state.commands); drawCommands(); };
+$("#add-command").onclick = () => { commandRows.push({enabled: true, command: "", action: Object.keys(state.actions)[0], amount: 1, cost: 0, all_wait: 30, each_wait: 120, viewer: "", profile: ""}); commandsDirty = true; drawCommands(); };
+$("#save-commands").onclick = async () => { try { await call("/api/commands", {rows: commandRows}); commandsDirty = false; commandRows = null; toast("Saved."); refresh(); } catch {} };
 const creatureList = Object.assign(el("datalist"), {id: "creatures"}); document.body.append(creatureList);
 
 function showTab(name) { tab = name; $$("main section").forEach(s => s.classList.toggle("on", s.id === name)); $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name)); if (name === "overlay") sizePreview(); }
 $$("#tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 // ---------- profiles ----------
+const unsaved = () => { if (rulesDirty || commandsDirty) { showTab(commandsDirty ? "commands" : rows.some((r, i) => !LIKE_TRIGGERS.includes(r.trigger) && JSON.stringify(r) !== JSON.stringify(state.rules[i])) || tab !== "likes" ? "gifts" : "likes"); toast("Save your changes here first, or press Undo changes."); return true; } return false; };
 async function switchTo(id) {
   if (!state || id === state.settings.profile) return;
-  if (rulesDirty) { showTab("rewards"); return toast("Save your reward changes first, or press Undo changes."); }
+  if (unsaved()) return;
   await press("settings", {profile: id});
-  if (state.kind === "general" && tab === "rewards") showTab("live");
 }
 addEventListener("keydown", e => { const p = e.altKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code) && state?.settings.profiles[e.code[5] - 1]; if (p) { e.preventDefault(); switchTo(p.id); } });
 let profileKey = "";
@@ -94,7 +125,7 @@ function drawProfiles() {
 }
 $("#profile-edit").onclick = () => $("#profile-dialog").showModal();
 $("#profile-close").onclick = () => $("#profile-dialog").close();
-$("#profile-add").onclick = async () => { if (rulesDirty) return toast("Save your reward changes first."); try { await call("/api/profile_add", {name: $("#profile-name").value, kind: $("#profile-kind").value}); $("#profile-name").value = ""; $("#profile-dialog").close(); refresh(); } catch {} };
+$("#profile-add").onclick = async () => { if (rulesDirty || commandsDirty) { $("#profile-dialog").close(); return unsaved(); } try { await call("/api/profile_add", {name: $("#profile-name").value, kind: $("#profile-kind").value}); $("#profile-name").value = ""; $("#profile-dialog").close(); refresh(); } catch {} };
 $$("#filter button").forEach(b => b.onclick = () => { filter = b.dataset.filter; feedKey = ""; draw(); });
 $$("#layout button").forEach(b => b.onclick = () => { layout = b.dataset.layout; sizePreview(); draw(); });
 $$("[data-alert]").forEach(b => b.onclick = () => press("test_alert", {kind: b.dataset.alert}));
@@ -104,14 +135,15 @@ $("#hazards").onclick = () => press("hazards", {paused: !state.hazards_paused});
 $("#timer-toggle").onclick = () => press("timer", {do: state.timer ? "stop" : "start"});
 $("#timer-reset").onclick = () => press("timer", {do: "reset"});
 $("#notice-toggle").onclick = () => press("settings", {notice: {on: !state.settings.notice.on, text: $("[data-set='notice.text']").value}});
-$("#try").onclick = () => press("send", {action: $("#try-action").value, amount: $("#try-amount").value});
+$("#try").onclick = () => press("send", {action: $("#try-action").value, amount: $("#try-amount").value, text: $("#try-text").value});
+$("#try-action").onchange = () => { const m = $("#try-action").value === MESSAGE; $("#try-text").hidden = !m; $("#try-amount").hidden = m; };
 // ---------- prompts ----------
 async function context() {
   const text = async path => (await fetch(path, {headers: {"X-Stream-HQ": "1"}})).text(), s = state.settings;
   const [page, guide, report] = await Promise.all([text("/overlay/code"), text("/addon-guide.txt"), text("/api/report")]);
-  return {page, guide, report, name: s.stream_name, accent: s.accent, version: state.updates.version, profile: s.profiles.find(p => p.id === s.profile).name,
-    profiles: s.profiles.map(p => p.name).join(", "), actions: Object.values(state.actions).join(", ") || "nothing, this profile has no game rewards",
-    rules: state.rules.filter(r => r.enabled).map(r => `- ${TRIGGERS[r.trigger]} ${r.value} > ${state.actions[r.action] ?? r.action} x${r.amount}`).join("\n") || "- nothing yet"};
+  return {page, guide, report, name: s.stream_name, me: meLine(s), accent: s.accent, version: state.updates.version, profile: s.profiles.find(p => p.id === s.profile).name,
+    profiles: s.profiles.map(p => p.name).join(", "), actions: Object.values(state.actions).join(", "),
+    rules: state.rules.filter(r => r.enabled).map(r => `- ${TRIGGERS[r.trigger]} ${r.value} > ${state.actions[r.action] ?? r.action} ${r.text ? `"${r.text}"` : "x" + r.amount}`).join("\n") || "- nothing yet", commands: state.commands.filter(c => c.enabled).map(c => `- ${c.command} > ${state.actions[c.action] ?? c.action} ${c.text ? `"${c.text}"` : "x" + c.amount}`).join("\n") || "- nothing yet"};
 }
 async function copyPrompt(make, wish) {
   if (!wish.trim()) return toast("Type what you want first.");
@@ -120,7 +152,7 @@ async function copyPrompt(make, wish) {
 $("#look-copy").onclick = () => copyPrompt(lookPrompt, $("#look-wish").value);
 $("#look-more").onclick = () => { showTab("prompts"); scrollTo(0, 0); };
 const NEXT = {look: ["When you have the answer, paste it in the Overlay tab and check the preview.", "Go to the Overlay tab", () => { showTab("overlay"); $("#look-code").scrollIntoView({block: "center"}); $("#look-code").focus({preventScroll: true}); }],
-  addon: ["When you have the zip, install it in Setup under Add-ons.", "Go to Add-ons", () => { showTab("setup"); $("#addon-file").scrollIntoView({block: "center"}); }]};
+  addon: ["When you have the zip, add it in Setup under Packages and add-ons.", "Go to Packages and add-ons", () => { showTab("setup"); $("#addon-file").scrollIntoView({block: "center"}); }]};
 for (const group of [...new Set(PROMPTS.map(p => p.group))]) {
   const panel = el("div", "", "panel"); panel.append(el("h2", group));
   for (const p of PROMPTS.filter(p => p.group === group)) {
@@ -134,11 +166,12 @@ for (const group of [...new Set(PROMPTS.map(p => p.group))]) {
   $("#library").append(panel);
 }
 let ownKey = "";
+const fillIn = text => { const s = state.settings, about = {handle: s.handle, name: s.stream_name, color: s.accent}; return text.replace(/\{(handle|name|color)\}/g, (all, k) => about[k] || all); };
 function drawOwn() {
   const own = state.settings.prompts, key = JSON.stringify(own); if (key === ownKey) return; ownKey = key;
   $("#own").replaceChildren(...own.map(p => {
     const box = el("details", "", "prompt"), head = el("summary"), row = el("div", "", "row"), copy = el("button", "Copy prompt", "main"), remove = el("button", "Remove"); head.append(el("b", p.title));
-    copy.onclick = async () => { try { await navigator.clipboard.writeText(p.text); toast("Copied."); } catch { toast("Select the text and press Ctrl+C."); } };
+    copy.onclick = async () => { try { await navigator.clipboard.writeText(fillIn(p.text)); toast("Copied."); } catch { toast("Select the text and press Ctrl+C."); } };
     confirmPress(remove, "Press again to remove", () => press("prompt_remove", {title: p.title})); row.append(copy, remove); box.append(head, el("p", p.text, "own"), row); return box;
   }));
 }
@@ -160,16 +193,58 @@ function drawPhone(again) {
 }
 $("#addon-folder").onclick = () => press("addon/folder");
 $("#addon-file").onclick = () => $("#addon-pick").click();
-$("#addon-pick").onchange = async e => {
-  const file = e.target.files[0]; e.target.value = ""; if (!file) return;
-  try { const r = await fetch("/api/addon/file", {method: "POST", headers: {"X-Stream-HQ": "1"}, body: file}), d = await r.json(); toast(r.ok ? `${d.name} is ready. Fill in its reward list on the Game rewards tab.` : d.error); refresh(); } catch { toast("Stream HQ Lite isn't answering."); }
+async function addFile(file, ok) {
+  try {
+    const r = await fetch("/api/addon/file" + (ok ? "?ok=1" : ""), {method: "POST", headers: {"X-Stream-HQ": "1"}, body: file}), d = await r.json();
+    if (d.ask) { $("#ask-text").textContent = d.ask; $("#ask-yes").onclick = () => { $("#ask").close(); addFile(file, true); }; $("#ask-no").onclick = () => $("#ask").close(); return $("#ask").showModal(); }
+    toast(r.ok ? `${d.name} is ready. It's the profile you're in now.` : d.error); refresh();
+  } catch { toast("Stream HQ Lite isn't answering."); }
+}
+$("#addon-pick").onchange = e => { const file = e.target.files[0]; e.target.value = ""; if (file && !unsaved()) addFile(file); };
+$("#package-save").onclick = async () => {
+  try { const r = await fetch("/api/package", {headers: {"X-Stream-HQ": "1"}}); if (!r.ok) throw 0; const a = el("a"), name = state.settings.profiles.find(p => p.id === state.settings.profile).name; a.href = URL.createObjectURL(await r.blob()); a.download = `${name} package.zip`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast("Saved in your Downloads folder."); } catch { toast("The package could not be saved."); }
 };
+let program = localStorage.getItem("program") || "studio";
+$$("#program button").forEach(b => b.onclick = () => { program = b.dataset.program; localStorage.setItem("program", program); refresh(); });
+// ---------- socials, icon and welcome ----------
+const SITES = ["TikTok", "YouTube", "Twitch", "Instagram", "Facebook", "Discord", "Kick", "X"];
+let socialKey = "";
+const saveSocials = list => press("settings", {socials: {list}});
+function drawSocials() {
+  const list = state.settings.socials.list, key = JSON.stringify(list); if (key === socialKey) return; socialKey = key;
+  $("#socials").replaceChildren(...list.map((x, i) => {
+    const line = el("div", "", "row social"), name = Object.assign(el("input"), {value: x.name, maxLength: 40}), site = Object.assign(el("input"), {value: x.site, maxLength: 20}), b = el("button", "Remove");
+    site.setAttribute("list", "sites"); site.setAttribute("aria-label", `Where, social ${i + 1}`); name.setAttribute("aria-label", `Name, social ${i + 1}`);
+    site.onchange = name.onchange = () => saveSocials(list.map((y, n) => n === i ? {site: site.value, name: name.value} : y)); b.onclick = () => saveSocials(list.filter((_, n) => n !== i));
+    line.append(site, name, b); return line;
+  }));
+}
+const sites = Object.assign(el("datalist"), {id: "sites"}); sites.append(...SITES.map(x => Object.assign(el("option"), {value: x}))); document.body.append(sites);
+$("#social-add").onclick = () => { const used = state.settings.socials.list; saveSocials([...used, {site: SITES.find(x => !used.some(u => u.site === x)) ?? "Website", name: used.length ? "@yourname" : state.settings.handle || "@yourname"}]); };
+const newIcon = () => { $$(".own-icon, header img").forEach(i => i.src = "icon.png?" + Date.now()); };
+$$(".icon-pick").forEach(b => b.onclick = () => $("#icon-file").click());
+$("#icon-file").onchange = async e => {
+  const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+  try {
+    // The whole picture, made smaller if needed. Nothing is cut off or redrawn.
+    const bitmap = await createImageBitmap(file), k = Math.min(1, 512 / Math.max(bitmap.width, bitmap.height)), side = Math.round(Math.max(bitmap.width, bitmap.height) * k), canvas = Object.assign(el("canvas"), {width: side, height: side});
+    canvas.getContext("2d").drawImage(bitmap, (side - bitmap.width * k) / 2, (side - bitmap.height * k) / 2, bitmap.width * k, bitmap.height * k);
+    const r = await fetch("/api/icon", {method: "POST", headers: {"X-Stream-HQ": "1"}, body: await new Promise(done => canvas.toBlob(done, "image/png"))}); if (!r.ok) throw 0; newIcon(); refresh();
+  } catch { toast("That picture could not be used. Try a PNG or JPG."); }
+};
+$("#icon-reset").onclick = async () => { await fetch("/api/icon", {method: "POST", headers: {"X-Stream-HQ": "1"}}); newIcon(); refresh(); };
+$("#welcome-done").onclick = async () => { try { await call("/api/settings", {welcomed: true, handle: $("#welcome-handle").value, stream_name: $("#welcome-name").value.trim() || $("#welcome-handle").value.trim() || "My Stream", accent: $("#welcome-color").value}); $("#welcome").close(); refresh(); } catch {} };
+$("#welcome").addEventListener("cancel", () => press("settings", {welcomed: true}));
 $("#look-try").onclick = () => call("/api/look", {do: "try", code: $("#look-code").value}).then(() => { $("#look-code").value = ""; toast("Check the preview. It isn't on stream yet."); refresh(); }, () => {});
-$("#look-use").onclick = () => press("look", {do: "use"});
+$("#look-use").onclick = () => press("look", {do: "use", name: $("#look-name").value}).then(() => $("#look-name").value = "");
 $("#look-drop").onclick = () => press("look", {do: "drop"});
-$("#look-original").onclick = () => press("look", {do: "original"});
+$("#design").onchange = () => press("look", {do: "choose", id: $("#design").value});
+$("#design-all").onclick = () => press("look", {do: "choose", id: state.look.current, everywhere: true}).then(() => toast("Every profile uses this design now."));
+$("#design-name").onchange = () => press("look", {do: "rename", id: state.look.current, name: $("#design-name").value});
 // Buttons that throw something away ask for a second press.
 function confirmPress(button, question, act) { let armed; const text = button.textContent; button.onclick = () => { if (armed) { clearTimeout(armed); armed = 0; button.textContent = text; act(); } else { button.textContent = question; armed = setTimeout(() => { armed = 0; button.textContent = text; }, 4000); } }; }
+confirmPress($("#design-remove"), "Press again to remove", () => press("look", {do: "remove", id: state.look.current}));
+confirmPress($("#points-reset"), "Press again. This can't be undone", () => press("points_reset"));
 confirmPress($("#clear-queue"), "Press again to clear", () => press("clear_queue"));
 confirmPress($("#new-stream"), "Press again to reset", () => press("new_stream"));
 confirmPress($("#quit"), "Press again to close", () => press("quit"));
@@ -179,14 +254,15 @@ function sizePreview() {
   const scale = Math.min(stage.parentElement.clientWidth - 36, 900) / w, fit = Math.min(scale, 620 / h);
   Object.assign(stage.style, {width: w * fit + "px", height: h * fit + "px"});
   Object.assign(frame.style, {width: w + "px", height: h + "px", transform: `scale(${fit})`});
-  const src = `/overlay?draft=1${layout === "wide" ? "" : "&layout=portrait"}`; if (!frame.src.endsWith(src)) frame.src = src;
+  const src = `/overlay?draft=1&v=${encodeURIComponent(previewKey)}${layout === "wide" ? "" : "&layout=portrait"}`; if (!frame.src.endsWith(src)) frame.src = src;
 }
 addEventListener("resize", () => tab === "overlay" && sizePreview());
 
 function draw() {
-  const s = state.settings, seven = state.kind === "seven", game = state.kind !== "general", profile = s.profiles.find(p => p.id === s.profile);
+  const s = state.settings, seven = state.kind === "seven", game = state.game_rewards, profile = s.profiles.find(p => p.id === s.profile);
   document.body.classList.toggle("is-seven", seven); document.body.classList.toggle("has-game", game); drawProfiles(); drawPhone(); drawOwn();
   document.documentElement.style.setProperty("--accent", s.accent); document.documentElement.style.setProperty("--on-accent", onColour(s.accent));
+  $("#handle-missing").hidden = !!s.handle;
   $("#title").textContent = s.stream_name || "Stream HQ Lite";
   $$("#filter button").forEach(b => b.classList.toggle("on", b.dataset.filter === filter));
   $$("#layout button").forEach(b => b.classList.toggle("on", b.dataset.layout === layout));
@@ -205,36 +281,48 @@ function draw() {
   $("#queue-count").textContent = state.queue.length ? `(${state.queue.length})` : ""; $("#clear-queue").disabled = !state.queue.length;
   $("#queue").replaceChildren(...state.queue.slice(0, 30).map(q => el("li", `${q.text} from ${q.sender}`)));
   $("#elsewhere").hidden = !state.elsewhere; $("#elsewhere").textContent = `${state.elsewhere} more waiting in your other profiles.`;
-  $("#gifts").replaceChildren(...state.gifts.map(([name, count]) => el("li", `${count.toLocaleString()} x ${name}`)));
+  $("#gift-counts").replaceChildren(...state.gifts.map(([name, count]) => el("li", `${count.toLocaleString()} x ${name}`)));
   $("#top").replaceChildren(...state.top.map(t => el("li", `${t.name}: ${t.coins.toLocaleString()} coins`)));
   $("#timer").textContent = clock(state.elapsed); $("#timer-toggle").textContent = state.timer ? "Pause" : "Start";
   $("#notice-toggle").textContent = s.notice.on ? "Hide notice" : "Show notice"; $("#notice-toggle").classList.toggle("main", s.notice.on);
-  $("#overlay-link").textContent = state.address + "overlay" + (layout === "wide" ? "" : "?layout=portrait");
+  const studio = program === "studio"; $$("#program button").forEach(b => b.classList.toggle("on", b.dataset.program === program)); $("#studio-hint").hidden = !studio;
+  // LIVE Studio only takes links with something like a file name in them.
+  $("#overlay-link").textContent = state.address + "overlay?" + (layout === "wide" ? "" : "layout=portrait") + (studio ? (layout === "wide" ? "" : "&") + "x=a.html" : "");
   $("#overlay-size").textContent = `Set the source to ${layout === "wide" ? "1920 wide and 1080 high" : "1080 wide and 1920 high"}. The background is see-through.`;
   $("#show-profile").textContent = profile.name;
   $$("[data-show]").forEach(b => { b.checked = s.overlay[s.profile][b.dataset.show]; if (b.dataset.show === "reward_list") b.parentElement.hidden = !game; });
-  $("#draft-bar").hidden = !state.look.draft; $("#look-original").disabled = !state.look.custom;
+  $("#draft-bar").hidden = !state.look.draft; $("#design-profile").textContent = profile.name; drawSocials();
+  const designs = JSON.stringify(state.look.designs); if (designs !== designKey) { designKey = designs; options($("#design"), state.look.designs.map(d => [d.id, d.name]), state.look.current); }
+  if ($("#design") !== document.activeElement) $("#design").value = state.look.current;
+  $("#design-old").hidden = !state.look.old; $("#design-remove").hidden = $("#design-name-row").hidden = !state.look.own; if ($("#design-name") !== document.activeElement) $("#design-name").value = state.look.designs.find(d => d.id === state.look.current)?.name ?? "";
+  if (state.look.preview !== previewKey) { previewKey = state.look.preview; sizePreview(); }
+  $("#icon-reset").hidden = !state.own_icon; $("#wallets").textContent = state.wallets ? `${state.wallets.toLocaleString()} viewers have points` : ""; $$(".points").forEach(x => x.hidden = !s.points.on);
+  if (!$("#starters").children.length) $("#starters").replaceChildren(...state.starters.map((x, number) => { const line = el("li", "", "starter"), text = el("div"), b = el("button", "Add"); b.setAttribute("aria-label", "Add " + x.name); text.append(el("b", x.name), el("span", x.about)); b.onclick = () => unsaved() || call("/api/starter", {number}).then(() => { toast(`Added. It's the profile you're in now.`); refresh(); }, () => {}); line.append(text, b); return line; }));
+  if (!s.welcomed && !$("#welcome").open && !welcomed) { welcomed = true; $("#welcome-name").value = s.stream_name === "My Stream" ? "" : s.stream_name; $("#welcome-color").value = s.accent; $("#welcome").showModal(); }
   $("#launch").textContent = state.launch; drawUpdates();
   $("#setup-local").hidden = s.game.mode !== "local"; $("#setup-server").hidden = s.game.mode !== "server";
   for (const f of $$("[data-set]")) if (f !== document.activeElement) { const v = dig(s, f.dataset.set); if (f.type === "checkbox") f.checked = v; else if (f.value !== String(v)) f.value = v; }
   const can = s.profile + JSON.stringify(state.actions);
-  if (can !== actionKey) { actionKey = can; options($("#try-action"), Object.entries(state.actions), Object.keys(state.actions)[0] ?? ""); if (!rulesDirty) rows = null; }
+  if (can !== actionKey) { actionKey = can; options($("#try-action"), Object.entries(state.actions), Object.keys(state.actions)[0] ?? ""); $("#try-action").onchange(); if (!rulesDirty) rows = null; if (!commandsDirty) commandRows = null; }
   if (!rulesDirty && JSON.stringify(rows) !== JSON.stringify(state.rules)) { rows = structuredClone(state.rules); drawRules(); }
+  if (!commandsDirty && JSON.stringify(commandRows) !== JSON.stringify(state.commands)) { commandRows = structuredClone(state.commands); drawCommands(); }
   if (state.creatures.length !== creatureList.children.length) creatureList.replaceChildren(...state.creatures.map(c => Object.assign(el("option"), {value: c})));
   const missing = seven && state.creatures.length ? [...new Set(state.rules.map(r => r.action).filter(a => a.startsWith("spawn:") && a !== "spawn:random" && !state.creatures.includes(a.slice(6))))] : [];
   $("#unknown").hidden = !missing.length; $("#unknown").textContent = "Your game doesn't have: " + missing.map(m => m.slice(6)).join(", ") + ". Pick something else for those rows.";
 }
-let actionKey = "", later = "", version = "";
+let designKey = "", previewKey = "", welcomed = false, actionKey = "", later = "", version = "";
 function drawUpdates() {
   const u = state.updates; if (version && version !== u.version) return location.reload(); version = u.version;
   $("#version").textContent = "Version " + u.version;
-  $("#update-bar").hidden = !u.offer || later === u.offer.version || state.rewards_on || !!state.live;
+  const wait = state.rewards_on ? "Turn game rewards off first, then press Update now." : state.live ? "You can update after your live. Already ended? Close TikFinity, then press Update now." : "";
+  $("#update-bar").hidden = !u.offer || later === u.offer.version || !!wait;
+  $("#update-now").hidden = !u.offer; $("#update-now").disabled = !!wait;
   if (u.offer) $("#update-text").textContent = `Version ${u.offer.version} is ready. ${u.offer.notes.join(". ")}`;
   $("#update-check").hidden = !u.automatic; $("#update-back").hidden = !u.back;
-  $("#update-note").textContent = u.failed ? `Version ${u.failed} didn't start, so the app went back to ${u.version}. Send a problem report.` : u.offer ? `Version ${u.offer.version} is ready.` : u.automatic ? u.message : "If you're sent an update file, install it here. There's no need to unzip it.";
+  $("#update-note").textContent = u.failed ? `Version ${u.failed} didn't start, so the app went back to ${u.version}. Send a problem report.` : u.offer ? `Version ${u.offer.version} is ready. ${wait}` : u.automatic ? u.message : "If you're sent an update file, install it here. There's no need to unzip it.";
 }
 const updating = work => { toast("Updating. The app restarts by itself."); return work.then(() => toast("Restarting."), () => {}); };
-$("#update-install").onclick = () => updating(call("/api/update/install", {}));
+$("#update-now").onclick = $("#update-install").onclick = () => updating(call("/api/update/install", {}));
 $("#update-later").onclick = () => { later = state.updates.offer.version; drawUpdates(); };
 $("#update-check").onclick = () => { later = ""; press("update/check"); };
 $("#update-file").onclick = () => $("#update-pick").click();

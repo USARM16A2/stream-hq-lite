@@ -1,0 +1,29 @@
+[
+ {"name": "Just chatting", "about": "Big alerts, a goal bar and a few chat commands. No game.", "kind": "general", "design": "@clean",
+  "overlay": {"icon": true, "socials": true, "viewers": true, "likes": true, "followers": true, "timer": true, "goal": true, "alerts": true},
+  "rules": [{"enabled": true, "trigger": "viewer_likes", "value": 1000, "action": "@message", "text": "{name} sent {value} likes!", "amount": 1}],
+  "commands": [{"enabled": true, "command": "!hello", "action": "@message", "text": "{name} says hello!", "amount": 1, "cost": 0, "all_wait": 20, "each_wait": 300}]},
+ {"name": "7 Days: helping hand", "about": "Mostly healing, ammo and XP. Zombies only from bigger gifts.", "kind": "seven", "design": "",
+  "overlay": {"reward_list": true},
+  "rules": [
+   {"enabled": true, "trigger": "coins", "value": 1, "action": "item:medicalFirstAidBandage", "amount": 1},
+   {"enabled": true, "trigger": "coins", "value": 10, "action": "item:ammo9mmBulletBall", "amount": 50},
+   {"enabled": true, "trigger": "coins", "value": 30, "action": "weapon", "amount": 1},
+   {"enabled": true, "trigger": "coins", "value": 100, "action": "spawn:random", "amount": 8},
+   {"enabled": true, "trigger": "coins", "value": 500, "action": "airdrop", "amount": 1},
+   {"enabled": true, "trigger": "follow", "value": "", "action": "xp", "amount": 500},
+   {"enabled": true, "trigger": "likes", "value": 5000, "action": "item:medicalFirstAidBandage", "amount": 3}],
+  "commands": []},
+ {"name": "7 Days: chaos", "about": "Everything brings zombies. For well-armed streamers.", "kind": "seven", "design": "@corner",
+  "overlay": {"reward_list": true},
+  "rules": [
+   {"enabled": true, "trigger": "coins", "value": 1, "action": "spawn:random", "amount": 1},
+   {"enabled": true, "trigger": "coins", "value": 10, "action": "spawn:random", "amount": 5},
+   {"enabled": true, "trigger": "coins", "value": 30, "action": "spawn:animalZombieDog", "amount": 5},
+   {"enabled": true, "trigger": "coins", "value": 100, "action": "spawn:random", "amount": 25},
+   {"enabled": true, "trigger": "coins", "value": 500, "action": "spawn:zombieDemolition", "amount": 2},
+   {"enabled": true, "trigger": "follow", "value": "", "action": "spawn:random", "amount": 2},
+   {"enabled": true, "trigger": "viewer_likes", "value": 500, "action": "spawn:random", "amount": 3},
+   {"enabled": true, "trigger": "likes", "value": 5000, "action": "horde", "amount": 1}],
+  "commands": []}
+]

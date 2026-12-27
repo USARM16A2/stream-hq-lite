@@ -5,7 +5,7 @@ TikFinity, counts gifts, follows and likes, applies the reward list, keeps a wai
 only does two things: say whether the game is reachable, and carry out one reward.
 
 It is a zip with two files at the top: addon.json and addon.py. Other files may sit beside them.
-The user installs it in Setup > Add-ons > Install an add-on file. That makes a profile for it with its own reward list and
+The user installs it in Setup > Packages and add-ons. That makes a profile for it with its own reward list and
 overlay switches. App updates never touch add-ons. Installing one with the same id replaces the old one and keeps a backup.
 
 addon.json

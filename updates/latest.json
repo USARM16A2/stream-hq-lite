@@ -1,11 +1,15 @@
 {
- "version": "1.4",
- "file": "Stream-HQ-Lite-update-1.4.zip",
- "sha256": "0fb3455fb37f5505c003c2dea54b72fdc448a12528997009f4b8288a13bdde06",
+ "version": "1.5",
+ "file": "Stream-HQ-Lite-update-1.5.zip",
+ "sha256": "6f139e407341f32bed6c3ae14a70191a9b863a0040189cce308d611e91106c98",
  "notes": [
-  "Phone control",
-  "A prompt library for designs, games and your own gift tracker",
-  "Add your own profiles and switch with one click",
-  "Items go straight into your 7 Days to Die backpack"
+  "An overlay link that TikTok LIVE Studio accepts, in the Overlay tab",
+  "Fill in your TikTok username at the top of the Prompts tab, and every prompt uses it",
+  "Gifts, Likes and Commands tabs",
+  "Chat commands, on-screen messages and optional viewer points",
+  "Keep several designs, one for each profile",
+  "Ready packages, and share your own profile as a file",
+  "Socials that take turns with your icon",
+  "Choose your own icon in the Overlay tab"
  ]
 }

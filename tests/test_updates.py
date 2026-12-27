@@ -62,6 +62,13 @@ class UpdateTest(unittest.TestCase):
             time.sleep(.2)
         self.fail(f"never reached {version}; log: " + (self.tmp / "data/log.txt").read_text()[-1500:])
 
+    def made(self):
+        """What the user made, as the app shows it in their own profile."""
+        own = next(p["id"] for p in self.state()["settings"]["profiles"] if p["name"] == "Mine")
+        self.post("settings", json.dumps({"profile": own}).encode()); s = self.state(); k = s["settings"]
+        self.assertIn(b"MY DESIGN", self.ask("overlay")); self.assertEqual(k["socials"]["list"][0]["name"], "@me")
+        return s["rules"], s["commands"], s["look"]["designs"], k["looks"], k["overlay"], k["prompts"], k["profiles"], self.ask("icon.png")
+
     def refused(self, name, data=b"{}"):
         with self.assertRaises(urllib.error.HTTPError) as caught: self.post(name, data)
         return json.loads(caught.exception.read())["error"]
@@ -77,9 +84,22 @@ class UpdateTest(unittest.TestCase):
         self.publish("9.1", self.bundle("9.1"), sha="0" * 64)
         self.assertEqual(self.state()["updates"]["offer"]["notes"], ["Fixes gifts"])
         self.assertIn("damaged", self.refused("update/install"))
+        # Everything a person can make themselves.
+        for name, body in dict(look=dict(do="try", code="<html>MY DESIGN /overlay/state</html>"), profile_add=dict(name="Mine", kind="general"),
+                               rules=dict(rows=[dict(enabled=True, trigger="follow", value="", action="@message", text="welcome")]),
+                               commands=dict(rows=[dict(enabled=True, command="!mine", action="@message", text="hi")])).items():
+            self.post(name, json.dumps(body).encode())
+        self.post("look", b'{"do": "use", "name": "My design"}')
+        self.post("settings", b'{"socials": {"list": [{"site": "X", "name": "@me"}]}, "prompts": [{"id": "p", "title": "T", "text": "MY PROMPT"}], "overlay": {"general": {"likes": false}}}')
+        icon = b"\x89PNG\r\n\x1a\nMY ICON"; self.post("icon", icon)
+        (self.tmp / "data/addons/mine").mkdir(parents=True); (self.tmp / "data/addons/mine/addon.py").write_text("MY ADDON")
+        made = self.made()
+        self.post("settings", b'{"profile": "seven"}')
         self.publish("9.1", self.bundle("9.1"))
         self.post("rewards", b'{"on": true}'); self.assertIn("after your stream", self.refused("update/install")); self.post("rewards", b'{"on": false}')
         self.post("update/install"); self.wait("9.1"); self.assertEqual(self.state()["settings"]["stream_name"], "Kept")
+        self.assertEqual(self.made(), made); self.assertEqual((self.tmp / "data/addons/mine/addon.py").read_text(), "MY ADDON")
+        backup, = (self.tmp / "data/backups").iterdir(); self.assertEqual((backup / "icon.png").read_bytes(), icon); self.assertEqual(len(list((backup / "designs").glob("*.html"))), 1)
         time.sleep(3.5)
         # An update that crashes as it starts: the app comes back on 9.1 by itself and doesn't offer it again.
         self.publish("9.2", self.bundle("9.2", {"engine.py": b"raise RuntimeError('broken')"}))
@@ -88,6 +108,11 @@ class UpdateTest(unittest.TestCase):
         report = self.ask("api/report").decode()
         self.assertIn("broken", report); self.assertNotIn(self.state()["settings"]["game"]["token"], report)
         self.post("update/back"); self.wait(self.built); self.assertFalse(self.state()["updates"]["back"])
+
+    def test_live_studio_link(self):
+        """LIVE Studio requests the page, from a page of its own, before it accepts the link."""
+        reply = urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{PORT}/overlay?layout=portrait&x=a.html", headers={"Origin": "null"}), timeout=9)
+        self.assertEqual(reply.status, 200)
 
     def test_files(self):
         for data in (b"hello", self.bundle("9.1", label="9.3"), self.bundle("9.1", extra={"program/../../evil.py": b""}),

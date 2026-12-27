@@ -1,4 +1,5 @@
 """Stream state: what TikTok sends in, what the overlay shows, and what is waiting for the game."""
+import json
 import logging
 import os
 import re
@@ -10,10 +11,14 @@ from pathlib import Path
 
 import addons
 import game7d
+import packages
 import store
+from looks import Look
 
 HAZARDS = ("spawn:", "horde")
 QUEUE_LIMIT = 500
+MESSAGE = "@message"  # a reward every profile has: words on the overlay
+MESSAGE_LABEL = "Show a message on stream"
 LIKES_LIMIT = 20  # most rewards one jump in likes can earn
 
 
@@ -102,7 +107,9 @@ class Engine:
         self.game_status = dict(state="off", text="Rewards are off.")
         self.creatures = []
         self.dirty = False
-        self.look = Look(self.folder)
+        self.look = Look(self)
+        self.wallets = store.read_json(self.folder / "points.json") or {}  # viewer: [name, points]
+        self.earned, self.used = {}, {}  # when viewers last earned points, and when commands were last used
         self.stopping = threading.Event()
 
     # ---------- saving ----------
@@ -116,6 +123,8 @@ class Engine:
             store.write_json(self.folder / "session.json", dict(
                 session=self.session, queue=self.queue, known_followers=sorted(self.known_followers)[-50000:],
                 timer=self.timer))
+            if self.wallets:
+                store.write_json(self.folder / "points.json", self.wallets)
 
     def log(self, kind, text, who="", safe=None):
         with self.lock:
@@ -139,20 +148,42 @@ class Engine:
                 return None
         return None
 
+    def actions(self):
+        kind = self.kind()
+        return {**(kind.actions if kind else {}), MESSAGE: MESSAGE_LABEL}
+
     def rules(self):
         name = self.settings["profile"]
-        return self.settings["rules"] if name == "seven" else self.settings["profile_rules"].get(name, [])
+        return (self.settings["rules"] if name == "seven" else []) + self.settings["profile_rules"].get(name, [])
 
     def set_rules(self, rows):
-        kind, name = self.kind(), self.settings["profile"]
-        if kind is None:
-            raise ValueError("This profile has no game rewards.")
-        rows = check_rules(rows, kind)
-        if name == "seven":
-            self.settings["rules"] = rows
-        else:
-            self.settings["profile_rules"][name] = rows
+        name = self.settings["profile"]
+        rows = check_rules(rows, self.kind())
+        if name == "seven":  # version 1.4 and older read "rules" and don't know messages
+            self.settings["rules"] = [r for r in rows if r["action"] != MESSAGE]
+            rows = [r for r in rows if r["action"] == MESSAGE]
+        self.settings["profile_rules"][name] = rows
         self.save_settings()
+
+    def commands(self):
+        """The commands of this profile. Messages belong to every profile, game rewards to the one they were made in."""
+        return [c for c in self.settings["commands"] if c["profile"] in ("", self.settings["profile"])]
+
+    def set_commands(self, rows, adding=False):
+        name, mine = self.settings["profile"], self.commands()
+        rows = check_commands(rows, self.kind(), name)
+        if adding:  # from a package: never replaces a command that is already there
+            for row in rows:
+                row["profile"] = name
+            rows = [r for r in rows if r["command"] not in [c["command"] for c in mine]]
+            self.settings["commands"] = self.settings["commands"] + rows
+        else:
+            self.settings["commands"] = [c for c in self.settings["commands"] if c not in mine] + rows
+        self.save_settings()
+
+    def free_name(self, name):
+        name, taken = clean(name, 26) or "Profile", {p["name"].casefold() for p in self.settings["profiles"]}
+        return next(n for n in [name, *(f"{name} {i}" for i in range(2, 30))] if n.casefold() not in taken)
 
     def add_profile(self, name, kind):
         name, profiles = clean(name, 30), self.settings["profiles"]
@@ -167,9 +198,11 @@ class Engine:
         elif kind not in ("general", "seven"):
             raise ValueError("Choose what the profile is for.")
         identity = "p" + uuid.uuid4().hex[:8]
+        self.settings["looks"][identity] = self.look.current()
         self.settings["overlay"][identity] = dict(self.settings["overlay"][self.settings["profile"]])
         if kind == "seven":
-            self.settings["profile_rules"][identity] = [dict(r, id=uuid.uuid4().hex[:8]) for r in self.settings["rules"]]
+            self.settings["profile_rules"][identity] = [
+                dict(r, id=uuid.uuid4().hex[:8]) for r in self.settings["rules"] + self.settings["profile_rules"].get("seven", [])]
         profiles.append(dict(id=identity, name=name, kind=kind))
         self.update_settings({"profile": identity})
 
@@ -181,6 +214,8 @@ class Engine:
         self.settings["profiles"] = [p for p in self.settings["profiles"] if p["id"] != identity]
         self.settings["overlay"].pop(identity, None)
         self.settings["profile_rules"].pop(identity, None)
+        self.settings["looks"].pop(identity, None)
+        self.settings["commands"] = [c for c in self.settings["commands"] if c["profile"] != identity]
         self.queue = [q for q in self.queue if q["profile"] != identity]
         self.save_settings()
 
@@ -229,12 +264,58 @@ class Engine:
         self.log("system", "TikTok says the live has ended.")
 
     def event_chat(self, data):
-        _, name = person(data)
+        user, name = person(data)
         text = clean(data.get("comment"), 200)
         if text and self.first_time("chat:" + clean(data.get("msgId"), 80) if data.get("msgId") else ""):
             self.log("chat", text, name)
             if self.rewards_on and self.settings["game"]["show_chat"]:
                 self.chat_out.append((time.time(), f"{name}: {text}"))
+            if text.startswith("!"):
+                self.command(data, user, name, text.split()[0].casefold())
+            elif user and time.time() - self.earned.get(user, 0) >= self.settings["points"]["wait"]:
+                self.earned[user] = time.time()
+                self.earn(user, name, self.settings["points"]["chat"])
+
+    # ---------- chat commands and points ----------
+    def earn(self, user, name, points):
+        if user and points > 0 and self.settings["points"]["on"] and (user in self.wallets or len(self.wallets) < 50_000):
+            self.wallets[user] = [name, min(10**9, self.balance(user) + points)]
+
+    def balance(self, user):
+        row = self.wallets.get(user)
+        return number(row[1]) if isinstance(row, list) and len(row) == 2 else 0
+
+    def command(self, data, user, name, word):
+        handle = clean(data.get("uniqueId") or (data.get("user") or {}).get("uniqueId"), 60).casefold()
+        rows = [c for c in self.commands() if c["enabled"] and c["command"] == word and c["viewer"] in ("", handle)]
+        row = next(iter(sorted(rows, key=lambda c: (not c["viewer"], not c["profile"]))), None)
+        if not row or "{points}" in row.get("text", "") and not self.settings["points"]["on"]:
+            return
+        now, everyone, each = time.monotonic(), (row["id"], ""), (row["id"], user or name)
+        if now - self.used.get(everyone, -1e9) < row["all_wait"] or now - self.used.get(each, -1e9) < row["each_wait"]:
+            return
+        cost = row["cost"] if self.settings["points"]["on"] else 0
+        if cost > self.balance(user):
+            self.used[each] = now - row["each_wait"] + min(10, row["each_wait"])
+            return self.log("system", f"{name} needs {cost:,} points for {word}.", safe=f"Not enough points for {word}.")
+        if not self.give(row, name, points=self.balance(user) - cost):
+            return
+        if cost:
+            self.wallets[user] = [name, self.balance(user) - cost]
+        if len(self.used) > 20_000:
+            self.used.clear()
+        self.used[everyone] = self.used[each] = now
+        self.log("command", f"used {word}", name)
+
+    def give(self, row, name, times=1, **values):
+        """Carry out one row of the gift, like or command list. False if it couldn't be."""
+        if row["action"] == MESSAGE:
+            text = row.get("text", "")
+            values = dict(name=name, value=number(row.get("value")), **values)
+            text = re.sub(r"\{(\w+)\}", lambda m: (f"{v:,}" if isinstance(v := values.get(m[1], m[0]), int) else v), text)
+            self.show("message", text)
+            return True
+        return self.enqueue(row["action"], number(row["amount"], 1) * times, name)
 
     def event_follow(self, data):
         user, name = person(data)
@@ -244,6 +325,8 @@ class Engine:
             self.session["followed"].append(user)
         self.session["followers"] += 1
         self.log("follow", "followed", name)
+        if user not in self.known_followers:
+            self.earn(user, name, self.settings["points"]["follow"])
         self.alert("follow", name=name)
         if user not in self.known_followers:  # unfollow and refollow never pays twice
             if user:
@@ -256,6 +339,7 @@ class Engine:
             return
         self.session["shares"] += 1
         self.log("share", "shared the stream", name)
+        self.earn(user, name, self.settings["points"]["share"])
         self.alert("share", name=name)
         self.match("share", name)
 
@@ -272,17 +356,21 @@ class Engine:
             counts[gift["name"]] = counts.get(gift["name"], 0) + gift["count"]
         row = self.session["supporters"].setdefault(user or name, dict(name=name, coins=0))
         row.update(name=name, coins=row["coins"] + coins)
+        self.earn(user, name, coins * self.settings["points"]["coin"])
         self.log("gift", f"sent {gift['count']} x {gift['name']} ({coins} coin{"" if coins == 1 else "s"})", name)
         if gift["coins"] >= number(self.settings["alerts"]["min_coins"]):
             self.alert("gift", name=name, gift=gift["name"], count=gift["count"], coins=coins)
         if self.rewards_on and self.settings["game"]["show_gifts"]:
             self.chat_out.append((time.time(), f"{name} sent {gift['count']} x {gift['name']}"))
         rules = [r for r in self.rules() if r["enabled"]]
+        # A message and a game reward for the same gift don't push each other aside.
         exact = [r for r in rules if r["trigger"] == "gift" and str(r["value"]).casefold() == gift["name"].casefold()]
         tiers = sorted((r for r in rules if r["trigger"] == "coins" and 0 < number(r["value"]) <= gift["coins"]),
                        key=lambda r: -number(r["value"]))
-        for chosen in exact or tiers[:1]:
-            self.enqueue(chosen["action"], number(chosen["amount"], 1) * gift["count"], name)
+        for message in (False, True):
+            own, worth = ([r for r in rows if (r["action"] == MESSAGE) == message] for rows in (exact, tiers))
+            for chosen in own or worth[:1]:
+                self.give(chosen, name, gift["count"], gift=gift["name"], count=gift["count"], coins=coins)
 
     def event_like(self, data):
         user, name = person(data)
@@ -297,7 +385,7 @@ class Engine:
             self.session.update(likes_seen=True, start_likes=before, likes=before, viewer_likes={})
         after = max(before, total) if total else before + count
         self.session["likes"] = after
-        self.milestones("likes", before, after, "Total likes")
+        self.milestones("likes", before, after, "Everyone")
         if user and count:
             had = number(self.session["viewer_likes"].get(user))
             self.session["viewer_likes"][user] = had + count
@@ -308,12 +396,12 @@ class Engine:
             step = number(row["value"]) if row["trigger"] == trigger and row["enabled"] else 0
             crossed = after // step - before // step if step else 0
             if crossed > 0:
-                self.enqueue(row["action"], number(row["amount"], 1) * min(crossed, LIKES_LIMIT), name)
+                self.give(row, name, min(crossed, LIKES_LIMIT))
 
     def match(self, trigger, name):
         for row in self.rules():
             if row["enabled"] and row["trigger"] == trigger:
-                self.enqueue(row["action"], number(row["amount"], 1), name)
+                self.give(row, name)
 
     def alert(self, kind, test=False, **values):
         options = self.settings["alerts"][kind]
@@ -322,23 +410,27 @@ class Engine:
         text = options["text"]
         for key in ("name", "gift", "count", "coins"):
             text = text.replace("{" + key + "}", str(values.get(key, "")))
+        self.show(kind, text, number(values.get("coins")))
+
+    def show(self, kind, text, coins=0):
         self.counter += 1
-        self.alerts.append(dict(id=self.counter, kind=kind, text=clean(text, 160), coins=number(values.get("coins")), at=time.time()))
+        self.alerts.append(dict(id=self.counter, kind=kind, text=clean(text, 160), coins=coins, at=time.time()))
 
     # ---------- rewards ----------
     def enqueue(self, action, amount, sender, test=False):
         if not test and not self.rewards_on:
-            return
+            return False
         kind = self.kind()
         if amount < 1 or kind is None or not kind.valid(action):
-            return
+            return False
         if len(self.queue) >= QUEUE_LIMIT:
             self.log("problem", f"The waiting list is full, so {sender}'s reward was skipped.",
                      safe="The waiting list is full, so a reward was skipped.")
-            return
+            return False
         self.queue.append(dict(id=uuid.uuid4().hex[:8], action=action, amount=min(amount, kind.limit(action)), sender=sender,
                                profile=self.settings["profile"]))
         self.dirty = True
+        return True
 
     def waiting(self):
         """What is waiting for this profile. Other profiles' rewards stay until it's their turn again."""
@@ -484,11 +576,11 @@ class Engine:
                           "coins": lambda v: f"Any {number(v)}+ coin gift", "likes": lambda v: f"Every {number(v):,} likes",
                           "viewer_likes": lambda v: f"Your {number(v):,} likes"}
                 rewards = [[titles[r["trigger"]](r["value"]), kind.label(r["action"], number(r["amount"], 1))]
-                           for r in self.rules() if r["enabled"]]
-            return dict(accent=s["accent"], name=s["stream_name"], profile=self.row()["name"], show=s["overlay"][s["profile"]], revision=self.look.revision, viewers=session["viewers"],
+                           for r in self.rules() if r["enabled"] and r["action"] != MESSAGE]
+            return dict(accent=s["accent"], name=s["stream_name"], handle=s["handle"], profile=self.row()["name"], show=s["overlay"][s["profile"]], revision=self.look.revision, viewers=session["viewers"],
                         likes=session["likes"], followers=session["followers"], elapsed=self.elapsed(),
                         goal=dict(label=goal["label"], target=max(1, number(goal["target"], 1)), value=value),
-                        notice=s["notice"], top=self.top(), gifts=self.gift_list()[:10], alert_seconds=s["alerts"]["seconds"], rewards=rewards,
+                        notice=s["notice"], socials=s["socials"], top=self.top(), gifts=self.gift_list()[:10], alert_seconds=s["alerts"]["seconds"], rewards=rewards,
                         alerts=[a for a in self.alerts if time.time() - a["at"] < 30])
 
     def top(self):
@@ -503,7 +595,8 @@ class Engine:
             return dict(settings=self.settings, look=self.look.state(), connected=self.connected, live=self.live, elapsed=self.elapsed(),
                         timer=self.timer["running"], rewards_on=self.rewards_on, hazards_paused=self.hazards_paused,
                         game=self.game_status, creatures=self.creatures,
-                        kind=self.row()["kind"], actions=kind.actions if kind else {}, rules=self.rules(), addons=addons.found(self.folder),
+                        kind=self.row()["kind"], actions=self.actions(), rules=self.rules(), commands=self.commands(), game_rewards=kind is not None,
+                        wallets=len(self.wallets), addons=addons.found(self.folder),
                         elsewhere=len(self.queue) - len(waiting), gifts=self.gift_list()[:40],
                         launch=game7d.launch_options(self.settings["game"]), events=list(self.events),
                         queue=[dict(id=q["id"], text=self.label(q, q["amount"]), sender=q["sender"]) for q in waiting],
@@ -542,13 +635,29 @@ class Engine:
                 self.log("system", f"Cleared {len(gone)} waiting rewards.")
             elif name == "send":
                 action, amount = str(body.get("action", "")), number(body.get("amount"), 1)
+                if action == MESSAGE:
+                    return self.show("message", clean(body.get("text"), 120) or "This is a test message")
                 if not self.rewards_on:
                     raise ValueError("Turn rewards on first, then test in the game.")
-                if not self.kind() or not self.kind().valid(action) or amount < 1:
+                if not self.kind().valid(action) or amount < 1:
                     raise ValueError("Choose a reward and an amount of at least 1.")
                 self.enqueue(action, amount, "You", test=True)
             elif name == "rules":
                 self.set_rules(body.get("rows"))
+            elif name == "commands":
+                self.set_commands(body.get("rows"))
+            elif name == "command_test":
+                row = next((c for c in self.commands() if c["id"] == body.get("id")), None)
+                if not row:
+                    raise ValueError("Save your commands first.")
+                if not self.give(row, "Test Viewer", points=100):
+                    raise ValueError("Turn rewards on first, then test in the game.")
+            elif name == "points_reset":
+                self.wallets = {}
+                (self.folder / "points.json").unlink(missing_ok=True)
+                (self.folder / "points.bak").unlink(missing_ok=True)
+            elif name == "starter":
+                packages.add(self, self.starters()[int(body.get("number"))])
             elif name == "profile_add":
                 self.add_profile(body.get("name"), str(body.get("kind", "")))
             elif name == "profile_rename":
@@ -586,13 +695,17 @@ class Engine:
                 self.timer = dict(running=False, since=0, total=0)
                 self.log("system", "New stream started. Counts are back to zero.")
             elif name == "look":
-                self.look.act(str(body.get("do", "")), body.get("code", ""))
+                self.look.act(str(body.get("do", "")), body)
             elif name == "test_alert":
                 kind = body.get("kind") if body.get("kind") in ("follow", "gift", "share") else "gift"
                 self.alert(kind, test=True, name="Test Viewer", gift="Rose", count=5, coins=5)
             else:
                 raise ValueError("Unknown button.")
             self.dirty = True
+
+    @staticmethod
+    def starters():
+        return json.loads((Path(__file__).resolve().parent / "starters.json").read_text(encoding="utf-8"))
 
     def housekeeping(self):
         while not self.stopping.wait(2):
@@ -601,48 +714,6 @@ class Engine:
                     self.save_session()
                 except OSError:
                     self.dirty = True
-
-
-class Look:
-    """An overlay page changed with an AI assistant: tried in the preview first, then put on stream."""
-
-    def __init__(self, folder):
-        self.original = Path(__file__).resolve().parent / "web" / "overlay.html"
-        self.custom, self.draft = folder / "overlay-custom.html", folder / "overlay-draft.html"
-        self.revision = uuid.uuid4().hex[:8]  # open overlays reload when this changes
-
-    def page(self, draft=False):
-        path = self.draft if draft and self.draft.exists() else self.custom if self.custom.exists() else self.original
-        return path.read_text(encoding="utf-8")
-
-    def state(self):
-        return dict(custom=self.custom.exists(), draft=self.draft.exists(), revision=self.revision)
-
-    def act(self, do, code):
-        if do == "try":
-            code = str(code)
-            start = re.search(r"<!doctype html|<html", code, re.I)
-            end = code.lower().rfind("</html>")
-            if not start or end < start.start():
-                raise ValueError("Paste the whole page, from <!doctype html> to </html>. Ask ChatGPT for the complete file.")
-            code = code[start.start():end + 7]
-            if "/overlay/state" not in code:
-                raise ValueError("That page doesn't read your stream's numbers. Ask ChatGPT to keep the /overlay/state part.")
-            if len(code) > 400_000:
-                raise ValueError("That page is too big.")
-            self.draft.write_text(code, encoding="utf-8")
-        elif do == "use":
-            if not self.draft.exists():
-                raise ValueError("Try a new look first.")
-            os.replace(self.draft, self.custom)
-        elif do == "drop":
-            self.draft.unlink(missing_ok=True)
-        elif do == "original":
-            if self.custom.exists():
-                os.replace(self.custom, self.draft)  # still there to put back
-        else:
-            raise ValueError("Unknown button.")
-        self.revision = uuid.uuid4().hex[:8]
 
 
 TRIGGERS = ("gift", "coins", "follow", "share", "likes", "viewer_likes")
@@ -661,6 +732,11 @@ def validate(s):
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(s["accent"])):
         raise ValueError("Choose a color.")
     s["stream_name"] = clean(s["stream_name"], 40)
+    # A pasted profile link or a name with or without @ all become @name.
+    handle = re.sub(r"^\s*(https?://)?(www\.)?tiktok\.com/", "", str(s["handle"]), flags=re.I).strip().lstrip("@").split("?")[0].split("/")[0]
+    if not re.fullmatch(r"[A-Za-z0-9._]{0,30}", handle):
+        raise ValueError("A TikTok username has only letters, numbers, dots and underscores.")
+    s["handle"] = "@" + handle if handle else ""
     goal, alerts, game = s["goal"], s["alerts"], s["game"]
     goal["target"] = whole(goal["target"], 1, 100_000_000, "The goal")
     alerts["min_coins"] = whole(alerts["min_coins"], 0, 1_000_000, "Smallest gift to show")
@@ -677,6 +753,16 @@ def validate(s):
         game[key] = "".join(c for c in str(game[key]) if c.isprintable())[:120].strip()
     if not re.fullmatch(r"[0-9A-Za-z_]{16,64}", str(game["token"])):
         raise ValueError("The game link key is not valid.")
+    points, socials = s["points"], s["socials"]
+    points["on"] = bool(points["on"])
+    for key, what in (("chat", "Points per message"), ("coin", "Points per coin"), ("follow", "Points for a follow"), ("share", "Points for a share")):
+        points[key] = whole(points[key], 0, 10_000, what)
+    points["wait"] = whole(points["wait"], 0, 86_400, "Seconds between messages that earn points")
+    socials["seconds"] = whole(socials["seconds"], 3, 60, "Seconds for each social")
+    socials["rest"] = whole(socials["rest"], 3, 3600, "Seconds for the icon")
+    if not isinstance(socials["list"], list) or len(socials["list"]) > 12:
+        raise ValueError("12 socials is the most.")
+    socials["list"] = [dict(site=clean(x.get("site"), 20), name=clean(x.get("name"), 40)) for x in socials["list"] if clean(x.get("name"), 40)]
     game["backpack"] = bool(game["backpack"])
     s["rules"] = check_rules(s["rules"], SevenDays(None))
 
@@ -686,7 +772,7 @@ def check_rules(rows, kind):
         raise ValueError("Keep the reward list under 100 rows.")
     rules = []
     for row in rows:
-        trigger, value, action = row.get("trigger"), row.get("value", ""), str(row.get("action", ""))
+        trigger, value = row.get("trigger"), row.get("value", "")
         if trigger not in TRIGGERS:
             raise ValueError("Choose what triggers each reward.")
         if trigger == "gift":
@@ -697,9 +783,37 @@ def check_rules(rows, kind):
             value = whole(value, 1, 10_000_000, "Coins and likes")
         else:
             value = ""
-        if not kind.valid(action):
-            raise ValueError("Choose what happens. Creature and item names use only letters, numbers and _.")
         rules.append(dict(id=clean(row.get("id"), 20) or uuid.uuid4().hex[:8], enabled=bool(row.get("enabled")), trigger=trigger,
-                          value=value, action=action,
-                          amount=whole(row.get("amount"), 1, kind.limit(action), "Amount for " + kind.label(action, 1 if action != "xp" else 0))))
+                          value=value, **check_action(row, kind)))
     return rules
+
+
+def check_action(row, kind):
+    action = str(row.get("action", ""))
+    if action == MESSAGE:
+        text = clean(row.get("text"), 120)
+        if not text:
+            raise ValueError("Type the message to show.")
+        return dict(action=action, amount=1, text=text)
+    if kind is None or not kind.valid(action):
+        raise ValueError("Choose what happens. Creature and item names use only letters, numbers and _.")
+    return dict(action=action, amount=whole(row.get("amount"), 1, kind.limit(action), "Amount for " + kind.label(action, 1 if action != "xp" else 0)))
+
+
+def check_commands(rows, kind, profile):
+    if not isinstance(rows, list) or len(rows) > 100:
+        raise ValueError("Keep the command list under 100 rows.")
+    result, seen = [], set()
+    for row in rows:
+        word, viewer = "!" + clean(row.get("command"), 30).casefold().lstrip("!"), clean(row.get("viewer"), 60).casefold().lstrip("@")
+        if not re.fullmatch(r"![^\s!]{1,29}", word):
+            raise ValueError("Type each command as one word, such as !zombie.")
+        if (word, viewer) in seen:
+            raise ValueError(f"{word} is in the list twice.")
+        seen.add((word, viewer))
+        what = check_action(row, kind)
+        result.append(dict(id=clean(row.get("id"), 20) or uuid.uuid4().hex[:8], enabled=bool(row.get("enabled")), command=word, viewer=viewer,
+                           profile="" if what["action"] == MESSAGE and not row.get("profile") else profile, cost=whole(row.get("cost", 0), 0, 1_000_000, "Points cost"),
+                           all_wait=whole(row.get("all_wait", 30), 0, 86_400, "Wait for everyone"),
+                           each_wait=whole(row.get("each_wait", 120), 0, 86_400, "Wait per viewer"), **what))
+    return result
