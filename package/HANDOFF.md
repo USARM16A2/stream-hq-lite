@@ -12,8 +12,10 @@
 | `app/program/engine.py` | Counts, alerts, reward rules, waiting list, delivery loop, settings checks. |
 | `app/program/tikfinity.py` | WebSocket client for TikFinity Desktop, `ws://127.0.0.1:21213/`. |
 | `app/program/game7d.py` | The 7 Days to Die link and the list of rewards. |
+| `app/program/addons.py` | Add-ons: loads, installs and runs them. `web/addon-guide.txt` is the guide for writing one. |
+| `app/program/phone.py`, `qr.py`, `web/phone.html` | Phone control on port 18771. |
 | `app/program/store.py` | Default settings, saving with a backup copy. |
-| `app/program/web/` | Control page (`index.html`, `app.js`, `style.css`), overlay (`overlay.html`). |
+| `app/program/web/` | Control page (`index.html`, `app.js`, `prompts.js`, `style.css`), overlay (`overlay.html`). |
 | `tests/` | Tests, plus a stand-in TikFinity and game in `fakes.py`. |
 | `runtime/` | Unmodified Python 3.13 for Windows from python.org's NuGet package, with unused parts removed. License inside. |
 
@@ -36,11 +38,20 @@ Settings, session and `log.txt` are in `%LOCALAPPDATA%\Stream HQ Lite`. Run the 
 - An update can set a new update address with `"address"` in `program/version.json`.
 - Settings must keep loading in older versions, because people can go back.
 
+## Profiles and add-ons
+- `settings.profiles` lists them: `kind` is `general`, `seven` or `addon:<id>`. `general` and `seven` can't be removed.
+- Rewards are in `settings.rules` for `seven` and `settings.profile_rules[id]` for the rest. Waiting rewards carry their profile and only go out while it is selected. Switching turns rewards off.
+- `Engine.kind()` returns what the profile can do: `SevenDays` or `addons.AddOn`, with the same methods.
+- Add-ons are in `addons\<id>` in the settings folder. Their code only runs while their profile's rewards are on.
+
+## Phone control
+- Off until switched on. It has its own server, a random key in the link, and only the buttons in `phone.ALLOWED`. It never returns settings, the game key or files. Plain http, so home network only.
+
 ## Overlay looks
 - What shows is saved per profile in `settings.overlay.general` and `settings.overlay.seven`.
 - `Look` in `engine.py` keeps a changed page as `overlay-draft.html` (preview only, `/overlay?draft=1`) and then `overlay-custom.html` in the settings folder. `app/program/web/overlay.html` is the original and is never overwritten.
 - `main.py` adds a small script to every overlay page so sources reload when the look changes, and a content policy that lets the page read `/overlay/state` and nothing else.
-- The prompt for ChatGPT is `LOOK_PROMPT` in `app.js`. Update it if `/overlay/state` changes.
+- The prompt for ChatGPT is `LOOK_RULES` in `prompts.js`. Update it if `/overlay/state` changes.
 - Stream time starts and stops with TikFinity's viewer and stream-end events unless `auto_timer` is off. If the app opens mid-stream, it counts from then.
 
 ## The game link that is there now
@@ -50,12 +61,13 @@ Settings, session and `log.txt` are in `%LOCALAPPDATA%\Stream HQ Lite`. Run the 
 Limits found in the game's code:
 - `give` and `buffplayer` don't find the player who hosts the world, so own worlds use `giveself`. `buff` is refused through this service, so timed effects need a mod.
 - `spawnentity` finds no spot inside a land claim or trader area.
-- `giveself` puts stacks of more than 5 into the backpack. If the backpack is full, the game drops the rest silently.
+- `giveself` with its fourth value `true` puts items in the backpack. If that is full, the game throws the rest away silently. `false` drops one bag per item on the ground.
+- `give` on a dedicated server always drops on the ground. Only a mod can change that.
 - Telnet only starts on dedicated servers.
 - The web service listens on the whole home network, not just this PC. The key protects it. Don't forward the port.
 
 ## Not tested yet
-- The real game: the launch options, every command's effect, and creature and item names in a modded game. The app compares creature names with the game once connected; it can't do that for items.
+- The real game link works (first user, December 2026), but not every command, creature and item was checked, and names can differ in a modded game. The app compares creature names with the game once connected; it can't do that for items.
 - Real TikFinity events. The field names match those a larger app already uses with TikFinity.
 - OBS and TikTok LIVE Studio with this overlay.
 

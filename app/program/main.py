@@ -14,8 +14,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import addons  # noqa: E402
 import store  # noqa: E402
 from engine import Engine  # noqa: E402
+from phone import Phone  # noqa: E402
 from tikfinity import Listener  # noqa: E402
 from updates import LIMIT, Updates  # noqa: E402
 
@@ -23,7 +25,8 @@ PORT = int(os.environ.get("STREAMHQ_LITE_PORT", "18770"))
 ADDRESS = f"http://127.0.0.1:{PORT}/"
 WEB = Path(__file__).resolve().parent / "web"
 PAGES = {"/": ("index.html", "text/html"),
-         "/style.css": ("style.css", "text/css"), "/app.js": ("app.js", "text/javascript")}
+         "/style.css": ("style.css", "text/css"), "/app.js": ("app.js", "text/javascript"),
+         "/prompts.js": ("prompts.js", "text/javascript"), "/addon-guide.txt": ("addon-guide.txt", "text/plain")}
 
 # An overlay page may only read the numbers: no outside sites, and no pressing the app's buttons.
 OVERLAY_POLICY = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; "
@@ -79,7 +82,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/overlay/state":
             self.reply(200, self.engine.overlay_state())
         elif path == "/api/state" and self.headers.get("X-Stream-HQ") == "1":
-            self.reply(200, self.engine.state() | {"updates": self.engine.updates.state(), "address": ADDRESS})
+            self.reply(200, self.engine.state() | {"updates": self.engine.updates.state(), "phone": self.engine.phone.state(), "address": ADDRESS})
         else:
             self.reply(404, {"error": "Not found"})
 
@@ -93,6 +96,11 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("That file is too big to be an update.")
                 data = self.rfile.read(size)
                 return self.update(lambda: self.engine.updates.install(data))
+            if self.path == "/api/addon/file":
+                if not 0 < size <= addons.LIMIT:
+                    raise ValueError("That file is too big to be an add-on.")
+                data = self.rfile.read(size)
+                return self.add_on(data)
             if not 0 <= size <= 500_000:
                 raise ValueError("Too large")
             body = json.loads(self.rfile.read(size) or b"{}")
@@ -100,6 +108,13 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Unexpected request")
             if self.path == "/api/settings":
                 self.engine.update_settings(body)
+            elif self.path == "/api/phone":
+                self.engine.phone.set(bool(body.get("on")), bool(body.get("new_key")))
+            elif self.path == "/api/addon/folder":
+                place = self.engine.folder / "addons"
+                place.mkdir(parents=True, exist_ok=True)
+                if hasattr(os, "startfile"):
+                    os.startfile(place)
             elif self.path == "/api/update/check":
                 self.engine.updates.check(by_hand=True)
             elif self.path == "/api/update/install":
@@ -118,6 +133,20 @@ class Handler(BaseHTTPRequestHandler):
         except OSError as error:
             logging.exception("Saving")
             self.reply(500, {"error": f"Could not save: {error}"})
+
+    def add_on(self, data):
+        engine = self.engine
+        if engine.rewards_on:
+            raise ValueError("Turn rewards off first.")
+        identity = addons.install(engine.folder, data)
+        with engine.lock:
+            known = next((p for p in engine.settings["profiles"] if p["kind"] == "addon:" + identity), None)
+            if known:
+                engine.update_settings({"profile": known["id"]})
+            else:
+                name, taken = addons.load(engine.folder, identity).name, [p["name"].casefold() for p in engine.settings["profiles"]]
+                engine.add_profile(name if name.casefold() not in taken else f"{name[:24]} add-on", "addon:" + identity)
+        self.reply(200, {"ok": True, "name": engine.row()["name"]})
 
     def update(self, change):
         if self.engine.rewards_on or self.engine.live:
@@ -161,8 +190,10 @@ def problem_report(engine):
              f"Profile: {state['settings']['profile']}, TikFinity connected: {state['connected']}, live: {state['live']}",
              f"Rewards on: {state['rewards_on']}, game: {state['game']['text']}, waiting: {len(state['queue'])}",
              f"Game settings: {json.dumps(game)}", f"Own overlay look: {state['look']['custom']}, failed update: {engine.updates.saved().get('failed') or 'none'}",
+             f"Profiles: {', '.join(p['kind'] for p in state['settings']['profiles'])}, phone control on: {engine.phone.server is not None}",
+             "Add-ons: " + (", ".join(a["id"] + (f" ({a['problem']})" if a["problem"] else "") for a in state["addons"]) or "none"),
              f"Creature names found: {len(state['creatures'])}", "Rewards: " + "; ".join(
-                 f"{r['trigger']} {r['value']} -> {r['action']} x{r['amount']}" for r in state["settings"]["rules"] if r["enabled"]),
+                 f"{r['trigger']} {r['value']} -> {r['action']} x{r['amount']}" for r in state["rules"] if r["enabled"]),
              "", "Recent problems:"]
     lines += [time.strftime("%H:%M:%S ", time.localtime(e["at"])) + e.get("safe", e["text"])
               for e in state["events"] if e["kind"] in ("system", "problem")][-40:]
@@ -171,7 +202,7 @@ def problem_report(engine):
     except OSError:
         log = []
     text = "\n".join([*lines, "", "Log:", *log])
-    for private in (state["settings"]["game"]["token"], state["settings"]["game"]["server_password"]):
+    for private in (state["settings"]["game"]["token"], state["settings"]["game"]["server_password"], engine.phone.key):
         if private:
             text = text.replace(private, "(hidden)")
     return text.replace(str(Path.home()), "~")
@@ -193,6 +224,7 @@ def main():
             time.sleep(0.25)
     engine = Handler.engine = Engine(folder)
     engine.updates = Updates(folder)
+    engine.phone = Phone(engine)
     engine.save_settings()  # keeps the game link key the same from the first start on
     listener = Listener(engine.on_event, engine.on_status)
     listener.start()
@@ -203,12 +235,15 @@ def main():
     settled = threading.Timer(3, engine.updates.healthy)
     settled.daemon = True
     settled.start()
+    if engine.settings["phone"]["on"]:
+        engine.phone.start()
     open_window()
     try:
         server.serve_forever(0.2)
     except KeyboardInterrupt:
         pass
     settled.cancel()
+    engine.phone.stop()
     server.server_close()
     listener.stopping.set()
     engine.stopping.set()

@@ -1,8 +1,9 @@
-import json, os, sys, tempfile, threading, time, unittest
+import json, os, shutil, sys, tempfile, threading, time, unittest
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "app" / "program")]
-import engine, fakes, game7d, store, tikfinity
+import io, urllib.error, urllib.request, zipfile
+import addons, engine, fakes, game7d, phone, store, tikfinity
 
 
 def until(check, seconds=8):
@@ -16,7 +17,7 @@ def until(check, seconds=8):
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, self.folder, True)
         self.e = engine.Engine(self.folder)
         self.world = fakes.World()
         self.server = fakes.game(self.world, self.e.settings["game"]["token"])
@@ -127,7 +128,7 @@ class Delivering(Base):
         self.e.enqueue("spawn:zombieSteve", 1, "V")
         self.assertTrue(until(lambda: "open ground" in self.e.game_status["text"]))
         self.e.enqueue("item:medicalFirstAidBandage", 1, "V")
-        self.assertTrue(until(lambda: "giveself medicalFirstAidBandage 3 1 false" in self.world.log, 2))
+        self.assertTrue(until(lambda: "giveself medicalFirstAidBandage 3 1 true" in self.world.log, 2))
         self.world.spot = True
         self.assertTrue(until(lambda: not self.e.queue and self.e.game_status["state"] == "ready", 9))
         self.assertEqual(sum("open ground" in e["text"] for e in self.e.events), 1)
@@ -171,6 +172,143 @@ class Delivering(Base):
                 raise game7d.Uncertain("lost")
         self.e.game_factory = Lost; self.go(); self.e.enqueue("xp", 5, "V")
         self.assertTrue(until(lambda: not self.e.queue)); time.sleep(.6); self.assertEqual(Lost.calls, 1)
+
+
+ADDON = '''
+from addons import Hold, Failed, Uncertain
+from pathlib import Path
+class Link:
+    def __init__(self, folder): self.log = folder / "log.txt"
+    def status(self):
+        if (self.log.parent / "closed").exists(): raise Hold("Open Playrooms first.")
+        return "Connected to Playrooms."
+    def deliver(self, action, amount, sender):
+        if action == "no": raise Failed("The game said no.")
+        if action == "crash": raise RuntimeError("oops")
+        with self.log.open("a") as f: f.write(f"{action} {min(amount, 3)} {sender}\\n")
+        return min(amount, 3)
+'''
+
+
+def addon(identity="playrooms", code=ADDON, top="", extra=()):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr(top + "addon.json", json.dumps(dict(id=identity, name="Playrooms", rewards=[
+            dict(id="balls", label="Balls", max=500), dict(id="chaos", danger=True), dict(id="no"), dict(id="crash")])))
+        z.writestr(top + "addon.py", code)
+        for name in extra: z.writestr(name, "x")
+    return out.getvalue()
+
+
+class AddOns(Base):
+    def test_a_tracker_becomes_a_profile_with_its_own_rewards(self):
+        self.assertEqual(addons.install(self.folder, addon(top="my tracker/")), "playrooms")
+        self.e.act("profile_add", dict(name="Playrooms", kind="addon:playrooms"))
+        name = self.e.settings["profile"]
+        self.e.act("rules", dict(rows=[store.rule("gift", "Rose", "balls", 7), store.rule("follow", "", "chaos", 1)]))
+        with self.assertRaises(ValueError): self.e.act("rules", dict(rows=[store.rule("gift", "Rose", "spawn:random", 1)]))
+        self.e.set_rewards(True); threading.Thread(target=self.e.run_game, daemon=True).start()
+        log = self.folder / "addons/playrooms/log.txt"
+        self.e.act("hazards", dict(paused=True)); self.e.on_event("follow", dict(userId="f", nickname="F")); self.gift()
+        self.assertTrue(until(lambda: log.exists() and log.read_text().count("balls") == 3))
+        self.assertEqual(log.read_text().split("\n")[2], "balls 1 Vi ewer"); self.assertNotIn("chaos", log.read_text())
+        self.assertEqual(self.world.log, [])
+        for bad in ("no", "crash"): self.e.act("send", dict(action=bad, amount=1))
+        self.assertTrue(until(lambda: sum(e["kind"] == "problem" for e in self.e.events) >= 2))
+        # 7 Days to Die doesn't get what was meant for Playrooms, and it is still there afterwards.
+        self.e.update_settings({"profile": "seven"}); self.assertFalse(self.e.rewards_on)
+        self.assertEqual((self.e.state()["queue"], self.e.state()["elsewhere"]), ([], 1))
+        self.e.act("clear_queue", {}); self.assertEqual(len(self.e.queue), 1)
+        self.e.update_settings({"profile": name}); self.e.act("hazards", dict(paused=False)); self.e.set_rewards(True)
+        self.assertTrue(until(lambda: "chaos 1 F" in log.read_text()))
+        self.e.save_settings(); self.e.save_session()
+        self.assertEqual(engine.Engine(self.folder).rules()[0]["amount"], 7)
+
+    def test_waits_for_its_game_and_reads_changes(self):
+        addons.install(self.folder, addon()); self.e.act("profile_add", dict(name="P", kind="addon:playrooms"))
+        folder = self.folder / "addons/playrooms"; (folder / "closed").touch(); self.e.set_rewards(True)
+        threading.Thread(target=self.e.run_game, daemon=True).start()
+        self.assertTrue(until(lambda: "Open Playrooms" in self.e.game_status["text"]))
+        (folder / "closed").unlink(); (folder / "addon.py").write_text(ADDON.replace("Connected to Playrooms.", "Second version."))
+        self.assertTrue(until(lambda: self.e.game_status["text"] == "Second version."))
+        (folder / "addon.py").write_text("def broken(")
+        self.assertTrue(until(lambda: self.e.game_status["state"] == "problem"))
+        (folder / "addon.json").write_text("{}"); self.assertTrue(until(lambda: "can't be read" in self.e.game_status["text"]))
+        self.assertTrue(self.e.state()["addons"][0]["problem"])
+
+    def test_bad_files_change_nothing(self):
+        addons.install(self.folder, addon()); before = (self.folder / "addons/playrooms/addon.py").read_text()
+        for bad in (b"x", addon(code="def x("), addon("../up"), addon(extra=["../out.txt"]), addon(extra=["a/../../out.txt"]), addon(extra=["C:/x"])):
+            with self.assertRaises(ValueError): addons.install(self.folder, bad)
+        self.assertEqual((self.folder / "addons/playrooms/addon.py").read_text(), before)
+        self.assertEqual([p.name for p in (self.folder / "addons").iterdir()], ["playrooms"])
+        addons.install(self.folder, addon(code=ADDON + "#2")); self.assertEqual(len(list((self.folder / "addons").iterdir())), 2)
+        self.assertEqual(len(addons.found(self.folder)), 1)
+
+
+class Profiles(Base):
+    def test_add_switch_rename_remove(self):
+        self.e.act("profile_add", dict(name="Modded", kind="seven")); name = self.e.settings["profile"]
+        self.assertEqual(len(self.e.rules()), len(self.e.settings["rules"]))
+        self.e.act("rules", dict(rows=[])); self.assertTrue(self.e.settings["rules"])
+        self.e.update_settings({"overlay": {name: {"likes": False}}}); self.assertTrue(self.e.settings["overlay"]["general"]["likes"])
+        for bad in (dict(name="modded", kind="general"), dict(name=" ", kind="general"), dict(name="x", kind="what"), dict(name="x", kind="addon:none")):
+            with self.assertRaises((ValueError, OSError)): self.e.act("profile_add", bad)
+        self.e.act("profile_rename", dict(id=name, name="Hard mode")); self.assertEqual(self.e.overlay_state()["profile"], "Hard mode")
+        self.e.act("profile_remove", dict(id=name)); self.assertEqual(self.e.settings["profile"], "general")
+        with self.assertRaises(ValueError): self.e.act("profile_remove", dict(id="seven"))
+
+    def test_settings_from_before_profiles_still_work(self):
+        old = store.default_settings(); [old.pop(k) for k in ("profiles", "profile_rules", "prompts")]; old["game"].pop("backpack"); old["profile"] = "seven"
+        store.write_json(self.folder / "settings.json", old)
+        store.write_json(self.folder / "session.json", dict(queue=[dict(id="1", action="xp", amount=5, sender="V")]))
+        again = engine.Engine(self.folder); self.assertEqual(again.state()["queue"][0]["text"], "5 bonus XP"); again.update_settings({"accent": "#ff0000"})
+
+    def test_saved_prompts(self):
+        self.e.act("prompt_save", dict(title="A", text="one")); self.e.act("prompt_save", dict(title="A", text="two"))
+        self.assertEqual(self.e.settings["prompts"], [dict(title="A", text="two")]); self.e.act("prompt_remove", dict(title="A")); self.assertFalse(self.e.settings["prompts"])
+
+
+class PhoneControl(Base):
+    def setUp(self):
+        super().setUp(); phone.HOST, phone.PORT = "127.0.0.1", 0  # no firewall question
+        self.phone = phone.Phone(self.e); self.phone.set(True); self.addCleanup(self.phone.stop)
+
+    def ask(self, path, key=None, body=None):
+        request = urllib.request.Request(f"http://127.0.0.1:{self.phone.server.server_port}{path}", None if body is None else json.dumps(body).encode(),
+                                         {} if key is None else {"X-Stream-HQ-Key": key})
+        try:
+            with urllib.request.urlopen(request, timeout=5) as reply: return reply.status, reply.read().decode()
+        except urllib.error.HTTPError as error: return error.code, error.read().decode()
+
+    def test_only_with_the_key_and_only_its_buttons(self):
+        key = self.phone.key
+        for path, given, body in (("/", None, None), ("/state", "wrong", None), ("/state", "\u00e9", None), ("/press/rewards", None, {}), (f"/press/rewards?key={key}", None, {}),
+                                  ("/press/rules", key, dict(rows=[])), ("/press/profile_remove", key, {}), ("/press/look", key, {}), ("/press/prompt_save", key, {})):
+            self.assertEqual(self.ask(path, given, body)[0], 403, path)
+        for path in ("/api/state", "/api/report", "/overlay", "/api/quit"): self.assertEqual(self.ask(path, key)[0], 404)
+        code, text = self.ask("/state", key); self.assertEqual(code, 200)
+        self.assertNotIn(self.e.settings["game"]["token"], text); self.assertNotIn(key, text)
+
+    def test_buttons(self):
+        key = self.phone.key; press = lambda name, **body: self.ask("/press/" + name, key, body)[0]
+        self.assertEqual(press("rewards", on=True), 400)
+        self.assertEqual(press("profile", id="seven"), 200); self.assertEqual(press("profile", id="zzz"), 400)
+        self.assertEqual(press("rewards", on=True), 200); self.assertTrue(self.e.rewards_on); self.assertEqual(press("send", action="xp", amount=10), 200)
+        self.assertEqual(press("show", what="likes", on=False), 200); self.assertFalse(self.e.overlay_state()["show"]["likes"])
+        self.assertEqual(press("show", what="token", on=False), 400)
+        self.assertEqual(press("notice", on=True, text="BRB"), 200); self.assertEqual(self.e.settings["notice"], dict(on=True, text="BRB"))
+
+    def test_home_network_comes_first(self):
+        real = phone.socket.getaddrinfo; self.addCleanup(setattr, phone.socket, "getaddrinfo", real)
+        phone.socket.getaddrinfo = lambda *_: [(0, 0, 0, "", (a, 0)) for a in ("100.73.1.2", "10.1.1.1", "127.0.0.1", "192.168.1.5")]
+        found = phone.addresses(); self.assertEqual(found[0], "192.168.1.5"); self.assertLess(found.index("10.1.1.1"), found.index("100.73.1.2")); self.assertNotIn("127.0.0.1", found)
+
+    def test_new_link_and_off(self):
+        old = self.phone.key; self.phone.set(True, new_key=True); self.assertEqual(self.ask("/state", old)[0], 403); self.assertEqual(self.ask("/state", self.phone.key)[0], 200)
+        port = self.phone.server.server_port; self.phone.set(False)
+        with self.assertRaises(OSError): urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=2)
+        self.assertEqual(self.phone.state()["links"], [])
 
 
 class Feed(unittest.TestCase):

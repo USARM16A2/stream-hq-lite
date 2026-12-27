@@ -12,6 +12,8 @@ import time
 import urllib.error
 import urllib.request
 
+from addons import Failed, Hold, Uncertain
+
 TOKEN_NAME = "streamhqlite"
 RANDOM_ZOMBIES = ("zombieArlene", "zombieSteve", "zombieBoe", "zombieDarlene", "zombieBiker")
 WEAPONS = (
@@ -34,18 +36,6 @@ ACTIONS = {
 }
 NAME = re.compile(r"[A-Za-z0-9_]{1,80}")
 MAX_AMOUNT = {"xp": 100000, "weapon": 3, "horde": 3, "airdrop": 3, "clear": 1}
-
-
-class Hold(Exception):
-    """Nothing happened in the game. Safe to try again later."""
-
-
-class Uncertain(Exception):
-    """The game may or may not have done it. Never repeated automatically."""
-
-
-class Failed(Exception):
-    """The game said no. Repeating will not help."""
 
 
 def valid_action(action):
@@ -220,7 +210,7 @@ class Game:
         _, marker, tail = self.ask("spawnentity").partition("entity numbers:")
         return re.findall(r"(?m)^\s*\d+ - ([A-Za-z0-9_]+)", tail) if marker else []
 
-    def deliver(self, action, amount):
+    def deliver(self, action, amount, _sender=""):
         """Send one reward. Returns how many of `amount` are done; the caller keeps the rest waiting."""
         player = self.player()
         if player["health"] <= 0:
@@ -268,8 +258,9 @@ class Game:
         if self.link.dedicated:
             output = self.link.command(f"give {player['id']} {item} {count}")
         else:
-            # The game drops these one by one, so bigger stacks go straight into the backpack.
-            output = self.link.command(f"giveself {item} 3 {count} {'true' if count > 5 else 'false'}")
+            # Dropping makes one bag per item, so bigger stacks always go into the backpack.
+            backpack = self.settings.get("backpack", True) or count > 5
+            output = self.link.command(f"giveself {item} 3 {count} {'true' if backpack else 'false'}")
         self.expect(output, "Unknown itemname", "Item not found", "not found")
 
     def spawn(self, kind, amount, player):

@@ -1,0 +1,59 @@
+HOW TO WRITE A STREAM HQ LITE ADD-ON
+
+An add-on connects another game, or an older gift tool, to Stream HQ Lite. The app does the TikTok side: it listens to
+TikFinity, counts gifts, follows and likes, applies the reward list, keeps a waiting list and shows the overlay. The add-on
+only does two things: say whether the game is reachable, and carry out one reward.
+
+It is a zip with two files at the top: addon.json and addon.py. Other files may sit beside them.
+The user installs it in Setup > Add-ons > Install an add-on file. That makes a profile for it with its own reward list and
+overlay switches. App updates never touch add-ons. Installing one with the same id replaces the old one and keeps a backup.
+
+addon.json
+{
+  "id": "playrooms",                 small letters, numbers, - and _. Never change it later.
+  "name": "Playrooms",
+  "rewards": [
+    {"id": "balls", "label": "Balls", "max": 500},
+    {"id": "chaos", "label": "Chaos mode", "max": 1, "danger": true}
+  ]
+}
+- id: letters, numbers and _ . : -     label: what people see     max: most at once, up to 100000
+- danger: true means the "Pause" button holds it back while everything else keeps arriving.
+
+addon.py
+from addons import Hold, Uncertain, Failed    # given by the app
+
+class Link:
+    def __init__(self, folder):               # folder: pathlib.Path of this add-on. Made each time rewards are turned on.
+        self.folder = folder
+
+    def status(self):                         # asked about every 5 seconds. Raise Hold("why") when the game isn't ready.
+        return "Connected to Playrooms."
+
+    def deliver(self, action, amount, sender):    # carry out one reward. sender is the viewer's name.
+        ...                                   # return how many are done; the rest stays waiting. Returning nothing means all.
+
+    def say(self, message):                   # optional: show a line of text in the game
+        pass
+
+    def close(self):                          # optional: rewards were turned off, or the profile changed
+        pass
+
+What to raise in deliver():
+- Hold("reason")       Nothing happened. The app tries again in 5 seconds. Use it for: game closed, loading, no room.
+- Uncertain("reason")  It may have happened, for example the answer was lost. The app never repeats it.
+- Failed("reason")     The game said no and trying again won't help. The app drops it and shows the reason.
+Anything else that goes wrong counts as Uncertain, so nobody gets a reward twice.
+
+Rules
+- Python 3.13, standard library only. No pip packages. Windows.
+- Never connect to TikFinity or TikTok from an add-on, and never count gifts in it. The app does that. Two programs reacting
+  to one gift would pay it out twice.
+- Every call should finish within a few seconds. Give each network call or wait a timeout. Never loop forever.
+- Calls come from one background thread, one at a time. No windows, no input().
+- Treat sender as untrusted text: strip anything that could be a command before it goes to a game.
+- Keep addresses, folders and options in a settings.json beside addon.py. Don't put passwords in the code.
+- Only talk to this computer or the user's own server.
+- Changing a file is enough: turn rewards off and on, and the app reads it again.
+
+Testing without a stream: choose the profile, press Turn rewards on in the Live tab, then use Try a reward in Setup.

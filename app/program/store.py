@@ -20,15 +20,20 @@ def rule(trigger, value, action, amount, enabled=True):
     return dict(id=uuid.uuid4().hex[:8], enabled=enabled, trigger=trigger, value=value, action=action, amount=amount)
 
 
+def overlay_choices():
+    return {"icon": True, "viewers": True, "likes": True, "followers": False, "timer": True, "goal": False,
+            "alerts": True, "reward_list": True}
+
+
 def default_settings():
     brand = read_json(BASE / "brand.json") or {}
     return {
         "profile": "general",
+        "profiles": [dict(id="general", name="General", kind="general"), dict(id="seven", name="7 Days to Die", kind="seven")],
         "stream_name": brand.get("stream_name", "My Stream"),
         "accent": brand.get("accent", "#39ff14"),
         # Each profile remembers its own choice of what is on screen.
-        "overlay": {name: {"icon": True, "viewers": True, "likes": True, "followers": False, "timer": True, "goal": False,
-                           "alerts": True, "reward_list": True} for name in ("general", "seven")},
+        "overlay": {name: overlay_choices() for name in ("general", "seven")},
         "alerts": {
             "follow": {"on": True, "text": "{name} just followed!"},
             "gift": {"on": True, "text": "{name} sent {count} x {gift}!"},
@@ -41,8 +46,10 @@ def default_settings():
         "game": {
             "mode": "local", "port": 18777, "token": secrets.token_hex(16),
             "server_host": "127.0.0.1", "server_port": 8081, "server_password": "", "player": "",
-            "max_alive": 40, "wave": 10, "gap": 4, "show_gifts": True, "show_chat": False,
+            "max_alive": 40, "wave": 10, "gap": 4, "show_gifts": True, "show_chat": False, "backpack": True,
         },
+        "prompts": [],  # the user's own saved prompts
+        "profile_rules": {},  # rewards of every profile except 7 Days to Die, which uses "rules" below
         "rules": [
             rule("gift", "Rose", "item:medicalFirstAidBandage", 1),
             rule("gift", "Finger Heart", "weapon", 1),

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e0c">
+<title>Stream HQ Lite phone control</title>
+<style>
+:root{--accent:#39ff14;--on:#0b0e0c;--ink:#0b0e0c;--panel:#141a16;--field:#202922;--line:#2f3b32;--text:#eef5ef;--soft:#a9b8ac;--warn:#ffc857;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--ink);color:var(--text);font:16px/1.4 system-ui,sans-serif;padding:10px 12px calc(20px + env(safe-area-inset-bottom));max-width:680px;margin:auto;touch-action:manipulation}
+header{display:flex;align-items:center;gap:10px}header img{width:44px;height:44px}h1{font-size:17px;margin:0;flex:1;overflow-wrap:anywhere;min-width:0}
+h2{font-size:15px;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}
+#link{font-size:14px;color:var(--warn);text-align:right}#link.ok{color:var(--accent)}
+.profiles{display:flex;gap:6px;overflow-x:auto;margin:10px -12px;padding:0 12px}.profiles button{flex:none}
+button,input,select{font:inherit;color:var(--text);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-height:46px;max-width:100%}
+button.on,button.main{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}button:disabled{opacity:.45}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stats div,.panel{background:var(--panel);border-radius:10px;padding:10px 12px}.stats b{display:block;font-size:22px;font-variant-numeric:tabular-nums;line-height:1.2}.stats span{font-size:13px;color:var(--soft)}
+.panel{margin-top:10px}.row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1;min-width:0}.row .small{flex:0 0 84px}
+.status{margin:0;color:var(--soft)}.status.ready{color:var(--accent)}.status.waiting,.status.problem{color:var(--warn)}
+#feed{height:46vh;min-height:220px;overflow:auto;overflow-wrap:anywhere}#feed p{margin:0;padding:7px 0;border-bottom:1px solid var(--line)}#feed b{margin-right:6px}#feed .gift b,#feed .reward b{color:var(--accent)}#feed .system{color:var(--soft)}#feed .problem{color:var(--warn)}
+#shows{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}ol{margin:8px 0 0;padding-left:22px;color:var(--soft);overflow-wrap:anywhere}
+#lost{background:var(--warn);color:#231a00;padding:10px 12px;border-radius:8px;margin-top:10px}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));background:var(--text);color:var(--ink);padding:12px 14px;border-radius:8px}
+</style>
+<header><img id="icon" alt=""><h1 id="name">Stream HQ Lite</h1><div id="link" role="status"></div></header>
+<div id="lost" hidden>Can't reach the computer. Check that Stream HQ Lite is open and your phone is on the same network.</div>
+<div class="profiles" id="profiles" role="group" aria-label="Profile"></div>
+<div class="stats" id="stats"></div>
+<div class="panel" id="game"><h2>Game rewards <span id="waiting"></span></h2><p id="status" class="status"></p>
+  <div class="row"><button id="rewards"></button><button id="hazards"></button></div>
+  <div class="row"><select id="action" aria-label="Reward to send"></select><input id="amount" class="small" type="number" min="1" value="1" inputmode="numeric" aria-label="Amount"><button id="send" class="small">Send</button></div>
+  <ol id="queue"></ol><button id="clear" style="margin-top:8px">Clear waiting rewards</button></div>
+<div class="panel"><h2>Chat and gifts</h2><div class="row" id="filter" style="margin:0 0 8px"><button data-f="all">All</button><button data-f="chat">Chat</button><button data-f="gift">Gifts</button></div><div id="feed" tabindex="0" aria-label="Chat and gifts"></div></div>
+<div class="panel"><h2>On-screen notice</h2><input id="notice" maxlength="80" aria-label="Notice text" style="width:100%"><div class="row"><button id="notice-toggle"></button></div></div>
+<div class="panel"><h2>Show on stream</h2><div id="shows"></div></div>
+<div class="panel"><h2>Stream timer <output id="timer"></output></h2><div class="row"><button id="timer-toggle"></button><button id="timer-reset">Reset</button></div><div class="row"><button id="new">Start a new stream</button></div></div>
+<div id="toast" role="alert" hidden></div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id), key = new URLSearchParams(location.search).get("key") || "", head = {"X-Stream-HQ-Key": key, "Content-Type": "application/json"};
+const el = (tag, text = "", cls = "") => Object.assign(document.createElement(tag), {textContent: text, className: cls});
+const clock = s => [s / 3600, s / 60 % 60, s % 60].map(n => String(Math.floor(n)).padStart(2, "0")).join(":");
+let s = null, filter = "all", feedKey = "", actionKey = "", misses = 0, timer;
+const SHOWS = {icon: "Icon", viewers: "Viewers", likes: "Likes", followers: "New followers", timer: "Stream time", goal: "Goal bar", alerts: "Alerts", reward_list: "Reward list"};
+$("icon").src = "/icon.png?key=" + encodeURIComponent(key);
+function toast(text) { $("toast").textContent = text; $("toast").hidden = false; clearTimeout(timer); timer = setTimeout(() => $("toast").hidden = true, 4000); }
+async function press(name, body = {}) {
+  try { const r = await fetch("/press/" + name, {method: "POST", headers: head, body: JSON.stringify(body)}); if (!r.ok) toast((await r.json()).error); else if (navigator.vibrate) navigator.vibrate(15); }
+  catch { toast("Can't reach the computer."); }
+  load();
+}
+function twice(button, ask, act) { let armed; button.onclick = () => { const back = () => { armed = 0; button.textContent = button.dataset.text; }; if (armed) { clearTimeout(armed); back(); act(); } else { button.dataset.text = button.textContent; button.textContent = ask; armed = setTimeout(back, 4000); } }; }
+$("rewards").onclick = () => press("rewards", {on: !s.rewards_on});
+$("hazards").onclick = () => press("hazards", {paused: !s.hazards_paused});
+$("send").onclick = () => press("send", {action: $("action").value, amount: $("amount").value});
+$("notice-toggle").onclick = () => press("notice", {on: !s.notice.on, text: $("notice").value});
+$("timer-toggle").onclick = () => press("timer", {do: s.timer ? "stop" : "start"});
+twice($("timer-reset"), "Press again", () => press("timer", {do: "reset"})); twice($("clear"), "Press again to clear", () => press("clear_queue")); twice($("new"), "Press again to reset the counts", () => press("new_stream"));
+for (const b of $("filter").children) b.onclick = () => { filter = b.dataset.f; feedKey = ""; draw(); };
+for (const [what, text] of Object.entries(SHOWS)) { const b = el("button", text); b.dataset.what = what; b.onclick = () => press("show", {what, on: !s.show[what]}); $("shows").append(b); }
+function draw() {
+  const game = s.kind !== "general";
+  document.documentElement.style.setProperty("--accent", s.accent); const [r, g, b] = [1, 3, 5].map(i => parseInt(s.accent.slice(i, i + 2), 16)); document.documentElement.style.setProperty("--on", r * .3 + g * .59 + b * .11 > 130 ? "#0b0e0c" : "#fff");
+  $("name").textContent = s.name || "Stream HQ Lite"; $("link").textContent = !s.connected ? "TikFinity is closed" : s.live ? "TikTok is live" : "TikFinity connected"; $("link").classList.toggle("ok", s.connected);
+  const ids = s.profiles.map(p => p.id + p.name).join();
+  if ($("profiles").dataset.ids !== ids) { $("profiles").dataset.ids = ids; $("profiles").replaceChildren(...s.profiles.map(p => { const b = el("button", p.name); b.dataset.id = p.id; b.onclick = () => press("profile", {id: p.id}); return b; })); }
+  for (const b of $("profiles").children) { b.classList.toggle("on", b.dataset.id === s.profile); b.setAttribute("aria-pressed", b.dataset.id === s.profile); }
+  $("stats").replaceChildren(...[["viewers", "Viewers"], ["likes", "Likes"], ["coins", "Coins"], ["followers", "New followers"], ["shares", "Shares"], ["gifts", "Gifts"]].map(([k, t]) => { const d = el("div"); d.append(el("b", s.stats[k].toLocaleString()), el("span", t)); return d; }));
+  $("game").hidden = !game; $("status").textContent = s.game.text; $("status").className = "status " + s.game.state;
+  $("rewards").textContent = s.rewards_on ? "Turn rewards off" : "Turn rewards on"; $("rewards").classList.toggle("main", !s.rewards_on);
+  $("hazards").textContent = (s.hazards_paused ? "Resume " : "Pause ") + (s.kind === "seven" ? "zombies" : "chaos"); $("hazards").classList.toggle("on", s.hazards_paused);
+  $("waiting").textContent = s.waiting ? s.waiting + " waiting" : ""; $("clear").hidden = !s.waiting; $("send").disabled = !s.rewards_on;
+  $("queue").replaceChildren(...s.queue.map(q => el("li", `${q.text} from ${q.sender}`)));
+  const can = JSON.stringify(s.actions); if (can !== actionKey) { actionKey = can; $("action").replaceChildren(...Object.entries(s.actions).map(([v, t]) => Object.assign(el("option", t), {value: v}))); }
+  for (const b of $("filter").children) b.classList.toggle("on", b.dataset.f === filter);
+  const shown = s.events.filter(e => filter === "all" || (filter === "chat" ? e.kind === "chat" : ["gift", "reward"].includes(e.kind))), last = filter + (shown.at(-1)?.id ?? "") + shown.length;
+  if (last !== feedKey) { feedKey = last; const top = $("feed").scrollTop; $("feed").replaceChildren(...shown.reverse().map(e => { const p = el("p", "", e.kind); if (e.who) p.append(el("b", e.who)); p.append(e.text); return p; })); if (!shown.length) $("feed").append(el("p", "Nothing yet.", "system")); $("feed").scrollTop = top; }
+  if (document.activeElement !== $("notice")) $("notice").value = s.notice.text;
+  $("notice-toggle").textContent = s.notice.on ? "Hide notice" : "Show notice"; $("notice-toggle").classList.toggle("on", s.notice.on);
+  for (const b of $("shows").children) { const on = s.show[b.dataset.what]; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.hidden = b.dataset.what === "reward_list" && !game; }
+  $("timer").textContent = clock(s.elapsed); $("timer-toggle").textContent = s.timer ? "Pause" : "Start";
+}
+async function load() {
+  try { const r = await fetch("/state", {headers: head, signal: AbortSignal.timeout(6000)}); if (!r.ok) throw 0; s = await r.json(); misses = 0; $("lost").hidden = true; draw(); }
+  catch { if (++misses > 1) $("lost").hidden = false; }
+}
+load(); setInterval(() => document.hidden || load(), 1500); document.addEventListener("visibilitychange", () => document.hidden || load());
+</script>
+</html>

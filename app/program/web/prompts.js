@@ -1,0 +1,143 @@
+"use strict";
+// The prompt library. Each entry makes one complete prompt that works in any AI assistant.
+const LOOK_RULES = `Below is the complete current overlay page for my TikTok live stream. Make the change I ask for and reply with the complete new page in one code block, from <!doctype html> to </html>, with nothing left out.
+
+Keep these working:
+- It is one HTML file with everything inside it. No outside links, fonts, scripts or images. The only picture is icon.png, my icon: size and place it as you like, but don't redraw or recolor it.
+- It reads fetch("/overlay/state") about once a second. That returns: accent (my color), name, profile (the name of the profile I'm using, such as General), viewers, likes, followers, elapsed (stream time in seconds), goal {label, target, value}, notice {on, text}, alerts [{id, kind, text, coins}], alert_seconds, rewards [[when, what]], top [{name, coins}] (top gifters), gifts [[gift name, count]], and show {icon, viewers, likes, followers, timer, goal, alerts, reward_list}, each true or false.
+- Anything whose show value is false stays hidden, so my on and off switches keep working. A count of 0 still shows.
+- The background stays see-through. The page is 1920 x 1080, or 1080 x 1920 when the address has ?layout=portrait. Both need to look right.
+- Put viewer names and text on the page with textContent only, never innerHTML.
+- Old alerts don't replay when the page opens, and nothing shows if the app is closed.`;
+const lookPrompt = (wish, c) => `You are changing the overlay page for my stream. ${LOOK_RULES}
+
+What I want changed: ${wish}
+
+Current page:
+
+${c.page}`;
+const ABOUT = c => `About my setup
+- I stream live on TikTok as ${c.name}. My color is ${c.accent}.
+- I use Stream HQ Lite ${c.version}, a small Windows app that a friend gave me. It gets TikTok events from TikFinity Desktop, shows chat and gifts, runs one overlay page, and sends rewards to games.
+- It has profiles, and I switch between them at the top of the app. Mine are: ${c.profiles}. Each profile keeps its own reward list and its own choice of what shows on stream.`;
+const TALK = "Explain things in plain steps. I'm not a programmer. Ask me everything you need to know in one go before you start.";
+
+const PROMPTS = [
+  {group: "Designs", title: "Change something on my overlay", about: "Move, resize or recolor anything.", ask: "What do you want changed?", hint: "Move the likes to the bottom left and make the stream time bigger", after: "look", make: lookPrompt},
+  {group: "Designs", title: "A whole new style", about: "Same information, a new look.", ask: "What style do you want?", hint: "Clean and dark with thin neon lines, a bit like a race car dashboard", after: "look",
+    make: (w, c) => lookPrompt(`Give the whole overlay a new style: ${w}. Keep every piece of information it has now. Give all the pieces the same shapes, spacing and lettering so they look like one set. Text has to be readable on a phone over a busy game picture.`, c)},
+  {group: "Designs", title: "Holiday or event theme", about: "A temporary look. You can go back to the original with one button.", ask: "Which holiday or event?", hint: "Halloween, with small bats when someone sends a gift", after: "look",
+    make: (w, c) => lookPrompt(`Dress the overlay up for this: ${w}. Keep the layout where it is so my scene still fits. Use only shapes and drawings made in the page itself. Keep movement light, so it doesn't slow down my stream or pull attention from the game.`, c)},
+  {group: "Designs", title: "Better gift and follow alerts", about: "Bigger moments for bigger gifts.", ask: "What should happen?", hint: "Small gifts slide in quietly, gifts over 100 coins get a big neon burst", after: "look",
+    make: (w, c) => lookPrompt(`Improve only the alerts: ${w}. Alerts still wait their turn and never overlap. The coins value of an alert is what the whole gift was worth.`, c)},
+  {group: "Designs", title: "Different overlay for each profile", about: "For example, one look for shooters and another for just chatting.", ask: "How should each profile look?", hint: "General: only the bar at the top. Playrooms: a top gifters list on the left", after: "look",
+    make: (w, c) => lookPrompt(`Use the "profile" value to show a different look or layout for each of my profiles (${c.profiles}). An unknown profile uses the General look. What I want: ${w}`, c)},
+
+  {group: "Games and gifts", title: "Bring in my own gift tracker", about: "Moves a gift tracker you already use, with all its games, into this app.", ask: "What does your tracker do now, and for which games?", hint: "Tracks TikTok gifts and triggers things in Playrooms and two other games. I start it from my desktop", after: "addon",
+    make: (w, c) => `I already have a gift tracker program that was made for me. I want its games and functions inside Stream HQ Lite, so I run one app instead of two. Help me move it over, one game at a time, without losing anything it does today.
+
+${ABOUT(c)}
+
+What my tracker does now, in my words: ${w}
+
+How we'll do it
+1. First ask me for the tracker's whole folder, or a zip of it, including its settings files and any game mods or plugins that belong to it. Tell me to remove passwords and stream keys first. Read all of it before you suggest anything.
+2. Show me a list of everything it does: each game, each gift and what it triggers, every follow, share, like or coin rule, every counter or picture it shows, and every button I use. For each one, say where it goes:
+   - Counting gifts, viewers, likes, top gifters, alerts, goals and stream time: Stream HQ Lite already does this, so it isn't moved.
+   - A game it controls: becomes one add-on for that game, which gets its own profile.
+   - Which gift triggers what: becomes that profile's reward list.
+   - The way it looks: becomes a change to the overlay page.
+   - Anything that doesn't fit: say so plainly and give me a choice. Don't drop it quietly.
+   Wait for my OK on that list.
+3. Build the add-on for the game I play most. Reuse the tracker's own working code for talking to that game, and leave out its TikTok part. Follow the add-on guide below exactly. Give it to me as one zip I can download, with addon.json and addon.py at the top.
+4. Give me the reward list to fill in on the Game rewards tab, as a table: When, Which, What happens, Amount. Copy the values from my tracker, don't invent new ones.
+5. Give me a short test with no real gifts: install the zip in Setup > Add-ons, turn rewards on, and use Try a reward for each reward once, in a save I don't mind losing.
+6. Only when that game works, go on to the next one.
+7. For the look, tell me what to type into the design prompts in this app, so the tracker's style carries over and matches the rest of the overlay.
+
+Rules
+- My old tracker stays as it is, and I keep a copy of its folder. Never change its files. Work on copies.
+- Only one program may react to gifts at a time, or viewers get rewards twice. Remind me to close the old tracker before I turn rewards on here.
+- Don't edit Stream HQ Lite itself. Its updates replace those files. Add-ons, reward lists and overlay changes are safe from updates.
+- If the tracker can do something Stream HQ Lite can't, write me a short note I can send to the friend who gave me the app.
+- Say clearly what you tested and what you couldn't test.
+- ${TALK}
+
+THE ADD-ON GUIDE
+
+${c.guide}`},
+  {group: "Games and gifts", title: "Connect a new game", about: "Lets gifts do things in another game.", ask: "Which game, and what should gifts do in it?", hint: "Minecraft Java, my own world: spawn mobs and give items", after: "addon",
+    make: (w, c) => `Help me connect a game to Stream HQ Lite with an add-on, so TikTok gifts can do things in it.
+
+${ABOUT(c)}
+
+The game, and what I want: ${w}
+
+Work in this order
+1. Find out how another program can safely control this game: a built-in console or remote link first, then a well-known mod that accepts commands. Check current information, and tell me what you found and how sure you are. If the game is online or has anti-cheat that could ban me, stop and tell me.
+2. Suggest up to 12 rewards, from small and helpful to big and chaotic. Wait for my OK.
+3. Build the add-on following the guide below exactly. Give it to me as one zip I can download, with addon.json and addon.py at the top.
+4. Tell me how to set up the game side, how to install the zip in Setup > Add-ons, and how to test each reward with Try a reward in a save I don't mind losing.
+
+Tell me what you couldn't test. ${TALK}
+
+THE ADD-ON GUIDE
+
+${c.guide}`},
+  {group: "Games and gifts", title: "Plan my reward list", about: "Which gift should do what.", ask: "What kind of stream is it?", hint: "7 Days to Die, small chat, I want cheap gifts to help me and big ones to cause trouble",
+    make: (w, c) => `Help me plan which TikTok gifts, follows and likes trigger what in my game.
+
+${ABOUT(c)}
+
+My stream: ${w}
+
+The profile I have open is ${c.profile}. Its reward list now, as when > what:
+${c.rules}
+
+Everything this profile can do: ${c.actions}
+
+How the list works: a gift with its own row uses that row. Any other gift uses the highest "any gift worth" row it reaches. A streak of 5 gifts counts 5 times. There are also rows for a first follow, a share, every so many likes from one viewer, and every so many likes in total.
+
+Suggest a balanced list as a table with the same columns as the app: When, Which, What happens, Amount. Use only rewards from the list above. Check current TikTok coin prices for any gift you name, and tell me if you can't. Say which rows could get out of hand if someone sends 50 at once. Don't promise viewers anything for money that the game might not deliver.`},
+  {group: "Games and gifts", title: "A 7 Days to Die mod for more control", about: "For things the app can't do by itself, such as timed effects or the viewer's name on a zombie.", ask: "What should it be able to do?", hint: "Show the viewer's name above the zombie they sent, and give me slow motion for 10 seconds", after: "addon",
+    make: (w, c) => `Help me add a small 7 Days to Die mod that gives my stream more control over the game than Stream HQ Lite has by itself.
+
+${ABOUT(c)}
+
+What I want it to do: ${w}
+
+What works today without a mod: the app sends console commands through the game's own web service, started with Steam launch options. It can spawn creatures, give items into my backpack, give XP, call air drops and clear zombies.
+
+Work in this order
+1. Ask for my game version, whether I host the world on my own PC, and the list of folders in my Mods folder. Check whether one of my mods, or a well-kept existing one, already does this. Prefer that over writing a new one.
+2. If a new mod is needed, keep it tiny. The simplest way is a mod that adds new console commands, because the app's web service can already run console commands. It then needs no network code of its own. Each command does its work on the game's main thread and answers with one clear line: done, not possible right now, or refused.
+3. Then make a Stream HQ Lite add-on that calls those commands, following the guide below. It sends POST http://127.0.0.1:<port>/api/command with {"command": "...", "format": "raw"} and the headers X-SDTD-API-TOKENNAME and X-SDTD-API-SECRET. The port, name and secret are in my Steam launch options. I'll put the secret into the add-on's settings.json myself, so don't ask me to paste it here.
+4. Tell me how to build it, where it goes (the game's Mods folder), and how to take it out again.
+
+Rules: back up my save and Mods folder first. Test in a throwaway world. Mods with code need Easy Anti-Cheat off, so tell me what that means for me. Never replace the game's own files. ${TALK}
+
+THE ADD-ON GUIDE
+
+${c.guide}`},
+
+  {group: "Help", title: "Something isn't working", about: "Includes a problem report without keys, passwords or viewer names.", ask: "What did you do, and what happened?", hint: "I sent a test zombie and nothing appeared",
+    make: (w, c) => `Something isn't working in Stream HQ Lite. Help me find out why, one step at a time, starting with the simplest check.
+
+${ABOUT(c)}
+
+What happened: ${w}
+
+Don't edit the app's own files: its updates replace them. If it looks like a fault in the app, write a short note I can send to the friend who gave it to me: what happens, how to make it happen again, and what you think causes it. ${TALK}
+
+Problem report:
+
+${c.report}`},
+  {group: "Help", title: "Suggest a new feature", about: "Turns your idea into a clear note for the person who gave you the app.", ask: "What would you like the app to do?", hint: "Play a sound when someone passes 1,000 coins",
+    make: (w, c) => `Turn my idea for Stream HQ Lite into a clear, short request that I can send to the friend who makes it.
+
+${ABOUT(c)}
+
+My idea: ${w}
+
+First check whether I can already do it with what the app has: overlay changes with an AI assistant, reward lists per profile, or an add-on for a game. If so, tell me how. If not, write the request: what I want, why it helps my stream, when it should and shouldn't happen, and what I should be able to switch on, off or change. Keep it under 200 words, in plain language.`},
+];

@@ -13,10 +13,18 @@ First start
 4. Open TikFinity Desktop. The top right of the app turns to "TikFinity connected".
 5. Open the Setup tab for the overlay and the game.
 
+Profiles
+- The buttons at the top switch profiles. Alt and a number does the same. Edit profiles adds your own.
+- Each profile keeps its own reward list and its own choice of what shows on stream.
+
+Phone control
+- In Setup, press Turn phone control on and point your phone's camera at the code. Same Wi-Fi only.
+- If Windows asks about network access, allow private networks. Don't show the code or link on stream.
+
 Your overlay
 - In the Overlay tab, tick what shows on stream: viewers, likes, stream time and more. It changes right away.
   General and 7 Days to Die each remember their own choices.
-- To change how it looks, use "Change the look with ChatGPT" in the same tab: type what you want, copy the prompt
+- To change how it looks, use "Change the look with an AI assistant" in the same tab: type what you want, copy the prompt
   into ChatGPT, paste the answer back, check the preview, then press Put on stream. You can always go back to the original.
 
 Before you use it live
@@ -32,6 +40,7 @@ Updates and problems
 - If something isn't working, open Setup, press Copy problem report, and send it to the person who gave you the app.
 
 Changing anything else with ChatGPT or another AI assistant
-Give it this whole folder and paste in the text from "Prompt for your AI assistant.txt".
+Start with the Prompts tab. It has ready prompts for designs, for bringing in a gift tracker you already use, for
+connecting another game and for fixing problems. For a full setup session, give it this whole folder and paste in the text from "Prompt for your AI assistant.txt".
 
 Your settings are kept in %LOCALAPPDATA%\Stream HQ Lite, so replacing this folder doesn't lose them.

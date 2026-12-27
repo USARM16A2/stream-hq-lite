@@ -1,0 +1,162 @@
+"""Add-ons: a folder with addon.json and addon.py that connects another game, or an older gift tool, to the app.
+
+They live in the settings folder under addons, so updates never touch them. web/addon-guide.txt says how to write one.
+"""
+import importlib.util
+import io
+import json
+import logging
+import os
+import re
+import shutil
+import sys
+import time
+import uuid
+import zipfile
+from pathlib import Path, PurePosixPath
+
+LIMIT = 50_000_000
+
+
+class Hold(Exception):
+    """Nothing happened in the game. Safe to try again later."""
+
+
+class Uncertain(Exception):
+    """The game may or may not have done it. Never repeated automatically."""
+
+
+class Failed(Exception):
+    """The game said no. Repeating will not help."""
+
+
+class AddOn:
+    """What the app knows about one add-on. The add-on's own code only runs while its rewards are on."""
+
+    def __init__(self, folder):
+        info = json.loads((folder / "addon.json").read_text(encoding="utf-8-sig"))
+        if not isinstance(info, dict) or not isinstance(info.get("rewards"), list):
+            raise ValueError("addon.json needs a name and a list of rewards.")
+        self.folder, self.id = folder, folder.name
+        self.name = " ".join(str(info.get("name") or folder.name).split())[:30]
+        self.rewards = {}
+        for row in info["rewards"][:200]:
+            if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", str(row["id"])):
+                raise ValueError(f"The reward id {str(row['id'])[:40]!r} can only use letters, numbers and _ . : -")
+            self.rewards[str(row["id"])] = dict(label=str(row.get("label") or row["id"])[:80],
+                                                most=max(1, min(100_000, int(row.get("max", 100)))),
+                                                danger=bool(row.get("danger")))
+        if not self.rewards:
+            raise ValueError("addon.json has no rewards in it.")
+        self.actions = {key: row["label"] for key, row in self.rewards.items()}
+
+    def stamp(self):
+        return [(p.name, p.stat().st_mtime_ns) for p in (self.folder / "addon.json", self.folder / "addon.py")]
+
+    def valid(self, action):
+        return action in self.rewards
+
+    def label(self, action, amount=1):
+        text = self.actions.get(action, action)
+        return f"{amount:,} x {text}" if amount > 1 else text
+
+    def limit(self, action):
+        return self.rewards[action]["most"] if action in self.rewards else 100
+
+    def danger(self, action):
+        return action in self.rewards and self.rewards[action]["danger"]
+
+    def open(self, _config):
+        name = "streamhq_addon_" + uuid.uuid4().hex[:8]  # a new name each time, so an edited file is read again
+        spec = importlib.util.spec_from_file_location(name, self.folder / "addon.py")
+        module = importlib.util.module_from_spec(spec)
+        sys.path.insert(0, str(self.folder))
+        try:
+            spec.loader.exec_module(module)
+        finally:
+            sys.path.remove(str(self.folder))
+        return Running(module.Link(self.folder))
+
+    def ready(self, game):
+        return " ".join(str(game.link.status() or f"Connected to {self.name}.").split())[:200]
+
+
+class Running:
+    def __init__(self, link):
+        self.link = link
+
+    def deliver(self, action, amount, sender=""):
+        done = self.link.deliver(action, amount, sender)
+        return amount if done is None else max(0, min(amount, int(done)))
+
+    def creatures(self):
+        return []
+
+    def say(self, message):
+        if hasattr(self.link, "say"):
+            self.link.say(message)
+
+    def close(self):
+        if hasattr(self.link, "close"):
+            self.link.close()
+
+
+def load(folder, identity):
+    if not re.fullmatch(r"[a-z0-9_-]{1,40}", str(identity)):
+        raise ValueError("Unknown add-on.")
+    return AddOn(folder / "addons" / identity)
+
+
+def found(folder):
+    """Every add-on that is there, with what is wrong with the ones that can't be used."""
+    rows = []
+    place = folder / "addons"
+    for path in sorted(place.iterdir()) if place.is_dir() else []:
+        if (path / "addon.json").is_file() and re.fullmatch(r"[a-z0-9_-]{1,40}", path.name):
+            try:
+                rows.append(dict(id=path.name, name=load(folder, path.name).name, problem=""))
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                rows.append(dict(id=path.name, name=path.name, problem=str(error)[:200]))
+    return rows
+
+
+def install(folder, data):
+    """Unpack an add-on zip. One that was already there is kept next to it as a backup."""
+    wrong = "That isn't a Stream HQ Lite add-on. It has to be a zip with addon.json and addon.py in it. Nothing was changed."
+    place = folder / "addons"
+    staging = place / ("New-" + uuid.uuid4().hex[:8])
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as bundle:
+            files = [f for f in bundle.infolist() if not f.is_dir()]
+            heads = sorted((PurePosixPath(f.filename).parent for f in files if PurePosixPath(f.filename).name == "addon.json"),
+                           key=lambda p: len(p.parts))
+            if not heads or sum(f.file_size for f in files) > LIMIT * 2 or len(files) > 2000:
+                raise ValueError(wrong)
+            info = json.loads(bundle.read(str(heads[0] / "addon.json")).decode("utf-8-sig"))
+            identity = str(info.get("id", "")).lower()
+            if not re.fullmatch(r"[a-z0-9_-]{1,40}", identity):
+                raise ValueError("The add-on's id can only use small letters, numbers, - and _. Nothing was changed.")
+            for file in files:
+                path = PurePosixPath(file.filename)
+                if heads[0].parts and path.parts[:len(heads[0].parts)] != heads[0].parts:
+                    continue
+                parts = path.parts[len(heads[0].parts):]
+                if not parts or not all(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_. ()\-]*", part) and not part.endswith((".", " ")) for part in parts):
+                    raise ValueError(f"The add-on has a file name that can't be used: {file.filename[:80]}. Nothing was changed.")
+                target = staging.joinpath(*parts)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(bundle.read(file))
+        compile((staging / "addon.py").read_text(encoding="utf-8-sig"), "addon.py", "exec")
+        AddOn(staging)
+        target = place / identity
+        if target.exists():
+            os.replace(target, place / f"Before {time.strftime('%Y-%m-%d %H%M%S')} {identity}")
+        os.replace(staging, target)
+        return identity
+    except SyntaxError as error:
+        raise ValueError(f"addon.py has a mistake on line {error.lineno}. Nothing was changed. Tell your AI assistant.") from None
+    except (zipfile.BadZipFile, KeyError, TypeError, AttributeError, OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        logging.warning("Add-on refused: %s", error)
+        raise ValueError(wrong) from None
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)

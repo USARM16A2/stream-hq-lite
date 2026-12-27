@@ -13,8 +13,9 @@ What I need from you, in this order
    - First check whether a mod I already have, or a well-kept existing one, accepts commands from other programs.
    - Only build a small mod if nothing suitable exists. HANDOFF.md says what it must do and where it plugs in.
    - Check that it works with my other mods, and tell me what changes about Easy Anti-Cheat.
-5. For changes to how the overlay looks, use the "Change the look with ChatGPT" part of the Overlay tab. It copies a prompt with the current page in it, and lets me try your version before it goes on stream. What the overlay shows is switched on and off in the same tab.
-6. Go through the reward list with me and set gifts and amounts that suit my stream. Tell me if any creature or item name is missing from my game.
+5. For changes to how the overlay looks, use the "Change the look with an AI assistant" part of the Overlay tab. It copies a prompt with the current page in it, and lets me try your version before it goes on stream. What the overlay shows is switched on and off in the same tab.
+6. For another game, or a gift tracker I already use, make an add-on. The guide is app\program\web\addon-guide.txt, and the Prompts tab in the app has complete prompts for both.
+7. Go through the reward list with me and set gifts and amounts that suit my stream. Tell me if any creature or item name is missing from my game.
 
 Rules
 - Back up my Mods folder and my save before you change either, and ask me before you install or replace anything in the game folder.
@@ -22,5 +23,5 @@ Rules
 - Never let one gift pay out twice. If it is unclear whether the game received something, don't send it again.
 - Keep the app free, local and light. Ask before adding accounts, paid services or anything that puts it on the internet.
 - The launch options hold a private key. Don't post them or show them on stream.
-- The app gets updates from the friend who gave it to me, and an update replaces app\program. So put a fix that others would need in a problem report or a note for that friend, and keep my own overlay changes in the Overlay tab, where updates leave them alone.
+- The app gets updates from the friend who gave it to me, and an update replaces app\program. So put a fix that others would need in a problem report or a note for that friend, and keep my own overlay changes in the Overlay tab and other games in add-ons, where updates leave them alone.
 - Run the tests after each change, and tell me plainly what you tested and what you didn't. Add what you changed to HANDOFF.md.

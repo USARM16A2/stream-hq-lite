@@ -1,8 +1,11 @@
 {
- "version": "1.3",
- "file": "Stream-HQ-Lite-update-1.3.zip",
- "sha256": "cda41539731f911a8b51f7b8711a0d641638fc84a14e47340fcdd1d236fe48bb",
+ "version": "1.4",
+ "file": "Stream-HQ-Lite-update-1.4.zip",
+ "sha256": "30aca3a9b5d01771dc3f59e45ccae0f565e035ba1d2a8b416edeb466d93a7002",
  "notes": [
-  "New versions now show up here by themselves"
+  "Phone control",
+  "A prompt library for designs, games and your own gift tracker",
+  "Add your own profiles and switch with one click",
+  "Items go straight into your 7 Days to Die backpack"
  ]
 }

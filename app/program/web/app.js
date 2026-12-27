@@ -46,11 +46,11 @@ function drawRules() {
     else { const which = Object.assign(el("input"), {value: row.value, placeholder: row.trigger === "gift" ? "Gift name" : ""}); if (row.trigger !== "gift") { which.type = "number"; which.min = 1; } cell(edit(which, "Which", "value")); }
     const action = el("select"), known = {...state.actions};
     const custom = !(row.action in known);
-    options(action, [...Object.entries(known), ["custom:spawn", "Other creature"], ["custom:item", "Other item"]], custom ? "custom:" + row.action.split(":")[0] : row.action);
+    options(action, [...Object.entries(known), ...(free() ? [["custom:spawn", "Other creature"], ["custom:item", "Other item"]] : custom ? [["custom:" + row.action.split(":")[0], "Choose a reward"]] : [])], custom ? "custom:" + row.action.split(":")[0] : row.action);
     action.setAttribute("aria-label", `What happens, row ${i + 1}`);
     action.addEventListener("change", () => { row.action = action.value.startsWith("custom:") ? action.value.slice(7) + ":" : action.value; if (row.action === "xp") row.amount = 1000; else if (+row.amount > 100) row.amount = 1; rulesDirty = true; drawRules(); });
     const what = cell(action);
-    if (custom) { const kind = row.action.split(":")[0]; const name = Object.assign(el("input"), {value: row.action.slice(kind.length + 1), placeholder: kind === "spawn" ? "Creature name in the game" : "Item name in the game", className: "custom"});
+    if (custom && free()) { const kind = row.action.split(":")[0]; const name = Object.assign(el("input"), {value: row.action.slice(kind.length + 1), placeholder: kind === "spawn" ? "Creature name in the game" : "Item name in the game", className: "custom"});
       if (kind === "spawn") name.setAttribute("list", "creatures"); what.append(edit(name, "Name", "action", () => `${kind}:${name.value.trim()}`)); }
     const amount = Object.assign(el("input"), {type: "number", min: 1, value: row.amount}); cell(edit(amount, "Amount", "amount")).className = "amount";
     const remove = el("button", "Remove"); remove.setAttribute("aria-label", `Remove row ${i + 1}`); remove.onclick = () => { rows.splice(i, 1); rulesDirty = true; drawRules(); }; cell(remove);
@@ -58,14 +58,43 @@ function drawRules() {
   }));
   note();
 }
-const note = () => { $("#rules-note").textContent = rulesDirty ? "Not saved yet" : ""; };
-$("#add-rule").onclick = () => { rows.push({enabled: true, trigger: "gift", value: "", action: "spawn:random", amount: 1}); rulesDirty = true; drawRules(); };
-$("#save-rules").onclick = async () => { try { await call("/api/settings", {rules: rows}); rulesDirty = false; rows = null; toast("Rewards saved."); refresh(); } catch {} };
+const note = () => { $("#rules-note").textContent = rulesDirty ? "Not saved yet" : ""; $("#undo-rules").hidden = !rulesDirty; };
+$("#undo-rules").onclick = () => { rulesDirty = false; rows = structuredClone(state.rules); drawRules(); };
+$("#add-rule").onclick = () => { rows.push({enabled: true, trigger: "gift", value: "", action: Object.keys(state.actions)[0], amount: 1}); rulesDirty = true; drawRules(); };
+const free = () => state.kind === "seven"; // other creatures and items can be typed in
+$("#save-rules").onclick = async () => { try { await call("/api/rules", {rows}); rulesDirty = false; rows = null; toast("Rewards saved."); refresh(); } catch {} };
 const creatureList = Object.assign(el("datalist"), {id: "creatures"}); document.body.append(creatureList);
 
 function showTab(name) { tab = name; $$("main section").forEach(s => s.classList.toggle("on", s.id === name)); $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name)); if (name === "overlay") sizePreview(); }
 $$("#tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
-$$("#profiles button").forEach(b => b.onclick = () => { if (b.dataset.profile === "general" && ["rewards"].includes(tab)) showTab("live"); press("settings", {profile: b.dataset.profile}); });
+// ---------- profiles ----------
+async function switchTo(id) {
+  if (!state || id === state.settings.profile) return;
+  if (rulesDirty) { showTab("rewards"); return toast("Save your reward changes first, or press Undo changes."); }
+  await press("settings", {profile: id});
+  if (state.kind === "general" && tab === "rewards") showTab("live");
+}
+addEventListener("keydown", e => { const p = e.altKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code) && state?.settings.profiles[e.code[5] - 1]; if (p) { e.preventDefault(); switchTo(p.id); } });
+let profileKey = "";
+function drawProfiles() {
+  const s = state.settings, key = JSON.stringify([s.profiles, state.addons]);
+  if (key !== profileKey) {
+    profileKey = key;
+    $("#profiles").replaceChildren(...s.profiles.map(p => { const b = el("button", p.name); b.dataset.profile = p.id; b.onclick = () => switchTo(p.id); return b; }));
+    $("#profile-list").replaceChildren(...s.profiles.map(p => {
+      const line = el("div", "", "row"), name = Object.assign(el("input"), {value: p.name, maxLength: 30}); name.setAttribute("aria-label", "Name of " + p.name);
+      name.onchange = () => press("profile_rename", {id: p.id, name: name.value}); line.append(name);
+      if (!["general", "seven"].includes(p.id)) { const b = el("button", "Remove"); b.setAttribute("aria-label", "Remove " + p.name); confirmPress(b, "Press again to remove", () => press("profile_remove", {id: p.id})); line.append(b); }
+      return line;
+    }));
+    options($("#profile-kind"), [["general", "Overlay, chat and alerts only"], ["seven", "7 Days to Die with its own reward list"], ...state.addons.filter(a => !a.problem).map(a => ["addon:" + a.id, "Add-on: " + a.name])], "general");
+    $("#addons").replaceChildren(...state.addons.map(a => el("li", a.problem ? `${a.name}: ${a.problem}` : a.name, a.problem ? "warn" : "")));
+  }
+  $$("#profiles button").forEach(b => { b.classList.toggle("on", b.dataset.profile === s.profile); b.setAttribute("aria-pressed", b.dataset.profile === s.profile); });
+}
+$("#profile-edit").onclick = () => $("#profile-dialog").showModal();
+$("#profile-close").onclick = () => $("#profile-dialog").close();
+$("#profile-add").onclick = async () => { if (rulesDirty) return toast("Save your reward changes first."); try { await call("/api/profile_add", {name: $("#profile-name").value, kind: $("#profile-kind").value}); $("#profile-name").value = ""; $("#profile-dialog").close(); refresh(); } catch {} };
 $$("#filter button").forEach(b => b.onclick = () => { filter = b.dataset.filter; feedKey = ""; draw(); });
 $$("#layout button").forEach(b => b.onclick = () => { layout = b.dataset.layout; sizePreview(); draw(); });
 $$("[data-alert]").forEach(b => b.onclick = () => press("test_alert", {kind: b.dataset.alert}));
@@ -76,20 +105,64 @@ $("#timer-toggle").onclick = () => press("timer", {do: state.timer ? "stop" : "s
 $("#timer-reset").onclick = () => press("timer", {do: "reset"});
 $("#notice-toggle").onclick = () => press("settings", {notice: {on: !state.settings.notice.on, text: $("[data-set='notice.text']").value}});
 $("#try").onclick = () => press("send", {action: $("#try-action").value, amount: $("#try-amount").value});
-const LOOK_PROMPT = `You are changing the overlay page for my TikTok live stream. Below is the complete current page. Make the change I ask for and reply with the complete new page in one code block, from <!doctype html> to </html>, with nothing left out.
-
-Keep these working:
-- It is one HTML file with everything inside it. No outside links, fonts, scripts or images. The only picture is icon.png, my icon: size and place it as you like, but don't redraw or recolor it.
-- It reads fetch("/overlay/state") about once a second. That returns: accent (my color), name, viewers, likes, followers, elapsed (stream time in seconds), goal {label, target, value}, notice {on, text}, alerts [{id, kind, text}], alert_seconds, rewards [[when, what]], and show {icon, viewers, likes, followers, timer, goal, alerts, reward_list}, each true or false.
-- Anything whose show value is false stays hidden, so my on and off switches keep working. A count of 0 still shows.
-- The background stays see-through. The page is 1920 x 1080, or 1080 x 1920 when the address has ?layout=portrait. Both need to look right.
-- Put viewer names and text on the page with textContent only, never innerHTML.
-- Old alerts don't replay when the page opens, and nothing shows if the app is closed.
-
-What I want changed: `;
-$("#look-copy").onclick = async () => {
-  const wish = $("#look-wish").value.trim(); if (!wish) return toast("Type what you want changed first.");
-  try { const code = await (await fetch("/overlay/code")).text(); await navigator.clipboard.writeText(`${LOOK_PROMPT}${wish}\n\nCurrent page:\n\n${code}`); toast("Copied. Paste it into ChatGPT."); } catch { toast("The prompt could not be copied. Click the page and try again."); }
+// ---------- prompts ----------
+async function context() {
+  const text = async path => (await fetch(path, {headers: {"X-Stream-HQ": "1"}})).text(), s = state.settings;
+  const [page, guide, report] = await Promise.all([text("/overlay/code"), text("/addon-guide.txt"), text("/api/report")]);
+  return {page, guide, report, name: s.stream_name, accent: s.accent, version: state.updates.version, profile: s.profiles.find(p => p.id === s.profile).name,
+    profiles: s.profiles.map(p => p.name).join(", "), actions: Object.values(state.actions).join(", ") || "nothing, this profile has no game rewards",
+    rules: state.rules.filter(r => r.enabled).map(r => `- ${TRIGGERS[r.trigger]} ${r.value} > ${state.actions[r.action] ?? r.action} x${r.amount}`).join("\n") || "- nothing yet"};
+}
+async function copyPrompt(make, wish) {
+  if (!wish.trim()) return toast("Type what you want first.");
+  try { await navigator.clipboard.writeText(make(wish.trim(), await context())); toast("Copied. Paste it into your AI assistant."); } catch { toast("The prompt could not be copied. Click the page and try again."); }
+}
+$("#look-copy").onclick = () => copyPrompt(lookPrompt, $("#look-wish").value);
+$("#look-more").onclick = () => { showTab("prompts"); scrollTo(0, 0); };
+const NEXT = {look: ["When you have the answer, paste it in the Overlay tab and check the preview.", "Go to the Overlay tab", () => { showTab("overlay"); $("#look-code").scrollIntoView({block: "center"}); $("#look-code").focus({preventScroll: true}); }],
+  addon: ["When you have the zip, install it in Setup under Add-ons.", "Go to Add-ons", () => { showTab("setup"); $("#addon-file").scrollIntoView({block: "center"}); }]};
+for (const group of [...new Set(PROMPTS.map(p => p.group))]) {
+  const panel = el("div", "", "panel"); panel.append(el("h2", group));
+  for (const p of PROMPTS.filter(p => p.group === group)) {
+    const box = el("details", "", "prompt"), head = el("summary"); head.append(el("b", p.title), el("span", p.about));
+    const wish = Object.assign(el("textarea"), {rows: 3, placeholder: p.hint}), label = el("label", p.ask); label.append(wish);
+    const copy = el("button", "Copy prompt", "main"), row = el("div", "", "row"); copy.onclick = () => copyPrompt(p.make, wish.value); row.append(copy);
+    box.append(head, label, row);
+    if (p.after) { const [text, button, go] = NEXT[p.after], b = el("button", button); b.onclick = go; row.append(b); box.append(el("p", text)); }
+    panel.append(box);
+  }
+  $("#library").append(panel);
+}
+let ownKey = "";
+function drawOwn() {
+  const own = state.settings.prompts, key = JSON.stringify(own); if (key === ownKey) return; ownKey = key;
+  $("#own").replaceChildren(...own.map(p => {
+    const box = el("details", "", "prompt"), head = el("summary"), row = el("div", "", "row"), copy = el("button", "Copy prompt", "main"), remove = el("button", "Remove"); head.append(el("b", p.title));
+    copy.onclick = async () => { try { await navigator.clipboard.writeText(p.text); toast("Copied."); } catch { toast("Select the text and press Ctrl+C."); } };
+    confirmPress(remove, "Press again to remove", () => press("prompt_remove", {title: p.title})); row.append(copy, remove); box.append(head, el("p", p.text, "own"), row); return box;
+  }));
+}
+$("#own-save").onclick = async () => { try { await call("/api/prompt_save", {title: $("#own-title").value, text: $("#own-text").value}); $("#own-title").value = $("#own-text").value = ""; toast("Prompt saved."); refresh(); } catch {} };
+// ---------- phone and add-ons ----------
+$("#phone-toggle").onclick = () => press("phone", {on: !state.phone.on});
+confirmPress($("#phone-key"), "Press again. The old link stops working", () => press("phone", {on: true, new_key: true}));
+$("#phone-address").onchange = () => drawPhone(true);
+let phoneKey = "";
+function drawPhone(again) {
+  const p = state.phone; $("#phone-toggle").textContent = p.on ? "Turn phone control off" : "Turn phone control on"; $("#phone-toggle").classList.toggle("main", !p.on);
+  $("#phone-problem").hidden = !p.problem && !(p.on && !p.links.length); $("#phone-problem").textContent = p.problem || "This computer isn't on a network.";
+  $("#phone-on").hidden = !p.on || !p.links.length; const key = p.links.map(l => l.link).join();
+  if (!p.links.length || key === phoneKey && again !== true) return;
+  if (key !== phoneKey) { phoneKey = key; options($("#phone-address"), p.links.map((l, i) => [i, l.link.split("/")[2]]), 0); $("#phone-pick").hidden = p.links.length < 2; }
+  const shown = p.links[$("#phone-address").value]; $("#phone-link").textContent = shown.link;
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", shown.code.flatMap((r, y) => [...r].map((c, x) => c === "1" ? `M${x} ${y}h1v1h-1z` : "")).join("")); $("#phone-code").replaceChildren(path);
+}
+$("#addon-folder").onclick = () => press("addon/folder");
+$("#addon-file").onclick = () => $("#addon-pick").click();
+$("#addon-pick").onchange = async e => {
+  const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+  try { const r = await fetch("/api/addon/file", {method: "POST", headers: {"X-Stream-HQ": "1"}, body: file}), d = await r.json(); toast(r.ok ? `${d.name} is ready. Fill in its reward list on the Game rewards tab.` : d.error); refresh(); } catch { toast("Stream HQ Lite isn't answering."); }
 };
 $("#look-try").onclick = () => call("/api/look", {do: "try", code: $("#look-code").value}).then(() => { $("#look-code").value = ""; toast("Check the preview. It isn't on stream yet."); refresh(); }, () => {});
 $("#look-use").onclick = () => press("look", {do: "use"});
@@ -111,11 +184,10 @@ function sizePreview() {
 addEventListener("resize", () => tab === "overlay" && sizePreview());
 
 function draw() {
-  const s = state.settings, seven = s.profile === "seven";
-  document.body.classList.toggle("is-seven", seven);
+  const s = state.settings, seven = state.kind === "seven", game = state.kind !== "general", profile = s.profiles.find(p => p.id === s.profile);
+  document.body.classList.toggle("is-seven", seven); document.body.classList.toggle("has-game", game); drawProfiles(); drawPhone(); drawOwn();
   document.documentElement.style.setProperty("--accent", s.accent); document.documentElement.style.setProperty("--on-accent", onColour(s.accent));
   $("#title").textContent = s.stream_name || "Stream HQ Lite";
-  $$("#profiles button").forEach(b => { b.classList.toggle("on", b.dataset.profile === s.profile); b.setAttribute("aria-pressed", b.dataset.profile === s.profile); });
   $$("#filter button").forEach(b => b.classList.toggle("on", b.dataset.filter === filter));
   $$("#layout button").forEach(b => b.classList.toggle("on", b.dataset.layout === layout));
   $("#link").textContent = !state.connected ? "Open TikFinity to connect" : state.live ? "TikTok is live" : "TikFinity connected"; $("#link").classList.toggle("ok", state.connected);
@@ -129,27 +201,30 @@ function draw() {
   }
   $("#game-status").textContent = state.game.text; $("#game-status").className = "status " + state.game.state;
   $("#rewards-toggle").textContent = state.rewards_on ? "Turn rewards off" : "Turn rewards on"; $("#rewards-toggle").classList.toggle("main", !state.rewards_on);
-  $("#hazards").textContent = state.hazards_paused ? "Resume zombies" : "Pause zombies";
+  $("#hazards").textContent = (state.hazards_paused ? "Resume " : "Pause ") + (seven ? "zombies" : "chaos");
   $("#queue-count").textContent = state.queue.length ? `(${state.queue.length})` : ""; $("#clear-queue").disabled = !state.queue.length;
   $("#queue").replaceChildren(...state.queue.slice(0, 30).map(q => el("li", `${q.text} from ${q.sender}`)));
+  $("#elsewhere").hidden = !state.elsewhere; $("#elsewhere").textContent = `${state.elsewhere} more waiting in your other profiles.`;
+  $("#gifts").replaceChildren(...state.gifts.map(([name, count]) => el("li", `${count.toLocaleString()} x ${name}`)));
   $("#top").replaceChildren(...state.top.map(t => el("li", `${t.name}: ${t.coins.toLocaleString()} coins`)));
   $("#timer").textContent = clock(state.elapsed); $("#timer-toggle").textContent = state.timer ? "Pause" : "Start";
   $("#notice-toggle").textContent = s.notice.on ? "Hide notice" : "Show notice"; $("#notice-toggle").classList.toggle("main", s.notice.on);
   $("#overlay-link").textContent = state.address + "overlay" + (layout === "wide" ? "" : "?layout=portrait");
   $("#overlay-size").textContent = `Set the source to ${layout === "wide" ? "1920 wide and 1080 high" : "1080 wide and 1920 high"}. The background is see-through.`;
-  $("#show-profile").textContent = seven ? "7 Days to Die" : "General";
-  $$("[data-show]").forEach(b => { b.checked = s.overlay[s.profile][b.dataset.show]; if (b.dataset.show === "reward_list") b.parentElement.hidden = !seven; });
+  $("#show-profile").textContent = profile.name;
+  $$("[data-show]").forEach(b => { b.checked = s.overlay[s.profile][b.dataset.show]; if (b.dataset.show === "reward_list") b.parentElement.hidden = !game; });
   $("#draft-bar").hidden = !state.look.draft; $("#look-original").disabled = !state.look.custom;
   $("#launch").textContent = state.launch; drawUpdates();
   $("#setup-local").hidden = s.game.mode !== "local"; $("#setup-server").hidden = s.game.mode !== "server";
   for (const f of $$("[data-set]")) if (f !== document.activeElement) { const v = dig(s, f.dataset.set); if (f.type === "checkbox") f.checked = v; else if (f.value !== String(v)) f.value = v; }
-  if (!$("#try-action").options.length) options($("#try-action"), Object.entries(state.actions), "spawn:random");
-  if (!rulesDirty && JSON.stringify(rows) !== JSON.stringify(s.rules)) { rows = structuredClone(s.rules); drawRules(); }
+  const can = s.profile + JSON.stringify(state.actions);
+  if (can !== actionKey) { actionKey = can; options($("#try-action"), Object.entries(state.actions), Object.keys(state.actions)[0] ?? ""); if (!rulesDirty) rows = null; }
+  if (!rulesDirty && JSON.stringify(rows) !== JSON.stringify(state.rules)) { rows = structuredClone(state.rules); drawRules(); }
   if (state.creatures.length !== creatureList.children.length) creatureList.replaceChildren(...state.creatures.map(c => Object.assign(el("option"), {value: c})));
-  const missing = state.creatures.length ? [...new Set(s.rules.map(r => r.action).filter(a => a.startsWith("spawn:") && a !== "spawn:random" && !state.creatures.includes(a.slice(6))))] : [];
+  const missing = seven && state.creatures.length ? [...new Set(state.rules.map(r => r.action).filter(a => a.startsWith("spawn:") && a !== "spawn:random" && !state.creatures.includes(a.slice(6))))] : [];
   $("#unknown").hidden = !missing.length; $("#unknown").textContent = "Your game doesn't have: " + missing.map(m => m.slice(6)).join(", ") + ". Pick something else for those rows.";
 }
-let later = "", version = "";
+let actionKey = "", later = "", version = "";
 function drawUpdates() {
   const u = state.updates; if (version && version !== u.version) return location.reload(); version = u.version;
   $("#version").textContent = "Version " + u.version;
