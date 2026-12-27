@@ -11,6 +11,7 @@ from pathlib import Path
 
 import addons
 import game7d
+import gifts
 import packages
 import store
 from looks import Look
@@ -108,6 +109,7 @@ class Engine:
         self.creatures = []
         self.dirty = False
         self.look = Look(self)
+        self.gifts = gifts.Gifts(self.folder)
         self.wallets = store.read_json(self.folder / "points.json") or {}  # viewer: [name, points]
         self.earned, self.used = {}, {}  # when viewers last earned points, and when commands were last used
         self.stopping = threading.Event()
@@ -351,6 +353,7 @@ class Engine:
         coins = gift["coins"] * gift["count"]
         self.session["gifts"] += gift["count"]
         self.session["coins"] += coins
+        self.gifts.seen(gift["name"], gift["coins"], data, self.settings["gift_pictures"])
         counts = self.session["gift_counts"]
         if gift["name"] in counts or len(counts) < 500:
             counts[gift["name"]] = counts.get(gift["name"], 0) + gift["count"]
@@ -410,11 +413,11 @@ class Engine:
         text = options["text"]
         for key in ("name", "gift", "count", "coins"):
             text = text.replace("{" + key + "}", str(values.get(key, "")))
-        self.show(kind, text, number(values.get("coins")))
+        self.show(kind, text, number(values.get("coins")), self.gifts.find(values.get("gift", "")))
 
-    def show(self, kind, text, coins=0):
+    def show(self, kind, text, coins=0, icon=""):
         self.counter += 1
-        self.alerts.append(dict(id=self.counter, kind=kind, text=clean(text, 160), coins=coins, at=time.time()))
+        self.alerts.append(dict(id=self.counter, kind=kind, text=clean(text, 160), coins=coins, icon=icon, at=time.time()))
 
     # ---------- rewards ----------
     def enqueue(self, action, amount, sender, test=False):
@@ -569,19 +572,22 @@ class Engine:
             s, session = self.settings, self.session
             goal = s["goal"]
             value = session["followers"] if goal["kind"] == "followers" else session["coins"] if goal["kind"] == "coins" else session["likes"]
-            rewards = []
-            kind = self.kind() if self.rewards_on else None
-            if kind:
-                titles = {"follow": lambda v: "Follow", "share": lambda v: "Share", "gift": str,
-                          "coins": lambda v: f"Any {number(v)}+ coin gift", "likes": lambda v: f"Every {number(v):,} likes",
-                          "viewer_likes": lambda v: f"Your {number(v):,} likes"}
-                rewards = [[titles[r["trigger"]](r["value"]), kind.label(r["action"], number(r["amount"], 1))]
-                           for r in self.rules() if r["enabled"] and r["action"] != MESSAGE]
-            return dict(accent=s["accent"], name=s["stream_name"], handle=s["handle"], profile=self.row()["name"], show=s["overlay"][s["profile"]], revision=self.look.revision, viewers=session["viewers"],
+            titles = {"follow": lambda v: "Follow", "share": lambda v: "Share", "gift": str,
+                      "coins": lambda v: f"Any {number(v)}+ coin gift", "likes": lambda v: f"Every {number(v):,} likes",
+                      "viewer_likes": lambda v: f"Your {number(v):,} likes"}
+            kind, show = self.kind(), dict(s["overlay"][s["profile"]])
+            menu = [dict(when=titles[r["trigger"]](r["value"]), game=r["action"] != MESSAGE, on=r["action"] == MESSAGE or self.rewards_on, symbol=gifts.SYMBOLS[r["trigger"]],
+                         what="A message on stream" if r["action"] == MESSAGE else kind.label(r["action"], number(r["amount"], 1)),
+                         icon=self.gifts.find(r["value"] if r["trigger"] == "gift" else "", r.get("icon", "")))
+                    for r in self.rules() if r["enabled"] and (r["action"] == MESSAGE or kind)]
+            rewards = [[m["when"], m["what"]] for m in menu if m["game"] and self.rewards_on]
+            if show["gift_strip"]:  # the strip says the same, better
+                show["reward_list"] = False
+            return dict(accent=s["accent"], name=s["stream_name"], handle=s["handle"], profile=self.row()["name"], show=show, gift_strip=s["gift_strip"], gift_menu=menu, revision=self.look.revision, viewers=session["viewers"],
                         likes=session["likes"], followers=session["followers"], elapsed=self.elapsed(),
                         goal=dict(label=goal["label"], target=max(1, number(goal["target"], 1)), value=value),
                         notice=s["notice"], socials=s["socials"], top=self.top(), gifts=self.gift_list()[:10], alert_seconds=s["alerts"]["seconds"], rewards=rewards,
-                        alerts=[a for a in self.alerts if time.time() - a["at"] < 30])
+                        alerts=[a for a in self.alerts if time.time() - a["at"] < 30], reward_icons={m["when"]: m["icon"] for m in menu if m["icon"]})
 
     def top(self):
         return sorted(self.session["supporters"].values(), key=lambda r: -r["coins"])[:5]
@@ -596,8 +602,8 @@ class Engine:
                         timer=self.timer["running"], rewards_on=self.rewards_on, hazards_paused=self.hazards_paused,
                         game=self.game_status, creatures=self.creatures,
                         kind=self.row()["kind"], actions=self.actions(), rules=self.rules(), commands=self.commands(), game_rewards=kind is not None,
-                        wallets=len(self.wallets), addons=addons.found(self.folder),
-                        elsewhere=len(self.queue) - len(waiting), gifts=self.gift_list()[:40],
+                        wallets=len(self.wallets), gift_icons=dict(stamp=self.gifts.stamp, count=len(self.gifts.icons)), addons=addons.found(self.folder),
+                        elsewhere=len(self.queue) - len(waiting), gifts=[[n, c, self.gifts.find(n)] for n, c in self.gift_list()[:40]],
                         launch=game7d.launch_options(self.settings["game"]), events=list(self.events),
                         queue=[dict(id=q["id"], text=self.label(q, q["amount"]), sender=q["sender"]) for q in waiting],
                         stats={k: self.session[k] for k in ("viewers", "likes", "followers", "shares", "gifts", "coins")}, top=self.top())
@@ -753,6 +759,12 @@ def validate(s):
         game[key] = "".join(c for c in str(game[key]) if c.isprintable())[:120].strip()
     if not re.fullmatch(r"[0-9A-Za-z_]{16,64}", str(game["token"])):
         raise ValueError("The game link key is not valid.")
+    strip = s["gift_strip"]
+    strip["title"] = clean(strip["title"], 30) or "Gift effects"
+    strip["style"] = "scroll" if strip["style"] == "scroll" else "one"
+    strip["seconds"] = whole(strip["seconds"], 2, 60, "Seconds for each gift")
+    strip["wide"], strip["tall"] = (whole(strip[k], 5, 95, "Height on screen") for k in ("wide", "tall"))
+    s["gift_pictures"] = bool(s["gift_pictures"])
     points, socials = s["points"], s["socials"]
     points["on"] = bool(points["on"])
     for key, what in (("chat", "Points per message"), ("coin", "Points per coin"), ("follow", "Points for a follow"), ("share", "Points for a share")):
@@ -784,7 +796,7 @@ def check_rules(rows, kind):
         else:
             value = ""
         rules.append(dict(id=clean(row.get("id"), 20) or uuid.uuid4().hex[:8], enabled=bool(row.get("enabled")), trigger=trigger,
-                          value=value, **check_action(row, kind)))
+                          value=value, **({"icon": clean(row["icon"], 100)} if row.get("icon") else {}), **check_action(row, kind)))
     return rules
 
 

@@ -1,15 +1,11 @@
 {
- "version": "1.5",
- "file": "Stream-HQ-Lite-update-1.5.zip",
- "sha256": "6f139e407341f32bed6c3ae14a70191a9b863a0040189cce308d611e91106c98",
+ "version": "1.6",
+ "file": "Stream-HQ-Lite-update-1.6.zip",
+ "sha256": "4360a95ab5400e6779986b483932da37752e2dba04946aafdc976f3846dd68d0",
  "notes": [
-  "An overlay link that TikTok LIVE Studio accepts, in the Overlay tab",
-  "Fill in your TikTok username at the top of the Prompts tab, and every prompt uses it",
-  "Gifts, Likes and Commands tabs",
-  "Chat commands, on-screen messages and optional viewer points",
-  "Keep several designs, one for each profile",
-  "Ready packages, and share your own profile as a file",
-  "Socials that take turns with your icon",
-  "Choose your own icon in the Overlay tab"
+  "Gift icons in the Gifts tab, with a picker",
+  "A Gift effects strip that shows viewers each gift and what it does",
+  "Add your own pack of gift icons, or let the app fetch missing ones as gifts arrive",
+  "New updates show up right away when you press Check for updates"
  ]
 }

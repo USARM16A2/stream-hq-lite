@@ -23,7 +23,7 @@ def rule(trigger, value, action, amount, enabled=True):
 
 def overlay_choices():
     return {"icon": True, "socials": True, "viewers": True, "likes": True, "followers": False, "timer": True, "goal": False,
-            "alerts": True, "reward_list": True}
+            "alerts": True, "reward_list": True, "gift_strip": False}
 
 
 def default_settings():
@@ -50,6 +50,8 @@ def default_settings():
             "server_host": "127.0.0.1", "server_port": 8081, "server_password": "", "player": "",
             "max_alive": 40, "wave": 10, "gap": 4, "show_gifts": True, "show_chat": False, "backpack": True,
         },
+        "gift_strip": {"title": "Gift effects", "style": "one", "seconds": 6, "wide": 92, "tall": 66},  # wide, tall: how far down, in percent
+        "gift_pictures": True,  # fetch missing pictures from TikTok when a gift arrives
         "socials": {"seconds": 8, "rest": 30, "list": []},
         "points": {"on": False, "chat": 5, "wait": 60, "coin": 1, "follow": 25, "share": 25},
         "commands": [

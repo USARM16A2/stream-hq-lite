@@ -12,6 +12,7 @@
 | `app/program/engine.py` | Counts, alerts, reward rules, waiting list, delivery loop, settings checks. |
 | `app/program/tikfinity.py` | WebSocket client for TikFinity Desktop, `ws://127.0.0.1:21213/`. |
 | `app/program/game7d.py` | The 7 Days to Die link and the list of rewards. |
+| `app/program/gifts.py`, `web/gift-strip.js` | Gift pictures, and the Gift effects strip. |
 | `app/program/looks.py`, `web/design-*.css` | Overlay designs: built-in ones and the user's own. |
 | `app/program/packages.py`, `starters.json` | Packages: profiles to share, and the ready ones. |
 | `app/program/addons.py` | Add-ons: loads, installs and runs them. `web/addon-guide.txt` is the guide for writing one. |
@@ -52,6 +53,11 @@ Settings, session and `log.txt` are in `%LOCALAPPDATA%\Stream HQ Lite`. Run the 
 - Commands are in `settings.commands`. An empty `profile` means everywhere. A row for one viewer wins over the same word for everyone.
 - Waiting times and points only count when the command was carried out. Points are in `points.json`.
 - The app can't write in TikTok chat.
+
+## Gift pictures and the Gift effects strip
+- Gift pictures are TikTok's artwork. Never put them in the app, an update or the repository. They live in `gift-icons` in the settings folder: from a pack the user adds, or fetched once from TikTok's picture servers when a gift arrives without one (`gift_pictures`, only `*.tiktokcdn*.com`). The place of the address in TikFinity's gift event is searched for, not checked with a real gift yet.
+- A gift finds its picture by name (`gifts.key`). `icon` in a rule is the user's own choice and wins.
+- `gift-strip.js` is added to every overlay page, so it works with the user's own designs, and fills `/gifts` for a separate source. Its list is `gift_menu` in `/overlay/state`; `on` is false for game rewards while rewards are off.
 
 ## Packages
 - A zip with `package.json`, optionally `design.html` and `addon/`. Adding one makes a new profile and is undone if part of it is wrong. A package with an add-on asks first, because add-ons are programs.

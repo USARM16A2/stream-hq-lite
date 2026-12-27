@@ -42,7 +42,7 @@ const $ = id => document.getElementById(id), key = new URLSearchParams(location.
 const el = (tag, text = "", cls = "") => Object.assign(document.createElement(tag), {textContent: text, className: cls});
 const clock = s => [s / 3600, s / 60 % 60, s % 60].map(n => String(Math.floor(n)).padStart(2, "0")).join(":");
 let s = null, filter = "all", feedKey = "", actionKey = "", misses = 0, timer;
-const SHOWS = {icon: "Icon", socials: "Socials", viewers: "Viewers", likes: "Likes", followers: "New followers", timer: "Stream time", goal: "Goal bar", alerts: "Alerts", reward_list: "Reward list"};
+const SHOWS = {icon: "Icon", gift_strip: "Gift effects", socials: "Socials", viewers: "Viewers", likes: "Likes", followers: "New followers", timer: "Stream time", goal: "Goal bar", alerts: "Alerts", reward_list: "Reward list"};
 $("icon").src = "/icon.png?key=" + encodeURIComponent(key);
 function toast(text) { $("toast").textContent = text; $("toast").hidden = false; clearTimeout(timer); timer = setTimeout(() => $("toast").hidden = true, 4000); }
 async function press(name, body = {}) {

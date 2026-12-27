@@ -7,6 +7,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -15,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import addons  # noqa: E402
+import gifts  # noqa: E402
 import packages  # noqa: E402
 import store  # noqa: E402
 from engine import Engine  # noqa: E402
@@ -35,6 +37,10 @@ OVERLAY_POLICY = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'un
                   f"connect-src http://127.0.0.1:{PORT}/overlay/state http://localhost:{PORT}/overlay/state")
 RELOAD = """<script>(() => { const had = %s; setInterval(async () => { try {
 const now = (await (await fetch("/overlay/state")).json()).revision; if (now && now !== had) location.reload(); } catch (e) {} }, 3000); })();</script>"""
+
+
+def strip():
+    return "<script>" + (WEB / "gift-strip.js").read_text(encoding="utf-8") + "</script>"
 
 
 class Server(ThreadingHTTPServer):
@@ -73,9 +79,17 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, store.icon(self.engine.folder), "image/png")
         elif path == "/api/report" and self.headers.get("X-Stream-HQ") == "1":
             self.reply(200, problem_report(self.engine).encode(), "text/plain")
+        elif path == "/gift-icon":
+            found = self.engine.gifts.picture(urllib.parse.parse_qs(self.path.partition("?")[2]).get("id", [""])[0])
+            self.reply(200, *found) if found else self.reply(404, {"error": "Not found"})
+        elif path == "/gifts":
+            self.reply(200, ("<!doctype html><html><meta charset='utf-8'><title>Gift effects</title><body style='margin:0;background:transparent'>"
+                             + strip()).encode(), "text/html", OVERLAY_POLICY)
+        elif path == "/api/gifts" and self.headers.get("X-Stream-HQ") == "1":
+            self.reply(200, self.engine.gifts.catalog())
         elif path == "/overlay":
             page = self.engine.look.page(draft="draft=1" in self.path)
-            self.reply(200, (page + RELOAD % json.dumps(self.engine.look.revision)).encode(), "text/html", OVERLAY_POLICY)
+            self.reply(200, (page + strip() + RELOAD % json.dumps(self.engine.look.revision)).encode(), "text/html", OVERLAY_POLICY)
         elif path == "/overlay/code":
             self.reply(200, self.engine.look.page().encode(), "text/plain")
         elif path == "/api/package" and self.headers.get("X-Stream-HQ") == "1":
@@ -106,6 +120,11 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("That picture is too big.")
                 store.set_icon(self.engine.folder, self.rfile.read(size))
                 return self.reply(200, {"ok": True})
+            if self.path.split("?")[0] == "/api/gifts/add":
+                if not 0 < size <= gifts.LIMIT:
+                    raise ValueError("That pack is too big.")
+                name = urllib.parse.parse_qs(self.path.partition("?")[2]).get("name", ["Gift"])[0]
+                return self.reply(200, {"added": self.engine.gifts.add(name, self.rfile.read(size))})
             if self.path.split("?")[0] == "/api/addon/file":
                 if not 0 < size <= addons.LIMIT:
                     raise ValueError("That file is too big to be an add-on.")
@@ -253,6 +272,7 @@ def main():
     settled = threading.Timer(3, engine.updates.healthy)
     settled.daemon = True
     settled.start()
+    threading.Thread(target=engine.gifts.work, daemon=True).start()
     if engine.settings["phone"]["on"]:
         engine.phone.start()
     open_window()

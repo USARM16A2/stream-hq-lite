@@ -21,6 +21,9 @@ Profiles
 
 Gifts, Likes and Commands tabs
 - Gifts: what each gift, coin amount, follow or share does. Likes: what happens at a number of likes.
+- Gift icons: press Add gift icons in the Gifts tab and choose a zip of gift pictures named after the gifts. The app
+  comes without pictures. A missing one is fetched from TikTok when someone sends that gift.
+- Gift effects: tick it in the Gifts tab to show each gift, its icon and what it does on stream.
 - Commands: words viewers type in chat, such as !zombie. Set how long everyone and each viewer has to wait.
 - Each can start a game reward or show a message on stream. Game rewards only run while rewards are on.
 - Viewer points are optional. Viewers earn them and pay with them for commands.

@@ -41,10 +41,17 @@ def secure(url):
     return parts.scheme == "https" or (parts.scheme == "http" and parts.hostname == "127.0.0.1")
 
 
+def fresh(address):
+    """The same file straight from GitHub. The usual address can hand out a saved copy for about 5 minutes."""
+    found = re.fullmatch(r"https://raw\.githubusercontent\.com/([^/]+/[^/]+)/([^/]+)/(.+)", address)
+    return f"https://api.github.com/repos/{found[1]}/contents/{found[3]}?ref={found[2]}" if found else address
+
+
 def download(url, limit):
     if not secure(url):
         raise ValueError("The update address has to start with https.")
-    request = urllib.request.Request(url, headers={"User-Agent": "StreamHQLite", "Cache-Control": "no-cache"})
+    request = urllib.request.Request(url, headers={"User-Agent": "StreamHQLite", "Cache-Control": "no-cache",
+                                                   "Accept": "application/vnd.github.raw, */*"})
     with urllib.request.urlopen(request, timeout=20) as reply:
         if not secure(reply.url):
             raise ValueError("The update address sent the app somewhere unsafe.")
@@ -82,7 +89,10 @@ class Updates:
         if not self.address:
             return
         try:
-            latest = json.loads(download(self.address, 100_000))
+            try:
+                latest = json.loads(download(fresh(self.address) if by_hand else self.address, 100_000))
+            except OSError:
+                latest = json.loads(download(self.address, 100_000))
             new, offer = number(latest["version"]), None
             if new > number(self.version) and (by_hand or latest["version"] not in self.saved().get("bad", [])):
                 offer = dict(version=latest["version"], notes=notes(latest.get("notes")),

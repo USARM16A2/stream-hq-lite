@@ -23,7 +23,7 @@ const dig = (o, path) => path.split(".").reduce((v, k) => v[k], o);
 // Black or white text, whichever reads better on the chosen colour.
 const onColour = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); return r * .3 + g * .59 + b * .11 > 130 ? "#0b0e0c" : "#ffffff"; };
 
-const SHOWS = {icon: "Your icon", socials: "Socials, taking turns with your icon", viewers: "Viewers", likes: "Likes", followers: "New followers", timer: "Stream time", goal: "Goal bar", alerts: "Alerts", reward_list: "Game reward list (while rewards are on)"};
+const SHOWS = {icon: "Your icon", gift_strip: "Gift effects, with what each gift does", socials: "Socials, taking turns with your icon", viewers: "Viewers", likes: "Likes", followers: "New followers", timer: "Stream time", goal: "Goal bar", alerts: "Alerts", reward_list: "Game reward list (while rewards are on)"};
 for (const [key, text] of Object.entries(SHOWS)) {
   const box = Object.assign(el("input"), {type: "checkbox"}); box.dataset.show = key; box.onchange = () => press("settings", {overlay: {[state.settings.profile]: {[key]: box.checked}}});
   const line = el("label", "", "check"); line.append(box, text); $("#shows").append(line);
@@ -58,10 +58,10 @@ function drawRules() {
   const line = (row, i) => {
     const tr = el("tr"), {cell, edit} = rowTools(tr, row, i, dirty), likes = LIKE_TRIGGERS.includes(row.trigger);
     const on = Object.assign(el("input"), {type: "checkbox", checked: row.enabled}); cell(edit(on, "On", "enabled", () => on.checked));
-    const when = el("select"); options(when, Object.entries(TRIGGERS).filter(([k]) => LIKE_TRIGGERS.includes(k) === likes), row.trigger); cell(edit(when, "When", "trigger"));
+    if (!likes) cell(iconButton(row, i, dirty)); const when = el("select"); options(when, Object.entries(TRIGGERS).filter(([k]) => LIKE_TRIGGERS.includes(k) === likes), row.trigger); cell(edit(when, "When", "trigger"));
     when.addEventListener("change", () => { row.value = START[row.trigger] ?? ""; drawRules(); });
     if (["follow", "share"].includes(row.trigger)) cell("");
-    else { const which = Object.assign(el("input"), {value: row.value, placeholder: row.trigger === "gift" ? "Gift name" : ""}); if (row.trigger !== "gift") { which.type = "number"; which.min = 1; } cell(edit(which, "Which", "value")); }
+    else { const which = Object.assign(el("input"), {value: row.value, placeholder: row.trigger === "gift" ? "Gift name" : ""}); if (row.trigger !== "gift") { which.type = "number"; which.min = 1; } else { which.setAttribute("list", "gift-names"); which.addEventListener("change", () => { delete row.icon; drawRules(); }); } cell(edit(which, "Which", "value")); }
     whatCells(row, i, cell, edit, dirty);
     const remove = el("button", "Remove"); remove.setAttribute("aria-label", `Remove row ${i + 1}`); remove.onclick = () => { rows.splice(rows.indexOf(row), 1); dirty(true); }; cell(remove);
     return tr;
@@ -70,6 +70,30 @@ function drawRules() {
   $("#like-rows").replaceChildren(...rows.filter(r => LIKE_TRIGGERS.includes(r.trigger)).map(line));
   note();
 }
+// ---------- gift icons ----------
+let giftList = [], giftStamp = "", picking = null;
+const giftKey = name => [...String(name).toLowerCase()].filter(c => /[\p{L}\p{N}]/u.test(c)).join(""), SYMBOLS = {gift: "🎁", coins: "💰", follow: "👤", share: "📣"};
+const iconFor = row => row.icon && giftList.some(g => g.id === row.icon) ? row.icon : row.trigger === "gift" ? giftList.find(g => g.id && giftKey(g.name) === giftKey(row.value))?.id ?? "" : "";
+const giftImage = id => Object.assign(new Image(), {src: "/gift-icon?id=" + encodeURIComponent(id), alt: "", loading: "lazy"});
+function iconButton(row, i, dirty) {
+  const b = el("button", "", "gift-icon"), id = iconFor(row); b.append(id ? giftImage(id) : el("span", SYMBOLS[row.trigger])); b.title = "Choose a gift or icon"; b.setAttribute("aria-label", `Choose icon, row ${i + 1}`);
+  b.onclick = () => { picking = {row, dirty}; $("#gift-search").value = ""; $("#gift-dialog").showModal(); drawGrid(); }; return b;
+}
+function drawGrid() {
+  const want = giftKey($("#gift-search").value), found = giftList.filter(g => giftKey(g.name).includes(want)).slice(0, 240); $("#gift-none").hidden = found.length > 0;
+  $("#gift-grid").replaceChildren(...found.map(g => { const b = el("button"); b.append(g.id ? giftImage(g.id) : el("span", "🎁"), el("small", g.name + (g.coins ? ` (${g.coins})` : "")));
+    b.onclick = () => { if (picking.row.trigger === "gift") picking.row.value = g.name; if (g.id) picking.row.icon = g.id; else delete picking.row.icon; $("#gift-dialog").close(); picking.dirty(true); }; return b; }));
+}
+$("#gift-search").oninput = drawGrid; $("#gift-cancel").onclick = () => $("#gift-dialog").close(); $("#gift-auto").onclick = () => { delete picking.row.icon; $("#gift-dialog").close(); picking.dirty(true); };
+const giftNames = Object.assign(el("datalist"), {id: "gift-names"}); document.body.append(giftNames);
+async function loadGifts() { giftList = await (await fetch("/api/gifts", {headers: {"X-Stream-HQ": "1"}})).json(); giftNames.replaceChildren(...[...new Set(giftList.map(g => g.name))].map(value => Object.assign(el("option"), {value}))); if (rows && !$("#gift-rows").contains(document.activeElement)) drawRules(); }
+$("#icons-add").onclick = () => $("#icons-pick").click();
+$("#icons-pick").onchange = async e => {
+  const files = [...e.target.files]; e.target.value = ""; let added = 0; if (files.length) toast("Adding the icons. A big pack takes a moment.");
+  for (const file of files) try { const r = await fetch("/api/gifts/add?name=" + encodeURIComponent(file.name), {method: "POST", headers: {"X-Stream-HQ": "1"}, body: file}), d = await r.json(); if (!r.ok) return toast(d.error); added += d.added; } catch { return toast("The icons could not be added."); }
+  if (added) toast(`${added.toLocaleString()} gift icons added.`); refresh();
+};
+$("#strip-on").onchange = () => press("settings", {overlay: {[state.settings.profile]: {gift_strip: $("#strip-on").checked}}});
 const START = {gift: "", coins: 10, likes: 1000, viewer_likes: 500};
 const note = () => { $$(".rules-note").forEach(n => n.textContent = rulesDirty ? "Not saved yet" : ""); $$(".undo-rules").forEach(b => b.hidden = !rulesDirty); };
 $$(".undo-rules").forEach(b => b.onclick = () => { rulesDirty = false; rows = structuredClone(state.rules); drawRules(); });
@@ -262,6 +286,8 @@ function draw() {
   const s = state.settings, seven = state.kind === "seven", game = state.game_rewards, profile = s.profiles.find(p => p.id === s.profile);
   document.body.classList.toggle("is-seven", seven); document.body.classList.toggle("has-game", game); drawProfiles(); drawPhone(); drawOwn();
   document.documentElement.style.setProperty("--accent", s.accent); document.documentElement.style.setProperty("--on-accent", onColour(s.accent));
+  if (state.gift_icons.stamp !== giftStamp) { giftStamp = state.gift_icons.stamp; loadGifts(); }
+  $("#icon-count").textContent = state.gift_icons.count ? `${state.gift_icons.count.toLocaleString()} icons` : "None yet"; $("#strip-on").checked = s.overlay[s.profile].gift_strip; $("#strip-link").textContent = state.address + "gifts" + (program === "studio" ? "?x=a.html" : "");
   $("#handle-missing").hidden = !!s.handle;
   $("#title").textContent = s.stream_name || "Stream HQ Lite";
   $$("#filter button").forEach(b => b.classList.toggle("on", b.dataset.filter === filter));
@@ -281,7 +307,7 @@ function draw() {
   $("#queue-count").textContent = state.queue.length ? `(${state.queue.length})` : ""; $("#clear-queue").disabled = !state.queue.length;
   $("#queue").replaceChildren(...state.queue.slice(0, 30).map(q => el("li", `${q.text} from ${q.sender}`)));
   $("#elsewhere").hidden = !state.elsewhere; $("#elsewhere").textContent = `${state.elsewhere} more waiting in your other profiles.`;
-  $("#gift-counts").replaceChildren(...state.gifts.map(([name, count]) => el("li", `${count.toLocaleString()} x ${name}`)));
+  const giftCounts = JSON.stringify(state.gifts); if (giftCounts !== giftCountKey) { giftCountKey = giftCounts; $("#gift-counts").replaceChildren(...state.gifts.map(([name, count, icon]) => { const line = el("li", "", "gift-line"); if (icon) line.append(giftImage(icon)); line.append(`${count.toLocaleString()} x ${name}`); return line; })); }
   $("#top").replaceChildren(...state.top.map(t => el("li", `${t.name}: ${t.coins.toLocaleString()} coins`)));
   $("#timer").textContent = clock(state.elapsed); $("#timer-toggle").textContent = state.timer ? "Pause" : "Start";
   $("#notice-toggle").textContent = s.notice.on ? "Hide notice" : "Show notice"; $("#notice-toggle").classList.toggle("main", s.notice.on);
@@ -310,7 +336,7 @@ function draw() {
   const missing = seven && state.creatures.length ? [...new Set(state.rules.map(r => r.action).filter(a => a.startsWith("spawn:") && a !== "spawn:random" && !state.creatures.includes(a.slice(6))))] : [];
   $("#unknown").hidden = !missing.length; $("#unknown").textContent = "Your game doesn't have: " + missing.map(m => m.slice(6)).join(", ") + ". Pick something else for those rows.";
 }
-let designKey = "", previewKey = "", welcomed = false, actionKey = "", later = "", version = "";
+let giftCountKey = "", designKey = "", previewKey = "", welcomed = false, actionKey = "", later = "", version = "";
 function drawUpdates() {
   const u = state.updates; if (version && version !== u.version) return location.reload(); version = u.version;
   $("#version").textContent = "Version " + u.version;

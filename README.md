@@ -11,6 +11,7 @@ A lightweight Windows control panel for TikTok LIVE streamers.
 - **One window** for chat, gifts, follows, shares, likes and viewers.
 - **One overlay** for OBS or TikTok LIVE Studio, with a link for each: viewers, likes, stream time, goal bar, alerts and an on-screen notice. Each can be switched on or off while live, and the look can be changed with an AI assistant.
 - **Gifts, Likes and Commands tabs:** each gift, like count, follow or chat command can show a message on stream or start a game reward. Viewer points are optional.
+- **Gift effects strip:** shows viewers each gift with its icon and what it does, straight from your list. Gift pictures aren't included; add your own pack, or let the app fetch them as gifts arrive.
 - **7 Days to Die (optional):** zombies, items, XP and air drops, with no mod needed.
 - **Your own designs:** keep several overlay designs and use a different one in each profile. Socials can take turns with your icon.
 - **Packages:** add a ready profile, or save yours as a file for someone else.

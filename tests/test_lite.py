@@ -4,7 +4,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "app" / "program")]
 from unittest import mock
 import io, urllib.error, urllib.request, zipfile
-import addons, engine, fakes, game7d, packages, phone, store, tikfinity
+import addons, engine, fakes, game7d, gifts, packages, phone, store, tikfinity
 
 
 def until(check, seconds=8):
@@ -138,6 +138,39 @@ class Counting(Base):
             self.e.update_settings({"handle": typed}); self.assertEqual(self.e.settings["handle"], kept)
         with self.assertRaises(ValueError): self.e.update_settings({"handle": "two words"})
 
+    PNG = b"\x89PNG\r\n\x1a\n" + b"x" * 20
+
+    def pack(self, **files):
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as z:
+            for name, data in files.items(): z.writestr(name, data)
+        return out.getvalue()
+
+    def test_gift_icons(self):
+        g = self.e.gifts; self.assertEqual(g.find("Rose"), "")
+        pack = self.pack(**{"icons/0012_Rose.webp": self.PNG, "icons/0400_Finger_Heart.png": self.PNG, "../../evil.png": self.PNG, "notes.txt": b"x", "0500_Fake.png": b"<script>"})
+        self.assertEqual(g.add("pack.zip", pack), 3); self.assertFalse((self.folder.parent / "evil.png").exists())
+        rose = g.find(" ROSE"); self.assertEqual(g.picture(rose), (self.PNG, "image/png")); self.assertTrue(g.find("finger heart")); self.assertEqual(g.find("Fake"), "")
+        for bad in ("../settings.json", "", "nope"): self.assertIsNone(g.picture(bad))
+        for bad in (b"hello", self.pack(**{"a.txt": b"x"})):
+            with self.assertRaises(ValueError): g.add("x.zip", bad)
+        self.e.update_settings({"profile": "seven"}); heart = g.find("Finger Heart")
+        self.e.act("rules", {"rows": [dict(enabled=True, trigger="gift", value="Rose", action="xp", amount=5), dict(enabled=True, trigger="gift", value="Rosa", icon=heart, action="@message", text="hi"),
+                                      dict(enabled=False, trigger="gift", value="Corgi", action="xp", amount=5), dict(enabled=True, trigger="follow", value="", action="xp", amount=5)]})
+        menu = self.e.overlay_state()["gift_menu"]; self.assertEqual([(m["when"], m["icon"], m["on"]) for m in menu], [("Rose", rose, False), ("Follow", "", False), ("Rosa", heart, True)])
+        self.on(); self.assertTrue(all(m["on"] for m in self.e.overlay_state()["gift_menu"])); self.assertEqual(engine.Engine(self.folder).gifts.find("rose"), rose)
+
+    def test_gift_pictures_only_from_tiktok(self):
+        good = "https://p16-webcast.tiktokcdn.com/img/rose.png~tplv-obj.webp"
+        self.assertEqual(gifts.address_in({"profilePictureUrl": "https://p16-sign.tiktokcdn-us.com/me.png", "giftPictureUrl": good}), good)
+        self.assertEqual(gifts.address_in({"giftDetails": {"giftImage": {"url": [good]}}}), good)
+        for bad in ("http://p16-webcast.tiktokcdn.com/a", "https://tiktokcdn.com.evil.example/a", "https://evil.example/tiktokcdn.com", "file:///c:/x", None, 5):
+            self.assertIsNone(gifts.address_in({"giftPictureUrl": bad}))
+        event = dict(giftName="Corgi", diamondCount=299, repeatCount=1, giftType=0, giftPictureUrl=good, userId="u", nickname="U")
+        self.e.on_event("gift", event | {"msgId": "1"}); self.e.on_event("gift", event | {"msgId": "2"}); self.assertEqual(self.e.gifts.jobs.qsize(), 1)
+        self.assertEqual([(g["name"], g["coins"]) for g in self.e.gifts.catalog()], [("Corgi", 299)])
+        self.e.update_settings({"gift_pictures": False}); self.e.on_event("gift", event | {"giftName": "Rose", "msgId": "3"}); self.assertEqual(self.e.gifts.jobs.qsize(), 1)
+
     def test_points(self):
         self.say("!points"); self.assertEqual(self.messages(), [])
         self.e.update_settings({"points": {"on": True}}); self.e.act("commands", {"rows": self.e.commands() + [self.order(cost=8)]})
@@ -152,7 +185,7 @@ class Counting(Base):
         self.e.act("commands", {"rows": [self.order(), self.order(command="vip", viewer="someone")]})
         _, data = packages.make(self.e); text = b"".join(zipfile.ZipFile(io.BytesIO(data)).read(n) for n in zipfile.ZipFile(io.BytesIO(data)).namelist())
         for secret in ("SecretName", "hunter2", "privateme", "someone", self.e.settings["game"]["token"]): self.assertNotIn(secret.encode(), text)
-        friend = engine.Engine(Path(tempfile.mkdtemp())); before = json.dumps(friend.settings["rules"])
+        folder = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, folder, True); friend = engine.Engine(folder); before = json.dumps(friend.settings["rules"])
         name = packages.add(friend, *packages.read(data)); self.assertEqual(name, "General 2")
         self.assertIn("mine", friend.look.page()); self.assertIn("!hi", [c["command"] for c in friend.commands()]); self.assertNotIn("!vip", [c["command"] for c in friend.commands()])
         friend.update_settings({"profile": "general"}); self.assertNotIn("mine", friend.look.page()); self.assertNotIn("!hi", [c["command"] for c in friend.commands()]); self.assertEqual(json.dumps(friend.settings["rules"]), before)

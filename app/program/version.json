@@ -1,14 +1,10 @@
 {
- "version": "1.5",
+ "version": "1.6",
  "notes": [
-  "An overlay link that TikTok LIVE Studio accepts, in the Overlay tab",
-  "Fill in your TikTok username at the top of the Prompts tab, and every prompt uses it",
-  "Gifts, Likes and Commands tabs",
-  "Chat commands, on-screen messages and optional viewer points",
-  "Keep several designs, one for each profile",
-  "Ready packages, and share your own profile as a file",
-  "Socials that take turns with your icon",
-  "Choose your own icon in the Overlay tab"
+  "Gift icons in the Gifts tab, with a picker",
+  "A Gift effects strip that shows viewers each gift and what it does",
+  "Add your own pack of gift icons, or let the app fetch missing ones as gifts arrive",
+  "New updates show up right away when you press Check for updates"
  ],
  "address": "https://raw.githubusercontent.com/USARM16A2/stream-hq-lite/main/updates/latest.json"
 }
