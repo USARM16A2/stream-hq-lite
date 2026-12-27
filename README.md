@@ -28,7 +28,7 @@ This page holds the shared program and its updates. It isn't affiliated with Tik
 ## For developers
 - `app/program` is the program, and all an update replaces. Keep personal details out of it.
 - `package` holds the guides and starters that go in each download. `package/HANDOFF.md` has the design notes.
-- **Shared download:** `python make_copy.py generic <runtime folder> download`. `generic/make_icon.py` draws the neutral icon.
+- **Shared download:** `python make_copy.py generic <runtime folder> download`. `generic/icon.svg` is the drawing behind `icon.png` (font: Inter Display Black).
 - **Ready-made copy for one person:** make `people/<name>/person.json` (`person`, `handle`, `stream_name`, `accent`, `color`, `games`) and `icon.jpg`, then `python make_copy.py people/<name> <runtime folder> <output folder>`. `people` stays off GitHub. `<runtime folder>` is `runtime` from any earlier download.
 - **New update:** change `version` and `notes` in `app/program/version.json`, run both files in `tests`, then `python make_update.py updates`, commit and push. Everyone is offered it within about 6 hours, so publish only with the owner's OK.
 - Something only one person wants becomes a setting that is off for everyone else.

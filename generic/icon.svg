@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff2a48"/><stop offset=".5" stop-color="#c8102e"/><stop offset="1" stop-color="#7d0a1d"/></linearGradient>
+<linearGradient id="r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe3a0"/><stop offset=".4" stop-color="#d4a547"/><stop offset=".7" stop-color="#8f6a22"/><stop offset="1" stop-color="#e6bd67"/></linearGradient>
+<linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2a30"/><stop offset="1" stop-color="#0b0b0d"/></linearGradient>
+<linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#faf6ef"/></linearGradient><clipPath id="c"><rect x="24" y="24" width="976" height="976" rx="220"/></clipPath></defs>
+<rect x="24" y="24" width="976" height="976" rx="220" fill="url(#b)"/><g clip-path="url(#c)"><polygon points="0,700 1024,330 1024,1024 0,1024" fill="url(#g)"/><polygon points="0,630 1024,260 1024,312 0,682" fill="url(#r)"/></g>
+<g font-family="Inter Display Black,Inter Black" font-weight="900" font-style="italic" font-size="560" text-anchor="middle" letter-spacing="-34"><text x="514" y="748" fill="#0b0b0d" stroke="#0b0b0d" stroke-width="84" stroke-linejoin="round">HQ</text><text x="498" y="732" fill="url(#w)">HQ</text></g>
+<rect x="38" y="38" width="948" height="948" rx="206" fill="none" stroke="url(#r)" stroke-width="34"/></svg>
