@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Stream overlay</title>
+<style>
+:root{--accent:#39ff14;--ink:#0b0e0ce8}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;color:#fff;font:700 28px/1.2 "Segoe UI",system-ui,sans-serif}
+/* Angled plates: a coloured edge behind a dark face, both cut on the same slant. */
+.plate{position:relative;padding:12px 44px;isolation:isolate;overflow-wrap:anywhere}
+.plate::before,.plate::after{content:"";position:absolute;inset:0;z-index:-1;clip-path:polygon(24px 0,100% 0,calc(100% - 24px) 100%,0 100%)}
+.plate::before{background:var(--accent)}.plate::after{inset:0 4px 4px 4px;background:#0b0e0c}
+#bar{position:absolute;top:0;left:50%;transform:translateX(-50%);display:flex;align-items:center;max-width:96%}
+#bar img{width:92px;height:92px;margin-right:4px}
+#bar .plate{margin-left:-14px;text-align:center;white-space:nowrap}#bar small{display:block;font-size:17px;font-weight:600;color:var(--accent)}#bar b{font-size:34px;font-variant-numeric:tabular-nums}
+#goal{position:absolute;top:96px;left:50%;transform:translateX(-50%);width:min(720px,80%)}
+#goal .line{display:flex;justify-content:space-between;gap:20px;font-size:24px}#goal .track{height:14px;margin-top:8px;background:#2b352e;transform:skewX(-20deg)}#goal .fill{height:100%;background:var(--accent);transition:width .6s}
+#alert{position:absolute;top:210px;left:50%;transform:translate(-50%,-30px);opacity:0;transition:.35s;max-width:86%;font-size:42px;text-align:center}#alert.on{opacity:1;transform:translate(-50%,0)}
+#notice{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:64px;text-align:center;padding:26px 80px;width:max-content;max-width:90%}
+#reward{position:absolute;bottom:26px;left:26px;max-width:640px;font-size:26px}#reward small{display:block;color:var(--accent);font-size:20px}
+.portrait #bar{top:150px}.portrait #goal{top:250px}.portrait #alert{top:370px}.portrait #reward{bottom:560px}.portrait #bar .plate{padding:12px 34px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<div id="bar"></div>
+<div id="goal" class="plate" hidden><div class="line"><span id="goal-label"></span><span id="goal-count"></span></div><div class="track"><div class="fill" id="goal-fill"></div></div></div>
+<div id="alert" class="plate"></div>
+<div id="notice" class="plate" hidden></div>
+<div id="reward" class="plate" hidden><small id="reward-when"></small><span id="reward-what"></span></div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+if (new URLSearchParams(location.search).get("layout") === "portrait") document.body.classList.add("portrait");
+const clock = s => [s / 3600, s / 60 % 60, s % 60].map(n => String(Math.floor(n)).padStart(2, "0")).join(":");
+let last = -1, waiting = [], showing = false, seconds = 5, rewards = [], turn = 0, misses = 0;
+function next() {
+  const a = waiting.shift(); if (!a) { showing = false; return; }
+  showing = true; $("alert").textContent = a.text; $("alert").classList.add("on");
+  setTimeout(() => { $("alert").classList.remove("on"); setTimeout(next, 500); }, seconds * 1000);
+}
+function reward() { const r = rewards[turn++ % Math.max(1, rewards.length)]; $("reward").hidden = !r; if (r) { $("reward-when").textContent = r[0]; $("reward-what").textContent = r[1]; } }
+setInterval(reward, 4000);
+async function tick() {
+  try {
+    const s = await (await fetch("/overlay/state")).json(); misses = 0; document.body.style.visibility = "visible";
+    document.documentElement.style.setProperty("--accent", s.accent);
+    const docks = [["viewers", "Viewers", s.viewers.toLocaleString()], ["likes", "Likes", s.likes.toLocaleString()], ["followers", "New followers", s.followers.toLocaleString()], ["timer", "Stream time", clock(s.elapsed)]].filter(d => s.show[d[0]]);
+    const icon = s.show.icon ? [Object.assign(new Image(), {src: "icon.png", alt: ""})] : [];
+    $("bar").replaceChildren(...icon, ...docks.map(([, label, value]) => { const p = document.createElement("div"); p.className = "plate"; const l = document.createElement("small"), v = document.createElement("b"); l.textContent = label; v.textContent = value; p.append(l, v); return p; }));
+    $("goal").hidden = !s.show.goal; $("goal-label").textContent = s.goal.label; $("goal-count").textContent = `${s.goal.value.toLocaleString()} / ${s.goal.target.toLocaleString()}`; $("goal-fill").style.width = Math.min(100, s.goal.value / s.goal.target * 100) + "%";
+    $("notice").hidden = !(s.notice.on && s.notice.text); $("notice").textContent = s.notice.text;
+    seconds = s.alert_seconds;
+    const list = s.show.reward_list ? s.rewards : [], changed = !!list.length !== !!rewards.length; rewards = list; if (changed) reward();
+    const top = Math.max(-1, ...s.alerts.map(a => a.id));
+    if (last === -1) last = Math.max(0, top); // opening the overlay never replays old alerts
+    else { if (s.show.alerts) waiting.push(...s.alerts.filter(a => a.id > last)); last = Math.max(last, top); waiting = waiting.slice(-15); if (!showing) next(); }
+  } catch { if (++misses > 3) document.body.style.visibility = "hidden"; } // app closed: show nothing rather than old numbers
+  setTimeout(tick, 700);
+}
+tick();
+</script>
+</html>

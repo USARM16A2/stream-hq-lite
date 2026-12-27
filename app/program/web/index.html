@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stream HQ Lite</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="stylesheet" href="style.css">
+<header>
+  <img src="icon.png" alt="" width="54" height="54">
+  <h1 id="title">Stream HQ Lite</h1>
+  <div class="switch" id="profiles" role="group" aria-label="Profile">
+    <button data-profile="general">General</button><button data-profile="seven">7 Days to Die</button>
+  </div>
+  <div id="link" class="pill" role="status"></div>
+</header>
+<nav id="tabs">
+  <button data-tab="live">Live</button><button data-tab="overlay">Overlay</button>
+  <button data-tab="rewards" class="seven">Game rewards</button><button data-tab="setup">Setup</button>
+</nav>
+<div id="update-bar" hidden><span id="update-text"></span> <button id="update-install" class="main">Update now</button> <button id="update-later">Later</button></div>
+<div id="offline" hidden>Stream HQ Lite is closed. Start it again from its folder, then this page comes back by itself.</div>
+<main>
+<section id="live">
+  <div class="stats" id="stats"></div>
+  <div class="columns">
+    <div class="panel grow">
+      <h2>Activity <span class="switch small" id="filter"><button data-filter="all">All</button><button data-filter="chat">Chat</button><button data-filter="gift">Gifts</button></span></h2>
+      <div id="feed" class="feed" tabindex="0" aria-label="Activity"></div>
+    </div>
+    <div class="side">
+      <div class="panel seven">
+        <h2>Game rewards</h2>
+        <p id="game-status" class="status"></p>
+        <div class="row"><button id="rewards-toggle" class="main"></button><button id="hazards"></button></div>
+        <h3>Waiting <span id="queue-count"></span></h3>
+        <ol id="queue" class="queue"></ol>
+        <button id="clear-queue">Clear waiting rewards</button>
+      </div>
+      <div class="panel">
+        <h2>Stream timer <output id="timer"></output></h2>
+        <div class="row"><button id="timer-toggle"></button><button id="timer-reset">Reset</button></div>
+        <label class="check"><input type="checkbox" data-set="auto_timer">Start and stop with my TikTok live</label>
+      </div>
+      <div class="panel">
+        <h2>On-screen notice</h2>
+        <label>Message<input data-set="notice.text" maxlength="80"></label>
+        <button id="notice-toggle"></button>
+      </div>
+      <div class="panel"><h2>Top gifters</h2><ol id="top" class="queue"></ol></div>
+      <div class="panel"><h2>New stream</h2><p>Sets the counts, timer and waiting rewards back to zero. Your settings stay.</p><button id="new-stream">Start a new stream</button></div>
+    </div>
+  </div>
+</section>
+<section id="overlay">
+  <div class="columns">
+    <div class="panel grow">
+      <h2>Preview <span class="switch small" id="layout"><button data-layout="portrait">TikTok (tall)</button><button data-layout="wide">Wide</button></span></h2>
+      <div id="stage"><iframe id="preview" title="Overlay preview"></iframe></div>
+      <div id="draft-bar" class="row" hidden><b>You're looking at a new look that isn't on stream yet.</b><button id="look-use" class="main">Put on stream</button><button id="look-drop">Discard it</button></div>
+      <div class="row"><button data-alert="follow">Test follow</button><button data-alert="gift">Test gift</button><button data-alert="share">Test share</button></div>
+      <h3>Link for OBS or TikTok LIVE Studio</h3>
+      <div class="copy"><code id="overlay-link"></code><button data-copy="overlay-link">Copy link</button></div>
+      <p id="overlay-size"></p>
+      <h3>Change the look with ChatGPT</h3>
+      <label>What do you want changed?<textarea id="look-wish" rows="2" placeholder="Move the likes to the bottom left and make the stream time bigger"></textarea></label>
+      <button id="look-copy">Copy prompt for ChatGPT</button>
+      <label class="gap">Paste ChatGPT's whole answer here<textarea id="look-code" rows="4" spellcheck="false"></textarea></label>
+      <div class="row"><button id="look-try">Try it in the preview</button><button id="look-original">Go back to the original look</button></div>
+    </div>
+    <div class="side">
+      <div class="panel"><h2>Show on stream <span class="small" id="show-profile"></span></h2><div id="shows"></div></div>
+      <div class="panel"><h2>Look</h2>
+        <label>Stream name<input data-set="stream_name" maxlength="40"></label>
+        <label>Color<input type="color" data-set="accent"></label></div>
+      <div class="panel"><h2>Goal</h2>
+        <label>Counts<select data-set="goal.kind"><option value="likes">Likes</option><option value="followers">New followers</option><option value="coins">Coins</option></select></label>
+        <label>Label<input data-set="goal.label" maxlength="40"></label>
+        <label>Target<input type="number" min="1" data-set="goal.target"></label></div>
+      <div class="panel"><h2>Alerts</h2>
+        <p>{name}, {gift}, {count} and {coins} are filled in for you.</p>
+        <label class="check"><input type="checkbox" data-set="alerts.follow.on">Follows</label><input data-set="alerts.follow.text" aria-label="Follow alert text">
+        <label class="check"><input type="checkbox" data-set="alerts.gift.on">Gifts</label><input data-set="alerts.gift.text" aria-label="Gift alert text">
+        <label class="check"><input type="checkbox" data-set="alerts.share.on">Shares</label><input data-set="alerts.share.text" aria-label="Share alert text">
+        <label>Smallest gift to show (coins)<input type="number" min="0" data-set="alerts.min_coins"></label>
+        <label>Seconds on screen<input type="number" min="2" max="30" data-set="alerts.seconds"></label></div>
+    </div>
+  </div>
+</section>
+<section id="rewards">
+  <div class="panel">
+    <h2>What viewers can trigger</h2>
+    <p>A gift with its own row uses that row. Any other gift uses the highest “any gift worth” row it reaches. A streak of 5 Roses counts 5 times.</p>
+    <div class="table"><table><thead><tr><th>On</th><th>When</th><th>Which</th><th>What happens</th><th>Amount</th><th></th></tr></thead><tbody id="rules"></tbody></table></div>
+    <div class="row"><button id="add-rule">Add a reward</button><button id="save-rules" class="main">Save rewards</button><span id="rules-note" role="status"></span></div>
+    <p id="unknown" class="warn" hidden></p>
+  </div>
+  <div class="panel">
+    <h2>Limits</h2>
+    <div class="fields">
+      <label>Most zombies alive at once<input type="number" min="1" max="100" data-set="game.max_alive"></label>
+      <label>Zombies per wave<input type="number" min="1" max="50" data-set="game.wave"></label>
+      <label>Seconds between waves<input type="number" min="1" max="120" data-set="game.gap"></label>
+    </div>
+    <label class="check"><input type="checkbox" data-set="game.show_gifts">Show gifts in the game's chat</label>
+    <label class="check"><input type="checkbox" data-set="game.show_chat">Show TikTok chat in the game's chat</label>
+  </div>
+</section>
+<section id="setup">
+  <div class="panel"><h2>1. TikTok</h2><p>Open TikFinity Desktop and connect it to your TikTok account. The label at the top right turns to “TikFinity connected”. Nothing else to set up.</p></div>
+  <div class="panel"><h2>2. Overlay</h2><p>Copy the link from the Overlay tab. In OBS add a Browser source, or in TikTok LIVE Studio add a Link source, and paste it.</p></div>
+  <div class="panel seven"><h2>3. 7 Days to Die</h2>
+    <label>I play<select data-set="game.mode"><option value="local">In my own world on this computer</option><option value="server">On a dedicated server</option></select></label>
+    <div id="setup-local">
+      <ol>
+        <li>In Steam, right-click 7 Days to Die, choose Properties, and find Launch Options.</li>
+        <li>Paste this line. Keep anything that is already there and add a space between.</li>
+      </ol>
+      <div class="copy"><code id="launch"></code><button data-copy="launch">Copy line</button></div>
+      <ol start="3">
+        <li>Start the game from Steam and load your world. If Windows asks about network access, you can choose Cancel.</li>
+        <li>Press Turn rewards on in the Live tab. It says “Connected” when the game answers.</li>
+      </ol>
+      <p>This uses the game's own built-in web service, so it needs no mod. You have to be the one hosting the world. Keep the line private: it holds the key to your game.</p>
+      <details><summary>Port</summary><label>Game port<input type="number" min="1024" max="65533" data-set="game.port"></label></details>
+    </div>
+    <div id="setup-server">
+      <p>The server needs its Telnet console switched on (TelnetEnabled in serverconfig.xml).</p>
+      <label>Your player name in the game<input data-set="game.player"></label>
+      <label>Server address<input data-set="game.server_host"></label>
+      <label>Console port<input type="number" data-set="game.server_port"></label>
+      <label>Console password, if it has one<input type="password" autocomplete="off" data-set="game.server_password"></label>
+    </div>
+    <h3>Try a reward in the game</h3>
+    <div class="row"><select id="try-action" aria-label="Reward to try"></select><input id="try-amount" type="number" min="1" value="1" aria-label="Amount"><button id="try">Send to game</button></div>
+    <p>Use a test world the first time. If another program already turns your gifts into game rewards, switch those off so viewers don't trigger both.</p>
+  </div>
+  <div class="panel"><h2>Updates <span id="version" class="small"></span></h2>
+    <p id="update-note" role="status"></p>
+    <div class="row"><button id="update-check">Check for updates</button><button id="update-file">Install an update file</button><button id="update-back">Go back to the version before</button></div>
+    <input type="file" id="update-pick" accept=".zip" hidden>
+    <p>An update takes a few seconds and keeps your settings, overlay look and waiting rewards.</p></div>
+  <div class="panel"><h2>Something not working?</h2><p>This copies details about the problem so you can send them to the person who gave you the app. It leaves out your game key, passwords and viewer names.</p><button id="report">Copy problem report</button></div>
+  <div class="panel"><h2>Close Stream HQ Lite</h2><p>Closing this window leaves the overlay and rewards running. This stops them.</p><button id="quit">Close everything</button></div>
+</section>
+</main>
+<div id="toast" role="alert" hidden></div>
+<script src="app.js"></script>
+</html>

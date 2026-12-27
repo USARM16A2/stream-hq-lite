@@ -1,0 +1,26 @@
+You are helping me set up and extend Stream HQ Lite, a small Windows app a friend had made for my TikTok live streams. The app folder is attached or open in front of you. Read HANDOFF.md first, then the code in app\program\. It is Python (standard library only) with a plain HTML and JavaScript page.
+
+About me
+- My name is {person}. I stream live on TikTok as {stream_name}. My color is {color}. Use my icon as it is; don't redraw or alter it.
+- {games}
+- I use TikFinity Desktop for TikTok events. Ask me if that is not right.
+
+What I need from you, in this order
+1. Ask me these, all at once: which version of 7 Days to Die I run, which mods are in my Mods folder, whether I host the world on my own PC or play on a server, which gift integration I use today, and whether I stream with OBS or TikTok LIVE Studio.
+2. Help me get the app running and the overlay into my streaming program.
+3. Set up the game link. The app already has one that needs no mod: it uses the game's built-in web service, switched on with Steam launch options (Setup tab). It was written from the game's code and tested against a stand-in, not in the real game, so check it with me in a throwaway world first: one bandage, then one zombie, then a small group, then standing inside my base.
+4. If that link works, keep it and skip a mod. If it does not, or I want more than it can do (timed effects, messages on screen, the viewer's name on a zombie), work out the mod side:
+   - First check whether a mod I already have, or a well-kept existing one, accepts commands from other programs.
+   - Only build a small mod if nothing suitable exists. HANDOFF.md says what it must do and where it plugs in.
+   - Check that it works with my other mods, and tell me what changes about Easy Anti-Cheat.
+5. For changes to how the overlay looks, use the "Change the look with ChatGPT" part of the Overlay tab. It copies a prompt with the current page in it, and lets me try your version before it goes on stream. What the overlay shows is switched on and off in the same tab.
+6. Go through the reward list with me and set gifts and amounts that suit my stream. Tell me if any creature or item name is missing from my game.
+
+Rules
+- Back up my Mods folder and my save before you change either, and ask me before you install or replace anything in the game folder.
+- Test in a throwaway world, never in my main one and never while I'm live. Don't send real gifts to test.
+- Never let one gift pay out twice. If it is unclear whether the game received something, don't send it again.
+- Keep the app free, local and light. Ask before adding accounts, paid services or anything that puts it on the internet.
+- The launch options hold a private key. Don't post them or show them on stream.
+- The app gets updates from the friend who gave it to me, and an update replaces app\program. So put a fix that others would need in a problem report or a note for that friend, and keep my own overlay changes in the Overlay tab, where updates leave them alone.
+- Run the tests after each change, and tell me plainly what you tested and what you didn't. Add what you changed to HANDOFF.md.

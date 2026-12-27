@@ -1,0 +1,225 @@
+"""Started by launch.py. Serves the control page and the overlay on this computer only."""
+import json
+import logging
+import os
+import platform
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import store  # noqa: E402
+from engine import Engine  # noqa: E402
+from tikfinity import Listener  # noqa: E402
+from updates import LIMIT, Updates  # noqa: E402
+
+PORT = int(os.environ.get("STREAMHQ_LITE_PORT", "18770"))
+ADDRESS = f"http://127.0.0.1:{PORT}/"
+WEB = Path(__file__).resolve().parent / "web"
+PAGES = {"/": ("index.html", "text/html"),
+         "/style.css": ("style.css", "text/css"), "/app.js": ("app.js", "text/javascript")}
+
+# An overlay page may only read the numbers: no outside sites, and no pressing the app's buttons.
+OVERLAY_POLICY = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; "
+                  "font-src data:; media-src data:; "
+                  f"connect-src http://127.0.0.1:{PORT}/overlay/state http://localhost:{PORT}/overlay/state")
+RELOAD = """<script>(() => { const had = %s; setInterval(async () => { try {
+const now = (await (await fetch("/overlay/state")).json()).revision; if (now && now !== had) location.reload(); } catch {} }, 3000); })();</script>"""
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    restart = False
+    allow_reuse_address = os.name != "nt"  # on Windows, reuse would let two copies run at once
+
+
+class Handler(BaseHTTPRequestHandler):
+    engine = None
+
+    def reply(self, code, body, kind="application/json", policy=""):
+        body = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", kind if kind.startswith("image") else kind + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if policy:
+            self.send_header("Content-Security-Policy", policy)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def local(self):
+        """Only pages served by this app may use it, even if a website tries to reach it."""
+        return self.headers.get("Host", "") in (f"127.0.0.1:{PORT}", f"localhost:{PORT}")
+
+    def do_GET(self):
+        path = self.path.split("?", 1)[0]
+        if not self.local():
+            self.reply(403, {"error": "Not allowed"})
+        elif path in PAGES:
+            name, kind = PAGES[path]
+            self.reply(200, (WEB / name).read_bytes(), kind)
+        elif path == "/icon.png":
+            self.reply(200, (store.BASE / "icon.png").read_bytes(), "image/png")
+        elif path == "/api/report" and self.headers.get("X-Stream-HQ") == "1":
+            self.reply(200, problem_report(self.engine).encode(), "text/plain")
+        elif path == "/overlay":
+            page = self.engine.look.page(draft="draft=1" in self.path)
+            self.reply(200, (page + RELOAD % json.dumps(self.engine.look.revision)).encode(), "text/html", OVERLAY_POLICY)
+        elif path == "/overlay/code":
+            self.reply(200, self.engine.look.page().encode(), "text/plain")
+        elif path == "/ping":
+            self.reply(200, {"app": "Stream HQ Lite", "version": self.engine.updates.version})
+        elif path == "/overlay/state":
+            self.reply(200, self.engine.overlay_state())
+        elif path == "/api/state" and self.headers.get("X-Stream-HQ") == "1":
+            self.reply(200, self.engine.state() | {"updates": self.engine.updates.state(), "address": ADDRESS})
+        else:
+            self.reply(404, {"error": "Not found"})
+
+    def do_POST(self):
+        if not self.local() or self.headers.get("X-Stream-HQ") != "1":
+            return self.reply(403, {"error": "Not allowed"})
+        try:
+            size = int(self.headers.get("Content-Length", 0))
+            if self.path == "/api/update/file":
+                if not 0 < size <= LIMIT:
+                    raise ValueError("That file is too big to be an update.")
+                data = self.rfile.read(size)
+                return self.update(lambda: self.engine.updates.install(data))
+            if not 0 <= size <= 500_000:
+                raise ValueError("Too large")
+            body = json.loads(self.rfile.read(size) or b"{}")
+            if not isinstance(body, dict):
+                raise ValueError("Unexpected request")
+            if self.path == "/api/settings":
+                self.engine.update_settings(body)
+            elif self.path == "/api/update/check":
+                self.engine.updates.check(by_hand=True)
+            elif self.path == "/api/update/install":
+                return self.update(self.engine.updates.install_offer)
+            elif self.path == "/api/update/back":
+                return self.update(self.engine.updates.go_back)
+            elif self.path == "/api/quit":
+                self.reply(200, {"ok": True})
+                threading.Thread(target=self.server.shutdown).start()
+                return
+            else:
+                self.engine.act(self.path.removeprefix("/api/"), body)
+            self.reply(200, {"ok": True})
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
+            self.reply(400, {"error": str(error) or "That could not be saved."})
+        except OSError as error:
+            logging.exception("Saving")
+            self.reply(500, {"error": f"Could not save: {error}"})
+
+    def update(self, change):
+        if self.engine.rewards_on or self.engine.live:
+            raise ValueError("Do this after your stream. The app has to restart, which takes a few seconds.")
+        change()
+        self.reply(200, {"ok": True})
+        self.server.restart = True
+        threading.Thread(target=self.server.shutdown).start()
+
+    def log_message(self, *_args):
+        pass
+
+
+def open_window():
+    if os.environ.get("STREAMHQ_LITE_NO_WINDOW"):
+        return
+    places = [os.environ.get(k) for k in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")]
+    for program in (r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe"):
+        for place in filter(None, places):
+            path = Path(place) / program
+            if path.exists():
+                subprocess.Popen([str(path), f"--app={ADDRESS}", "--window-size=1240,860"])
+                return
+    webbrowser.open(ADDRESS)
+
+
+def already_running():
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(ADDRESS + "ping", timeout=2) as reply:
+            return json.load(reply).get("app") == "Stream HQ Lite"
+    except (OSError, ValueError):
+        return False
+
+
+def problem_report(engine):
+    """Everything useful for fixing a problem, without keys, passwords, server details or viewer names."""
+    state = engine.state()
+    game = {k: v for k, v in state["settings"]["game"].items() if k not in ("token", "server_password", "server_host", "player")}
+    lines = [f"Stream HQ Lite {engine.updates.version} problem report", f"Windows: {platform.platform()}, Python {platform.python_version()}",
+             f"Profile: {state['settings']['profile']}, TikFinity connected: {state['connected']}, live: {state['live']}",
+             f"Rewards on: {state['rewards_on']}, game: {state['game']['text']}, waiting: {len(state['queue'])}",
+             f"Game settings: {json.dumps(game)}", f"Own overlay look: {state['look']['custom']}, failed update: {engine.updates.saved().get('failed') or 'none'}",
+             f"Creature names found: {len(state['creatures'])}", "Rewards: " + "; ".join(
+                 f"{r['trigger']} {r['value']} -> {r['action']} x{r['amount']}" for r in state["settings"]["rules"] if r["enabled"]),
+             "", "Recent problems:"]
+    lines += [time.strftime("%H:%M:%S ", time.localtime(e["at"])) + e.get("safe", e["text"])
+              for e in state["events"] if e["kind"] in ("system", "problem")][-40:]
+    try:
+        log = (engine.folder / "log.txt").read_text(encoding="utf-8", errors="replace").splitlines()[-80:]
+    except OSError:
+        log = []
+    text = "\n".join([*lines, "", "Log:", *log])
+    for private in (state["settings"]["game"]["token"], state["settings"]["game"]["server_password"]):
+        if private:
+            text = text.replace(private, "(hidden)")
+    return text.replace(str(Path.home()), "~")
+
+
+def main():
+    folder = store.data_folder()
+    folder.mkdir(parents=True, exist_ok=True)
+    if already_running():
+        Updates(folder).healthy()
+        return open_window()
+    for attempt in range(20):  # after an update, the old copy may need a moment to let go of the port
+        try:
+            server = Server(("127.0.0.1", PORT), Handler)
+            break
+        except OSError as error:
+            if attempt == 19:
+                raise RuntimeError(f"Another program is using port {PORT}. Restart the computer and try again.") from error
+            time.sleep(0.25)
+    engine = Handler.engine = Engine(folder)
+    engine.updates = Updates(folder)
+    engine.save_settings()  # keeps the game link key the same from the first start on
+    listener = Listener(engine.on_event, engine.on_status)
+    listener.start()
+    link = threading.Thread(target=engine.run_game, daemon=True)
+    link.start()
+    threading.Thread(target=engine.housekeeping, daemon=True).start()
+    threading.Thread(target=engine.updates.watch, args=(engine.stopping,), daemon=True).start()
+    settled = threading.Timer(3, engine.updates.healthy)
+    settled.daemon = True
+    settled.start()
+    open_window()
+    try:
+        server.serve_forever(0.2)
+    except KeyboardInterrupt:
+        pass
+    settled.cancel()
+    server.server_close()
+    listener.stopping.set()
+    engine.stopping.set()
+    link.join(10)
+    engine.save_session()
+    if server.restart:
+        subprocess.Popen([sys.executable, "-I", "-B", str(store.BASE / "launch.py")],
+                         env={**os.environ, "STREAMHQ_LITE_NO_WINDOW": "1"})
+    else:
+        engine.updates.healthy()
+
+
+if __name__ == "__main__":
+    main()

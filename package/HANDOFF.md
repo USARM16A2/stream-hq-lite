@@ -1,0 +1,69 @@
+# Stream HQ Lite: developer notes
+
+## Layout
+| File | Job |
+|---|---|
+| `app/launch.py` | Starts the newest working version and undoes one that crashes. Never replaced by an update. |
+| `app/brand.json`, `app/icon.*` | This person's name, color and icon. Never replaced by an update. |
+| `app/updates.json` | Where updates are looked for. Empty means update files only. |
+| `app/program/version.json` | Version and what changed. |
+| `app/program/updates.py` | Finds, checks, installs and undoes updates. |
+| `app/program/main.py` | The app. Web server on `127.0.0.1:18770` only, opens the window (Edge or Chrome app mode). |
+| `app/program/engine.py` | Counts, alerts, reward rules, waiting list, delivery loop, settings checks. |
+| `app/program/tikfinity.py` | WebSocket client for TikFinity Desktop, `ws://127.0.0.1:21213/`. |
+| `app/program/game7d.py` | The 7 Days to Die link and the list of rewards. |
+| `app/program/store.py` | Default settings, saving with a backup copy. |
+| `app/program/web/` | Control page (`index.html`, `app.js`, `style.css`), overlay (`overlay.html`). |
+| `tests/` | Tests, plus a stand-in TikFinity and game in `fakes.py`. |
+| `runtime/` | Unmodified Python 3.13 for Windows from python.org's NuGet package, with unused parts removed. License inside. |
+
+Settings, session and `log.txt` are in `%LOCALAPPDATA%\Stream HQ Lite`. Run the tests with `runtime\python.exe -B tests\test_lite.py` and the same for `tests\test_updates.py`.
+
+## Rules the code keeps
+- Rewards start off every time. The General profile never queues anything.
+- A gift streak counts once, when it ends. Repeated message ids are ignored. A follow pays once per viewer, ever.
+- Like milestones passed before the app connected are never paid.
+- `Hold` means nothing happened, so it stays waiting. `Uncertain` means it may have happened, so it is never repeated. `Failed` means the game said no.
+- Spawns wait for the zombie limit, for open ground and for respawn. Items and XP pass them.
+- Viewer text goes to the pages with `textContent` only, and to the game with quotes, brackets and line breaks removed.
+- POST calls need the `X-Stream-HQ: 1` header and a local Host, so websites can't press buttons.
+
+## Updates
+- An update is a zip with `update.json` and `program/`. It is unpacked to `versions\<version>` in the settings folder. The program that came with the download stays untouched as the last fallback.
+- The app reads `latest.json` at the update address on start and every 6 hours. It never installs by itself, and not while live or while rewards are on.
+- The download must match the SHA-256 in `latest.json`. That catches damage, not a stolen account: whoever controls the update address controls what people are offered.
+- `launch.py` counts starts. A version that crashes, or twice doesn't stay up for 3 seconds, is marked bad and the one before it is used.
+- An update can set a new update address with `"address"` in `program/version.json`.
+- Settings must keep loading in older versions, because people can go back.
+
+## Overlay looks
+- What shows is saved per profile in `settings.overlay.general` and `settings.overlay.seven`.
+- `Look` in `engine.py` keeps a changed page as `overlay-draft.html` (preview only, `/overlay?draft=1`) and then `overlay-custom.html` in the settings folder. `app/program/web/overlay.html` is the original and is never overwritten.
+- `main.py` adds a small script to every overlay page so sources reload when the look changes, and a content policy that lets the page read `/overlay/state` and nothing else.
+- The prompt for ChatGPT is `LOOK_PROMPT` in `app.js`. Update it if `/overlay/state` changes.
+- Stream time starts and stops with TikFinity's viewer and stream-end events unless `auto_timer` is off. If the app opens mid-stream, it counts from then.
+
+## The game link that is there now
+**Own world (`LocalWorld`)**: the game (read from its code, December 2026 build) starts a web service for any world the PC hosts when launched with `-WebDashboardEnabled=true -WebDashboardPort=… -webapitokenname=… -webapitokensecret=…`. The app sends `POST /api/command` with `{"command": "...", "format": "raw"}` and the headers `X-SDTD-API-TOKENNAME` and `X-SDTD-API-SECRET`.
+**Dedicated server (`Server`)**: Telnet console.
+
+Limits found in the game's code:
+- `give` and `buffplayer` don't find the player who hosts the world, so own worlds use `giveself`. `buff` is refused through this service, so timed effects need a mod.
+- `spawnentity` finds no spot inside a land claim or trader area.
+- `giveself` puts stacks of more than 5 into the backpack. If the backpack is full, the game drops the rest silently.
+- Telnet only starts on dedicated servers.
+- The web service listens on the whole home network, not just this PC. The key protects it. Don't forward the port.
+
+## Not tested yet
+- The real game: the launch options, every command's effect, and creature and item names in a modded game. The app compares creature names with the game once connected; it can't do that for items.
+- Real TikFinity events. The field names match those a larger app already uses with TikFinity.
+- OBS and TikTok LIVE Studio with this overlay.
+
+## Adding a mod
+Only needed for things the built-in service can't do. Keep the mod small and let the app do the rules.
+1. The mod accepts a request only from this PC, checks a key, runs it on the game's main thread, and answers.
+2. Each request carries an id. The mod remembers recent ids and does not run one twice.
+3. Answers must separate three cases: done, nothing happened (try later), and refused.
+4. In the app, add a class in `game7d.py` with `dedicated`, `command(text)` and `close()`, like `LocalWorld`, raising `Hold`, `Uncertain` or `Failed`. Add its name to `mode` in `store.py`, `validate()` in `engine.py`, `Game.__init__`, and the "I play" list in `index.html`.
+5. New rewards go in `ACTIONS` and `Game.deliver()`. Add anything dangerous to `HAZARDS` in `engine.py` so Pause zombies holds it.
+6. C# mods don't load with Easy Anti-Cheat on.
