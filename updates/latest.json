@@ -3,9 +3,9 @@
  "file": "Stream-HQ-Lite-update-1.7.zip",
  "sha256": "e977bf4de769b46e52aaca84ea4ae0df46aca497d6ce9bbeaf5018edcbd6588b",
  "notes": [
-  "Set how many zombies can be alive at once from the Live tab or your phone",
-  "See, limit and remove waiting rewards, and keep them when you start a new stream",
-  "A Style tab for your name, your logo and your colors",
-  "Color templates you can pick with one click"
+  "Live tab: set how many zombies can be alive at once, also from your phone",
+  "Live tab: see, remove and limit waiting rewards, and a new stream now keeps them",
+  "Style tab: add your name and logo, and show them on your overlay",
+  "Style tab: pick a color template with one click, or make your own colors"
  ]
 }

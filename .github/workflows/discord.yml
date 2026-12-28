@@ -1,0 +1,24 @@
+name: Discord update post
+# Posts in Discord when updates/latest.json gets a new version number.
+# Needs a repository secret named DISCORD_WEBHOOK. Without it, nothing is sent.
+on:
+  push:
+    branches: [main]
+    paths: [updates/latest.json]
+  workflow_dispatch: # the "Run workflow" button sends a post marked as a test
+permissions:
+  contents: read
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 .github/discord_post.py
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          BEFORE: ${{ github.event.before }}
+          TEST: ${{ github.event_name == 'workflow_dispatch' }}

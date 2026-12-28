@@ -6,6 +6,8 @@ from pathlib import Path
 root, out = Path(__file__).resolve().parent, Path(sys.argv[1])
 info = json.loads((root / "app/program/version.json").read_text(encoding="utf-8"))
 assert re.fullmatch(r"\d+\.\d+(\.\d+)?", info["version"]) and info["notes"]
+for note in info["notes"]:  # shown in the app and posted in Discord
+    assert re.fullmatch(r"[^:]{2,30}: .{5,110}", note), f"Write each note as 'Where in the app: what is new', in one short line: {note}"
 out.mkdir(parents=True, exist_ok=True)
 name = f"Stream-HQ-Lite-update-{info['version']}.zip"
 with zipfile.ZipFile(out / name, "w", zipfile.ZIP_DEFLATED) as bundle:
