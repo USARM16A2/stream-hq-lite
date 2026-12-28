@@ -4,7 +4,7 @@
 
 ### [⬇ Download for Windows](https://github.com/USARM16A2/stream-hq-lite/raw/main/download/Stream-HQ-Lite.zip)
 
-Unzip it, open **Start Stream HQ Lite**, and fill in your TikTok username, name, color and icon. Nothing to install. `Start here.txt` in the folder has the rest.
+Unzip it, open **Start Stream HQ Lite**, and fill in your TikTok username and name, add your logo, and pick your colors. It starts plain, with nobody's branding. Nothing to install. `Start here.txt` in the folder has the rest.
 
 A lightweight Windows control panel for TikTok LIVE streamers.
 
@@ -13,6 +13,8 @@ A lightweight Windows control panel for TikTok LIVE streamers.
 - **Gifts, Likes and Commands tabs:** each gift, like count, follow or chat command can show a message on stream or start a game reward. Viewer points are optional.
 - **Gift effects strip:** shows viewers each gift with its icon and what it does, straight from your list. Gift pictures aren't included; add your own pack, or let the app fetch them as gifts arrive.
 - **7 Days to Die (optional):** zombies, items, XP and air drops, with no mod needed.
+- **Your style without an AI:** a Style tab with your name, your logo and ready color templates, or your own four colors.
+- **Zombie limit and waiting list:** set how many zombies can be alive at once and how many rewards can wait. Waiting rewards are kept when the stream ends.
 - **Your own designs:** keep several overlay designs and use a different one in each profile. Socials can take turns with your icon.
 - **Packages:** add a ready profile, or save yours as a file for someone else.
 - **Profiles:** switch with one click. Each keeps its own rewards, design and overlay choices.

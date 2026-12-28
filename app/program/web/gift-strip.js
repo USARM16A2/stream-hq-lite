@@ -7,16 +7,16 @@
   var host = document.createElement("div"), root = host.attachShadow({mode: "open"}), rows = [], shownKey = "", turn = 0, wait = 0, misses = 0, state = null;
   host.style.cssText = alone ? "position:fixed;top:0;right:0;bottom:0;left:0" : "position:fixed;left:50%;transform:translate(-50%,-50%);height:112px;z-index:5;width:" + (tall ? "960px" : "1080px");
   root.innerHTML = "<style>*{box-sizing:border-box}[hidden]{display:none!important}" +
-    "#strip{height:100%;display:flex;overflow:hidden;border:2px solid var(--accent);border-radius:14px;background:#0d100ef0;color:#fff;font:700 26px/1.15 'Segoe UI',system-ui,sans-serif}" +
-    "#head{flex:none;display:flex;align-items:center;padding:0 20px 0 12px;background:#000a;border-right:4px solid var(--accent);max-width:36%}" +
-    "#head img{width:72px;height:72px;margin-right:12px;object-fit:contain}#head b{font-size:25px;line-height:1.1;color:var(--accent);overflow-wrap:anywhere}" +
+    "#strip{height:100%;display:flex;overflow:hidden;border:2px solid var(--second);border-radius:14px;background:var(--face);color:var(--text);font:700 26px/1.15 'Segoe UI',system-ui,sans-serif}" +
+    "#head{flex:none;display:flex;align-items:center;padding:0 20px 0 12px;background:var(--head);border-right:4px solid var(--accent);max-width:36%}" +
+    "#head img{width:auto;height:72px;max-width:150px;margin-right:12px;object-fit:contain}#head b{font-size:25px;line-height:1.1;color:var(--label);overflow-wrap:anywhere}" +
     "#view{flex:1;min-width:0;overflow:hidden;display:flex;align-items:center}" +
     ".card{display:flex;align-items:center;padding:0 26px;white-space:nowrap}.one .card{width:100%;white-space:normal;animation:in .4s}" +
     ".card img{width:80px;height:80px;object-fit:contain;margin-right:16px;flex:none}.card i{font:normal 56px/1 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif;margin-right:16px;flex:none}" +
-    ".card small{display:block;font-size:21px;font-weight:700;color:var(--accent)}.card span{display:block;font-size:30px;max-height:70px;overflow:hidden}" +
+    ".card small{display:block;font-size:21px;font-weight:700;color:var(--label)}.card span{display:block;font-size:30px;max-height:70px;overflow:hidden}" +
     "#track{display:flex;flex:none;animation:run linear infinite}@keyframes run{to{transform:translateX(-50%)}}@keyframes in{from{opacity:0;transform:translateY(14px)}}" +
     "@media(prefers-reduced-motion:reduce){.one .card{animation:none}}</style>" +
-    "<div id='strip' hidden><div id='head'><img src='icon.png' alt=''><b></b></div><div id='view'></div></div>";
+    "<div id='strip' hidden><div id='head'><img src='logo.png' alt='' hidden><b></b></div><div id='view'></div></div>";
   document.body.appendChild(host);
   var strip = root.getElementById("strip"), view = root.getElementById("view"), title = root.querySelector("#head b");
   function card(row) {
@@ -48,6 +48,9 @@
       var on = rows.length > 0 && (alone || s.show.gift_strip); strip.hidden = !on;
       if (!alone) host.style.top = (tall ? s.gift_strip.tall : s.gift_strip.wide) + "%";
       strip.style.setProperty("--accent", s.accent); title.textContent = s.gift_strip.title;
+      ["second", "label", "text"].forEach(function (k) { strip.style.setProperty("--" + k, s.colors[k]); });
+      strip.style.setProperty("--face", s.colors.face + "f0"); strip.style.setProperty("--head", s.colors.light ? "#00000012" : "#000a");
+      root.querySelector("#head img").hidden = !s.has_logo;
       var key = on ? JSON.stringify([rows, s.gift_strip.style]) : "";
       if (key !== shownKey) { shownKey = key; wait = 0; if (on) paint(); }
       else if (on && s.gift_strip.style !== "scroll" && ++wait >= s.gift_strip.seconds) { wait = 0; turn++; if (rows.length > 1) paint(); }

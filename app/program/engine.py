@@ -10,6 +10,7 @@ from collections import deque
 from pathlib import Path
 
 import addons
+import colors
 import game7d
 import gifts
 import packages
@@ -17,7 +18,6 @@ import store
 from looks import Look
 
 HAZARDS = ("spawn:", "horde")
-QUEUE_LIMIT = 500
 MESSAGE = "@message"  # a reward every profile has: words on the overlay
 MESSAGE_LABEL = "Show a message on stream"
 LIKES_LIMIT = 20  # most rewards one jump in likes can earn
@@ -42,6 +42,9 @@ class SevenDays:
 
     def open(self, config):
         return self.factory(config)
+
+    def alive(self, game):
+        return len(game.hostiles())
 
     def ready(self, game):
         return f"Connected. Playing as {game.player()['name']}."
@@ -86,7 +89,10 @@ class Engine:
     def __init__(self, folder=None, game_factory=game7d.Game):
         self.folder = folder or store.data_folder()
         self.lock = threading.RLock()
-        self.settings = store.merge(store.default_settings(), store.read_json(self.folder / "settings.json"))
+        settings, before = store.default_settings(), store.read_json(self.folder / "settings.json")
+        if before and "colors" not in before:  # from before templates: keep that look, whatever this copy starts new users with
+            settings["colors"] = dict(second="", face=colors.FACE, text=colors.TEXT)
+        self.settings = store.merge(settings, before)
         saved = store.read_json(self.folder / "session.json") or {}
         self.session = store.merge(new_session(), saved.get("session"))
         self.session["viewers"] = 0
@@ -107,6 +113,7 @@ class Engine:
         self.hazards_paused = False
         self.game_status = dict(state="off", text="Rewards are off.")
         self.creatures = []
+        self.alive = None  # zombies near the player, when the game can tell
         self.dirty = False
         self.look = Look(self)
         self.gifts = gifts.Gifts(self.folder)
@@ -426,7 +433,7 @@ class Engine:
         kind = self.kind()
         if amount < 1 or kind is None or not kind.valid(action):
             return False
-        if len(self.queue) >= QUEUE_LIMIT:
+        if len(self.waiting()) >= self.settings["game"]["max_waiting"]:
             self.log("problem", f"The waiting list is full, so {sender}'s reward was skipped.",
                      safe="The waiting list is full, so a reward was skipped.")
             return False
@@ -475,7 +482,7 @@ class Engine:
                 self.status("problem", "This profile's add-on can't be read. See Setup.")
             if not on or kind is None:
                 close()
-                game = None
+                game = self.alive = None
                 continue
             try:
                 wanted = (name, kind.stamp(), config)
@@ -496,6 +503,7 @@ class Engine:
                 if now >= next_check:
                     next_check = now + 5
                     ready = kind.ready(game)
+                    self.alive = kind.alive(game) if hasattr(kind, "alive") else None
                     if not self.creatures:
                         self.creatures = game.creatures()
                     with self.lock:
@@ -530,6 +538,7 @@ class Engine:
                         next_chat = now + 2
                         game.say(line)
             except game7d.Hold as error:
+                self.alive = None
                 self.status("waiting", str(error))
                 retry_at, next_check, spawn_hold = time.monotonic() + 5, 0, ""
             except (game7d.Failed, game7d.Uncertain) as error:
@@ -583,7 +592,8 @@ class Engine:
             rewards = [[m["when"], m["what"]] for m in menu if m["game"] and self.rewards_on]
             if show["gift_strip"]:  # the strip says the same, better
                 show["reward_list"] = False
-            return dict(accent=s["accent"], name=s["stream_name"], handle=s["handle"], profile=self.row()["name"], show=show, gift_strip=s["gift_strip"], gift_menu=menu, revision=self.look.revision, viewers=session["viewers"],
+            show["icon"] = show["icon"] and store.has_logo(self.folder)
+            return dict(accent=s["accent"], colors=colors.overlay(s), has_logo=store.has_logo(self.folder), name=s["stream_name"], handle=s["handle"], profile=self.row()["name"], show=show, gift_strip=s["gift_strip"], gift_menu=menu, revision=self.look.revision, viewers=session["viewers"],
                         likes=session["likes"], followers=session["followers"], elapsed=self.elapsed(),
                         goal=dict(label=goal["label"], target=max(1, number(goal["target"], 1)), value=value),
                         notice=s["notice"], socials=s["socials"], top=self.top(), gifts=self.gift_list()[:10], alert_seconds=s["alerts"]["seconds"], rewards=rewards,
@@ -600,7 +610,9 @@ class Engine:
             kind, waiting = self.kind(), self.waiting()
             return dict(settings=self.settings, look=self.look.state(), connected=self.connected, live=self.live, elapsed=self.elapsed(),
                         timer=self.timer["running"], rewards_on=self.rewards_on, hazards_paused=self.hazards_paused,
-                        game=self.game_status, creatures=self.creatures,
+                        game=self.game_status, creatures=self.creatures, alive=self.alive, colors=colors.page(self.settings), template=colors.template(self.settings),
+                        readable=colors.contrast(self.settings["colors"]["face"], self.settings["colors"]["text"]) >= 4.5,
+                        zombies=sum(q["amount"] for q in waiting if q["action"].startswith("spawn:")),
                         kind=self.row()["kind"], actions=self.actions(), rules=self.rules(), commands=self.commands(), game_rewards=kind is not None,
                         wallets=len(self.wallets), gift_icons=dict(stamp=self.gifts.stamp, count=len(self.gifts.icons)), addons=addons.found(self.folder),
                         elsewhere=len(self.queue) - len(waiting), gifts=[[n, c, self.gifts.find(n)] for n, c in self.gift_list()[:40]],
@@ -639,6 +651,13 @@ class Engine:
                 gone = self.waiting()
                 self.queue = [q for q in self.queue if q not in gone]
                 self.log("system", f"Cleared {len(gone)} waiting rewards.")
+            elif name == "queue_remove":
+                self.queue = [q for q in self.queue if q["id"] != body.get("id")]
+            elif name == "template":
+                chosen = colors.find(body.get("id"))
+                if not chosen:
+                    raise ValueError("Choose a template from the list.")
+                self.update_settings({"accent": chosen["accent"], "colors": {k: chosen[k] for k in ("second", "face", "text")}})
             elif name == "send":
                 action, amount = str(body.get("action", "")), number(body.get("amount"), 1)
                 if action == MESSAGE:
@@ -694,12 +713,11 @@ class Engine:
                     running = body.get("do") == "start"
                     self.timer = dict(running=running, since=time.time(), total=total)
             elif name == "new_stream":
-                self.session = new_session()
-                self.queue.clear()
+                self.session = new_session()  # waiting rewards stay: viewers paid for them
                 self.events.clear()
                 self.alerts.clear()
                 self.timer = dict(running=False, since=0, total=0)
-                self.log("system", "New stream started. Counts are back to zero.")
+                self.log("system", "New stream started. Counts are back to zero." + (" Waiting rewards are kept." if self.queue else ""))
             elif name == "look":
                 self.look.act(str(body.get("do", "")), body)
             elif name == "test_alert":
@@ -737,6 +755,9 @@ def validate(s):
         raise ValueError("Choose a profile.")
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(s["accent"])):
         raise ValueError("Choose a color.")
+    for key in ("second", "face", "text"):
+        if not colors.is_color(s["colors"][key]) and (key != "second" or s["colors"][key]):
+            raise ValueError("Choose a color.")
     s["stream_name"] = clean(s["stream_name"], 40)
     # A pasted profile link or a name with or without @ all become @name.
     handle = re.sub(r"^\s*(https?://)?(www\.)?tiktok\.com/", "", str(s["handle"]), flags=re.I).strip().lstrip("@").split("?")[0].split("/")[0]
@@ -752,7 +773,7 @@ def validate(s):
     if game["mode"] not in ("local", "server"):
         raise ValueError("Choose how the game runs.")
     for key, low, high, what in (("port", 1024, 65533, "Game port"), ("server_port", 1, 65535, "Console port"),
-                                 ("max_alive", 1, 100, "Most zombies alive"), ("wave", 1, 50, "Zombies per wave"),
+                                 ("max_alive", 1, 100, "Most zombies alive"), ("max_waiting", 10, 2000, "Most rewards waiting"), ("wave", 1, 50, "Zombies per wave"),
                                  ("gap", 1, 120, "Seconds between waves")):
         game[key] = whole(game[key], low, high, what)
     for key in ("player", "server_host", "server_password"):

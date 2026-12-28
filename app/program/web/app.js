@@ -20,10 +20,8 @@ function toast(text) { const t = $("#toast"); t.textContent = text; t.hidden = f
 const clock = s => [s / 3600, s / 60 % 60, s % 60].map(n => String(Math.floor(n)).padStart(2, "0")).join(":");
 const nest = (path, value) => path.split(".").reverse().reduce((v, k) => ({[k]: v}), value);
 const dig = (o, path) => path.split(".").reduce((v, k) => v[k], o);
-// Black or white text, whichever reads better on the chosen colour.
-const onColour = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); return r * .3 + g * .59 + b * .11 > 130 ? "#0b0e0c" : "#ffffff"; };
 
-const SHOWS = {icon: "Your icon", gift_strip: "Gift effects, with what each gift does", socials: "Socials, taking turns with your icon", viewers: "Viewers", likes: "Likes", followers: "New followers", timer: "Stream time", goal: "Goal bar", alerts: "Alerts", reward_list: "Game reward list (while rewards are on)"};
+const SHOWS = {icon: "Your logo", name: "Your stream name", gift_strip: "Gift effects, with what each gift does", socials: "Socials, taking turns with your logo", viewers: "Viewers", likes: "Likes", followers: "New followers", timer: "Stream time", goal: "Goal bar", alerts: "Alerts", reward_list: "Game reward list (while rewards are on)"};
 for (const [key, text] of Object.entries(SHOWS)) {
   const box = Object.assign(el("input"), {type: "checkbox"}); box.dataset.show = key; box.onchange = () => press("settings", {overlay: {[state.settings.profile]: {[key]: box.checked}}});
   const line = el("label", "", "check"); line.append(box, text); $("#shows").append(line);
@@ -32,6 +30,8 @@ for (const field of $$("[data-set]")) field.addEventListener("change", async () 
   try { await call("/api/settings", nest(field.dataset.set, field.type === "checkbox" ? field.checked : field.value)); } catch { field.blur(); }
   refresh();
 });
+
+for (const box of $$("[data-shown]")) box.onchange = () => press("settings", {overlay: {[state.settings.profile]: {[box.dataset.shown]: box.checked}}});
 
 const TRIGGERS = {gift: "This gift", coins: "Any gift worth", follow: "First follow", share: "Share", viewer_likes: "One viewer's likes, every", likes: "Total likes, every"};
 function options(select, pairs, value) { select.replaceChildren(...pairs.map(([v, t]) => Object.assign(el("option", t), {value: v}))); select.value = value; }
@@ -156,6 +156,8 @@ $$("[data-alert]").forEach(b => b.onclick = () => press("test_alert", {kind: b.d
 $$("[data-copy]").forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText($("#" + b.dataset.copy).textContent); toast("Copied."); } catch { toast("Select the text and press Ctrl+C."); } });
 $("#rewards-toggle").onclick = () => press("rewards", {on: !state.rewards_on});
 $("#hazards").onclick = () => press("hazards", {paused: !state.hazards_paused});
+const limit = by => { const now = state.settings.game.max_alive; press("settings", {game: {max_alive: Math.min(100, Math.max(1, now === 1 && by > 0 ? by : now + by))}}); };
+$("#fewer").onclick = () => limit(-5); $("#more").onclick = () => limit(5);
 $("#timer-toggle").onclick = () => press("timer", {do: state.timer ? "stop" : "start"});
 $("#timer-reset").onclick = () => press("timer", {do: "reset"});
 $("#notice-toggle").onclick = () => press("settings", {notice: {on: !state.settings.notice.on, text: $("[data-set='notice.text']").value}});
@@ -173,6 +175,7 @@ async function copyPrompt(make, wish) {
   if (!wish.trim()) return toast("Type what you want first.");
   try { await navigator.clipboard.writeText(make(wish.trim(), await context())); toast("Copied. Paste it into your AI assistant."); } catch { toast("The prompt could not be copied. Click the page and try again."); }
 }
+$("#style-look").onclick = () => { showTab("overlay"); scrollTo(0, 0); };
 $("#look-copy").onclick = () => copyPrompt(lookPrompt, $("#look-wish").value);
 $("#look-more").onclick = () => { showTab("prompts"); scrollTo(0, 0); };
 const NEXT = {look: ["When you have the answer, paste it in the Overlay tab and check the preview.", "Go to the Overlay tab", () => { showTab("overlay"); $("#look-code").scrollIntoView({block: "center"}); $("#look-code").focus({preventScroll: true}); }],
@@ -245,7 +248,7 @@ function drawSocials() {
 }
 const sites = Object.assign(el("datalist"), {id: "sites"}); sites.append(...SITES.map(x => Object.assign(el("option"), {value: x}))); document.body.append(sites);
 $("#social-add").onclick = () => { const used = state.settings.socials.list; saveSocials([...used, {site: SITES.find(x => !used.some(u => u.site === x)) ?? "Website", name: used.length ? "@yourname" : state.settings.handle || "@yourname"}]); };
-const newIcon = () => { $$(".own-icon, header img").forEach(i => i.src = "icon.png?" + Date.now()); };
+const newIcon = () => { $$(".own-icon, header img").forEach(i => i.src = "icon.png?" + Date.now()); $$(".own-logo").forEach(i => i.src = "logo.png?" + Date.now()); };
 $$(".icon-pick").forEach(b => b.onclick = () => $("#icon-file").click());
 $("#icon-file").onchange = async e => {
   const file = e.target.files[0]; e.target.value = ""; if (!file) return;
@@ -253,11 +256,15 @@ $("#icon-file").onchange = async e => {
     // The whole picture, made smaller if needed. Nothing is cut off or redrawn.
     const bitmap = await createImageBitmap(file), k = Math.min(1, 512 / Math.max(bitmap.width, bitmap.height)), side = Math.round(Math.max(bitmap.width, bitmap.height) * k), canvas = Object.assign(el("canvas"), {width: side, height: side});
     canvas.getContext("2d").drawImage(bitmap, (side - bitmap.width * k) / 2, (side - bitmap.height * k) / 2, bitmap.width * k, bitmap.height * k);
-    const r = await fetch("/api/icon", {method: "POST", headers: {"X-Stream-HQ": "1"}, body: await new Promise(done => canvas.toBlob(done, "image/png"))}); if (!r.ok) throw 0; newIcon(); refresh();
+    const send = async (path, from) => { const r = await fetch(path, {method: "POST", headers: {"X-Stream-HQ": "1"}, body: await new Promise(done => from.toBlob(done, "image/png"))}); if (!r.ok) throw 0; };
+    await send("/api/icon", canvas);
+    // The app needs a square icon. The overlay also gets the picture in its own shape, so a wide logo isn't tiny.
+    const shape = Object.assign(el("canvas"), {width: Math.max(1, Math.round(bitmap.width * k)), height: Math.max(1, Math.round(bitmap.height * k))}); shape.getContext("2d").drawImage(bitmap, 0, 0, shape.width, shape.height);
+    await send("/api/logo", shape); newIcon(); refresh();
   } catch { toast("That picture could not be used. Try a PNG or JPG."); }
 };
 $("#icon-reset").onclick = async () => { await fetch("/api/icon", {method: "POST", headers: {"X-Stream-HQ": "1"}}); newIcon(); refresh(); };
-$("#welcome-done").onclick = async () => { try { await call("/api/settings", {welcomed: true, handle: $("#welcome-handle").value, stream_name: $("#welcome-name").value.trim() || $("#welcome-handle").value.trim() || "My Stream", accent: $("#welcome-color").value}); $("#welcome").close(); refresh(); } catch {} };
+$("#welcome-done").onclick = async () => { try { await call("/api/settings", {welcomed: true, handle: $("#welcome-handle").value, stream_name: $("#welcome-name").value.trim() || $("#welcome-handle").value.trim() || "My Stream"}); $("#welcome").close(); refresh(); } catch {} };
 $("#welcome").addEventListener("cancel", () => press("settings", {welcomed: true}));
 $("#look-try").onclick = () => call("/api/look", {do: "try", code: $("#look-code").value}).then(() => { $("#look-code").value = ""; toast("Check the preview. It isn't on stream yet."); refresh(); }, () => {});
 $("#look-use").onclick = () => press("look", {do: "use", name: $("#look-name").value}).then(() => $("#look-name").value = "");
@@ -282,10 +289,27 @@ function sizePreview() {
 }
 addEventListener("resize", () => tab === "overlay" && sizePreview());
 
+let templateKey = "", queueKey = "";
+function drawTemplates() {
+  const key = state.template + state.templates.length; if (key === templateKey) return; templateKey = key;
+  for (const place of ["#templates", "#welcome-templates"]) $(place).replaceChildren(...state.templates.map(t => {
+    const b = el("button", t.name, "template"), bar = el("i"), on = t.id === state.template; Object.assign(b.style, {background: t.face, color: t.text}); bar.style.background = `linear-gradient(90deg, ${t.accent}, ${t.second})`;
+    b.append(bar, el("small", on ? "In use" : "Use this")); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.onclick = () => press("template", {id: t.id}); return b;
+  }));
+}
+// Only redrawn when it changes, so a Remove button stays put while you press it.
+function drawQueue() {
+  const shown = state.queue.slice(0, 100), key = JSON.stringify(shown) + state.queue.length; if (key === queueKey) return; queueKey = key;
+  $("#queue").replaceChildren(...shown.map(q => { const line = el("li"), row = el("span"), b = el("button", "Remove"); b.setAttribute("aria-label", `Remove ${q.text} from ${q.sender}`); b.onclick = () => press("queue_remove", {id: q.id}); row.append(el("span", `${q.text} from ${q.sender}`), b); line.append(row); return line; }));
+  if (state.queue.length > shown.length) $("#queue").append(el("li", `and ${(state.queue.length - shown.length).toLocaleString()} more`));
+}
+
 function draw() {
   const s = state.settings, seven = state.kind === "seven", game = state.game_rewards, profile = s.profiles.find(p => p.id === s.profile);
   document.body.classList.toggle("is-seven", seven); document.body.classList.toggle("has-game", game); drawProfiles(); drawPhone(); drawOwn();
-  document.documentElement.style.setProperty("--accent", s.accent); document.documentElement.style.setProperty("--on-accent", onColour(s.accent));
+  const root = document.documentElement.style; for (const [name, value] of Object.entries(state.colors)) root.setProperty("--" + name, value); root.colorScheme = state.colors.scheme;
+  drawTemplates(); $("#hard-to-read").hidden = state.readable; $("#logo-none").hidden = state.has_logo; $$("[data-shown]").forEach(b => b.checked = s.overlay[s.profile][b.dataset.shown]);
+  $("#alive").textContent = state.alive ?? "–";
   if (state.gift_icons.stamp !== giftStamp) { giftStamp = state.gift_icons.stamp; loadGifts(); }
   $("#icon-count").textContent = state.gift_icons.count ? `${state.gift_icons.count.toLocaleString()} icons` : "None yet"; $("#strip-on").checked = s.overlay[s.profile].gift_strip; $("#strip-link").textContent = state.address + "gifts" + (program === "studio" ? "?x=a.html" : "");
   $("#handle-missing").hidden = !!s.handle;
@@ -304,8 +328,8 @@ function draw() {
   $("#game-status").textContent = state.game.text; $("#game-status").className = "status " + state.game.state;
   $("#rewards-toggle").textContent = state.rewards_on ? "Turn rewards off" : "Turn rewards on"; $("#rewards-toggle").classList.toggle("main", !state.rewards_on);
   $("#hazards").textContent = (state.hazards_paused ? "Resume " : "Pause ") + (seven ? "zombies" : "chaos");
-  $("#queue-count").textContent = state.queue.length ? `(${state.queue.length})` : ""; $("#clear-queue").disabled = !state.queue.length;
-  $("#queue").replaceChildren(...state.queue.slice(0, 30).map(q => el("li", `${q.text} from ${q.sender}`)));
+  $("#queue-count").textContent = state.queue.length ? `(${state.queue.length.toLocaleString()}${state.zombies ? `, ${state.zombies.toLocaleString()} zombies` : ""})` : ""; $("#clear-queue").disabled = !state.queue.length;
+  drawQueue();
   $("#elsewhere").hidden = !state.elsewhere; $("#elsewhere").textContent = `${state.elsewhere} more waiting in your other profiles.`;
   const giftCounts = JSON.stringify(state.gifts); if (giftCounts !== giftCountKey) { giftCountKey = giftCounts; $("#gift-counts").replaceChildren(...state.gifts.map(([name, count, icon]) => { const line = el("li", "", "gift-line"); if (icon) line.append(giftImage(icon)); line.append(`${count.toLocaleString()} x ${name}`); return line; })); }
   $("#top").replaceChildren(...state.top.map(t => el("li", `${t.name}: ${t.coins.toLocaleString()} coins`)));
@@ -324,10 +348,10 @@ function draw() {
   if (state.look.preview !== previewKey) { previewKey = state.look.preview; sizePreview(); }
   $("#icon-reset").hidden = !state.own_icon; $("#wallets").textContent = state.wallets ? `${state.wallets.toLocaleString()} viewers have points` : ""; $$(".points").forEach(x => x.hidden = !s.points.on);
   if (!$("#starters").children.length) $("#starters").replaceChildren(...state.starters.map((x, number) => { const line = el("li", "", "starter"), text = el("div"), b = el("button", "Add"); b.setAttribute("aria-label", "Add " + x.name); text.append(el("b", x.name), el("span", x.about)); b.onclick = () => unsaved() || call("/api/starter", {number}).then(() => { toast(`Added. It's the profile you're in now.`); refresh(); }, () => {}); line.append(text, b); return line; }));
-  if (!s.welcomed && !$("#welcome").open && !welcomed) { welcomed = true; $("#welcome-name").value = s.stream_name === "My Stream" ? "" : s.stream_name; $("#welcome-color").value = s.accent; $("#welcome").showModal(); }
+  if (!s.welcomed && !$("#welcome").open && !welcomed) { welcomed = true; $("#welcome-name").value = s.stream_name === "My Stream" ? "" : s.stream_name; $("#welcome").showModal(); }
   $("#launch").textContent = state.launch; drawUpdates();
   $("#setup-local").hidden = s.game.mode !== "local"; $("#setup-server").hidden = s.game.mode !== "server";
-  for (const f of $$("[data-set]")) if (f !== document.activeElement) { const v = dig(s, f.dataset.set); if (f.type === "checkbox") f.checked = v; else if (f.value !== String(v)) f.value = v; }
+  for (const f of $$("[data-set]")) if (f !== document.activeElement) { const v = dig(s, f.dataset.set) || (f.type === "color" ? s.accent : dig(s, f.dataset.set)); if (f.type === "checkbox") f.checked = v; else if (f.value !== String(v)) f.value = v; }
   const can = s.profile + JSON.stringify(state.actions);
   if (can !== actionKey) { actionKey = can; options($("#try-action"), Object.entries(state.actions), Object.keys(state.actions)[0] ?? ""); $("#try-action").onchange(); if (!rulesDirty) rows = null; if (!commandsDirty) commandRows = null; }
   if (!rulesDirty && JSON.stringify(rows) !== JSON.stringify(state.rules)) { rows = structuredClone(state.rules); drawRules(); }

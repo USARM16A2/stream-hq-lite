@@ -16,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import addons  # noqa: E402
+import colors
 import gifts  # noqa: E402
 import packages  # noqa: E402
 import store  # noqa: E402
@@ -75,6 +76,8 @@ class Handler(BaseHTTPRequestHandler):
         elif path in PAGES:
             name, kind = PAGES[path]
             self.reply(200, (WEB / name).read_bytes(), kind)
+        elif path == "/logo.png":
+            self.reply(200, store.logo(self.engine.folder), "image/png")
         elif path == "/icon.png":
             self.reply(200, store.icon(self.engine.folder), "image/png")
         elif path == "/api/report" and self.headers.get("X-Stream-HQ") == "1":
@@ -101,7 +104,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, self.engine.overlay_state())
         elif path == "/api/state" and self.headers.get("X-Stream-HQ") == "1":
             self.reply(200, self.engine.state() | {"updates": self.engine.updates.state(), "phone": self.engine.phone.state(), "address": ADDRESS,
-                             "starters": [dict(name=x["name"], about=x["about"]) for x in self.engine.starters()], "own_icon": (self.engine.folder / "icon.png").exists()})
+                             "starters": [dict(name=x["name"], about=x["about"]) for x in self.engine.starters()], "templates": colors.TEMPLATES, "own_icon": (self.engine.folder / "icon.png").exists(), "has_logo": store.has_logo(self.engine.folder)})
         else:
             self.reply(404, {"error": "Not found"})
 
@@ -115,10 +118,10 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("That file is too big to be an update.")
                 data = self.rfile.read(size)
                 return self.update(lambda: self.engine.updates.install(data))
-            if self.path == "/api/icon":
+            if self.path in ("/api/icon", "/api/logo"):
                 if not 0 <= size <= 4_000_000:
                     raise ValueError("That picture is too big.")
-                store.set_icon(self.engine.folder, self.rfile.read(size))
+                store.set_icon(self.engine.folder, self.rfile.read(size), self.path[5:])
                 return self.reply(200, {"ok": True})
             if self.path.split("?")[0] == "/api/gifts/add":
                 if not 0 < size <= gifts.LIMIT:

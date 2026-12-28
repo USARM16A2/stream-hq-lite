@@ -1,10 +1,10 @@
 {
- "version": "1.6",
+ "version": "1.7",
  "notes": [
-  "Gift icons in the Gifts tab, with a picker",
-  "A Gift effects strip that shows viewers each gift and what it does",
-  "Add your own pack of gift icons, or let the app fetch missing ones as gifts arrive",
-  "New updates show up right away when you press Check for updates"
+  "Set how many zombies can be alive at once from the Live tab or your phone",
+  "See, limit and remove waiting rewards, and keep them when you start a new stream",
+  "A Style tab for your name, your logo and your colors",
+  "Color templates you can pick with one click"
  ],
  "address": "https://raw.githubusercontent.com/USARM16A2/stream-hq-lite/main/updates/latest.json"
 }

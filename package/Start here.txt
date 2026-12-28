@@ -35,8 +35,8 @@ Phone control
 Your overlay
 - Copy the link that matches your program. TikTok LIVE Studio refuses the plain link, so it has its own.
   Keep Stream HQ Lite open while you add it.
-- In the Overlay tab, set your TikTok username, name, color and icon. The username goes into every prompt, and add your socials. They take turns in the icon's place, and
-  then the icon comes back.
+- In the Style tab, set your name, TikTok username and logo, and pick a color template or make your own colors.
+- In the Overlay tab, add your socials. They take turns in your logo's place, and then the logo comes back.
 - In the Overlay tab, tick what shows on stream: viewers, likes, stream time and more. It changes right away.
   Each profile remembers its own choices.
 - To change how it looks, use "Change the look with an AI assistant" in the same tab: type what you want, copy the prompt

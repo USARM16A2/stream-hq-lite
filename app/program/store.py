@@ -6,6 +6,8 @@ import shutil
 import uuid
 from pathlib import Path
 
+import colors
+
 # The installed app folder: icon, name and color. Updates never touch it.
 BASE = Path(os.environ.get("STREAMHQ_LITE_BASE") or Path(__file__).resolve().parent.parent)
 
@@ -22,18 +24,20 @@ def rule(trigger, value, action, amount, enabled=True):
 
 
 def overlay_choices():
-    return {"icon": True, "socials": True, "viewers": True, "likes": True, "followers": False, "timer": True, "goal": False,
+    return {"icon": True, "name": False, "socials": True, "viewers": True, "likes": True, "followers": False, "timer": True, "goal": False,
             "alerts": True, "reward_list": True, "gift_strip": False}
 
 
 def default_settings():
     brand = read_json(BASE / "brand.json") or {}
+    look = colors.find(brand.get("template")) or dict(accent=brand.get("accent", "#e4e7ec"), second="", face=colors.FACE, text=colors.TEXT)
     return {
         "profile": "general",
         "profiles": [dict(id="general", name="General", kind="general"), dict(id="seven", name="7 Days to Die", kind="seven")],
         "stream_name": brand.get("stream_name", "My Stream"),
         "handle": brand.get("handle", ""),  # the TikTok username, with @
-        "accent": brand.get("accent", "#39ff14"),
+        "accent": look["accent"],
+        "colors": {k: look[k] for k in ("second", "face", "text")},
         # Each profile remembers its own choice of what is on screen.
         "overlay": {name: overlay_choices() for name in ("general", "seven")},
         "alerts": {
@@ -49,6 +53,7 @@ def default_settings():
             "mode": "local", "port": 18777, "token": secrets.token_hex(16),
             "server_host": "127.0.0.1", "server_port": 8081, "server_password": "", "player": "",
             "max_alive": 40, "wave": 10, "gap": 4, "show_gifts": True, "show_chat": False, "backpack": True,
+            "max_waiting": 500,
         },
         "gift_strip": {"title": "Gift effects", "style": "one", "seconds": 6, "wide": 92, "tall": 66},  # wide, tall: how far down, in percent
         "gift_pictures": True,  # fetch missing pictures from TikTok when a gift arrives
@@ -115,13 +120,26 @@ def icon(folder):
     return (own if own.exists() else BASE / "icon.png").read_bytes()
 
 
-def set_icon(folder, data):
+def logo(folder):
+    """The user's picture in its own shape, for the overlay. The icon is the same picture made square."""
+    own = folder / "logo.png"
+    return own.read_bytes() if own.exists() else icon(folder)
+
+
+def has_logo(folder):
+    """False in a general copy until the user adds a picture, so the app's own icon never ends up on their stream."""
+    return (folder / "icon.png").exists() or not (read_json(BASE / "brand.json") or {}).get("generic", False)
+
+
+def set_icon(folder, data, name="icon"):
+    if name == "icon":  # a new picture, or none: the old logo goes with it
+        (folder / "logo.png").unlink(missing_ok=True)
     if not data:
         (folder / "icon.png").unlink(missing_ok=True)
     elif data.startswith(b"\x89PNG\r\n\x1a\n"):
-        temporary = folder / "icon.tmp"
+        temporary = folder / f"{name}.tmp"
         temporary.write_bytes(data)
-        os.replace(temporary, folder / "icon.png")
+        os.replace(temporary, folder / f"{name}.png")
     else:
         raise ValueError("Choose a PNG or JPG picture.")
 
@@ -132,7 +150,7 @@ def back_up(folder, name):
     target = place / name
     shutil.rmtree(target, ignore_errors=True)
     target.mkdir(parents=True)
-    for part in ("settings.json", "session.json", "points.json", "icon.png", "overlay-custom.html", "designs"):
+    for part in ("settings.json", "session.json", "points.json", "icon.png", "logo.png", "overlay-custom.html", "designs"):
         if (folder / part).is_dir():
             shutil.copytree(folder / part, target / part)
         elif (folder / part).exists():

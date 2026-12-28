@@ -4,7 +4,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "app" / "program")]
 from unittest import mock
 import io, urllib.error, urllib.request, zipfile
-import addons, engine, fakes, game7d, gifts, packages, phone, store, tikfinity
+import addons, colors, engine, fakes, game7d, gifts, packages, phone, store, tikfinity
 
 
 def until(check, seconds=8):
@@ -68,8 +68,17 @@ class Counting(Base):
         self.rules(("follow", "", "item:f", 1)); self.on()
         for _ in range(2):
             self.e.on_event("follow", dict(userId="z", nickname="Z"))
-        self.e.act("new_stream", {}); self.e.on_event("follow", dict(userId="z", nickname="Z"))
+        self.e.act("new_stream", {}); self.e.act("clear_queue", {}); self.e.on_event("follow", dict(userId="z", nickname="Z"))
         self.assertEqual(self.waiting(), []); self.assertEqual(self.e.session["followers"], 1)
+
+    def test_waiting_list(self):
+        self.rules(("gift", "Rose", "item:a", 1)); self.on(); self.e.update_settings({"game": {"max_waiting": 10}})
+        for n in range(12): self.gift(who=f"u{n}")
+        self.assertEqual(len(self.waiting()), 10); self.assertIn("full", self.e.events[-1]["text"])
+        self.e.act("queue_remove", {"id": self.e.queue[3]["id"]}); self.assertEqual(len(self.waiting()), 9)
+        self.e.act("new_stream", {}); self.assertEqual(len(self.waiting()), 9); self.e.save_session(); self.assertEqual(len(engine.Engine(self.folder).queue), 9)
+        self.e.act("clear_queue", {}); self.assertEqual(self.waiting(), [])
+        with self.assertRaises(ValueError): self.e.update_settings({"game": {"max_waiting": 5}})
 
     def test_timer_follows_the_live(self):
         self.e.on_event("roomUser", dict(viewerCount=3)); self.assertTrue(self.e.timer["running"])
@@ -233,6 +242,13 @@ class Delivering(Base):
         self.world.entities.clear()
         self.assertTrue(until(lambda: not self.e.queue)); self.assertEqual(len(self.world.entities), 2)
 
+    def test_limit_can_change_while_playing(self):
+        self.e.settings["game"].update(max_alive=2, wave=5); self.go(); self.e.enqueue("spawn:random", 6, "V")
+        self.assertTrue(until(lambda: len(self.world.entities) == 2 and self.e.state()["alive"] == 2)); self.assertEqual(self.e.state()["zombies"], 4)
+        self.e.update_settings({"game": {"max_alive": 4}}); self.assertTrue(until(lambda: len(self.world.entities) == 4, 7))
+        self.assertTrue(until(lambda: self.e.state()["alive"] == 4, 7)); self.assertEqual(self.e.state()["zombies"], 2)
+        self.e.act("rewards", {"on": False}); self.assertTrue(until(lambda: self.e.alive is None)); self.assertEqual(len(self.e.queue), 1)
+
     def test_base_holds_spawns_but_not_help(self):
         self.world.spot = False; self.go()
         self.e.enqueue("spawn:zombieSteve", 1, "V")
@@ -379,6 +395,40 @@ class Profiles(Base):
         self.assertEqual(self.e.settings["prompts"], [dict(title="A", text="two")]); self.e.act("prompt_remove", dict(title="A")); self.assertFalse(self.e.settings["prompts"])
 
 
+class Style(Base):
+    def test_every_template_can_be_read(self):
+        self.assertEqual(len({t["id"] for t in colors.TEMPLATES}), len(colors.TEMPLATES))
+        for t in colors.TEMPLATES:
+            self.e.act("template", {"id": t["id"]}); self.assertEqual(colors.template(self.e.settings), t["id"])
+            page, shown = self.e.state()["colors"], self.e.overlay_state()["colors"]
+            self.assertGreaterEqual(colors.contrast(shown["label"], shown["face"]), 4, t["id"])
+            for ink, behind in (("text", "panel"), ("text", "field"), ("text", "ink"), ("soft", "panel"), ("label", "panel"), ("on-accent", "accent"), ("warn", "panel")):
+                self.assertGreaterEqual(colors.contrast(page[ink], page[behind]), 4 if ink == "label" else 4.5, (t["id"], ink, behind))
+        self.assertEqual(json.loads((self.folder / "settings.json").read_text())["accent"], t["accent"])
+
+    def test_own_colors_and_older_settings(self):
+        store.write_json(self.folder / "settings.json", {"accent": "#ff0000", "stream_name": "Mine", "game": {"max_alive": 12}})
+        base = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, base, True); store.write_json(base / "brand.json", {"generic": True, "template": "dark"})
+        with mock.patch.object(store, "BASE", base): e = engine.Engine(self.folder)
+        shown = e.overlay_state()
+        self.assertEqual((shown["accent"], shown["colors"]["second"], shown["colors"]["face"]), ("#ff0000", "#ff0000", "#0b0e0c"))
+        self.assertEqual((e.settings["game"]["max_alive"], e.settings["game"]["max_waiting"], shown["show"]["name"]), (12, 500, False))
+        e.update_settings({"colors": {"face": "#ffffff", "text": "#000000"}}); self.assertTrue(e.overlay_state()["colors"]["light"])
+        for bad in ("red", "", "#12", "url(x)"):
+            with self.assertRaises(ValueError): e.update_settings({"colors": {"face": bad}})
+        with self.assertRaises(ValueError): e.act("template", {"id": "zzz"})
+
+    def test_a_general_copy_starts_without_a_logo(self):
+        base = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, base, True); png = b"\x89PNG\r\n\x1a\n"
+        (base / "icon.png").write_bytes(png + b"app"); store.write_json(base / "brand.json", {"generic": True, "template": "dark"})
+        with mock.patch.object(store, "BASE", base):
+            e = engine.Engine(self.folder / "new"); e.save_settings(); self.assertEqual(colors.template(e.settings), "dark"); self.assertEqual(e.settings["stream_name"], "My Stream")
+            self.assertFalse(e.overlay_state()["show"]["icon"])
+            store.set_icon(e.folder, png + b"square"); self.assertEqual(store.logo(e.folder), png + b"square"); store.set_icon(e.folder, png + b"wide", "logo")
+            self.assertTrue(e.overlay_state()["show"]["icon"]); self.assertEqual((store.icon(e.folder), store.logo(e.folder)), (png + b"square", png + b"wide"))
+            store.set_icon(e.folder, b""); self.assertFalse(e.overlay_state()["show"]["icon"]); self.assertEqual(store.logo(e.folder), png + b"app")
+
+
 class PhoneControl(Base):
     def setUp(self):
         super().setUp(); phone.HOST, phone.PORT = "127.0.0.1", 0  # no firewall question
@@ -407,6 +457,7 @@ class PhoneControl(Base):
         self.assertEqual(press("rewards", on=True), 200); self.assertTrue(self.e.rewards_on); self.assertEqual(press("send", action="xp", amount=10), 200)
         self.assertEqual(press("show", what="likes", on=False), 200); self.assertFalse(self.e.overlay_state()["show"]["likes"])
         self.assertEqual(press("show", what="token", on=False), 400)
+        self.assertEqual(press("limit", most=15), 200); self.assertEqual(self.e.settings["game"]["max_alive"], 15); self.assertEqual(press("limit", most=900), 400)
         self.assertEqual(press("notice", on=True, text="BRB"), 200); self.assertEqual(self.e.settings["notice"], dict(on=True, text="BRB"))
 
     def test_home_network_comes_first(self):

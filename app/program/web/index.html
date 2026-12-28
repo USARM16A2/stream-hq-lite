@@ -13,7 +13,7 @@
 </header>
 <nav id="tabs">
   <button data-tab="live">Live</button><button data-tab="overlay">Overlay</button>
-  <button data-tab="gifts">Gifts</button><button data-tab="likes">Likes</button><button data-tab="commands">Commands</button><button data-tab="prompts">Prompts</button><button data-tab="setup">Setup</button>
+  <button data-tab="style">Style</button><button data-tab="gifts">Gifts</button><button data-tab="likes">Likes</button><button data-tab="commands">Commands</button><button data-tab="prompts">Prompts</button><button data-tab="setup">Setup</button>
 </nav>
 <div id="update-bar" hidden><span id="update-text"></span> <button id="update-install" class="main">Update now</button> <button id="update-later">Later</button></div>
 <div id="offline" hidden>Stream HQ Lite is closed. Start it again from its folder, then this page comes back by itself.</div>
@@ -30,6 +30,9 @@
         <h2>Game rewards</h2>
         <p id="game-status" class="status"></p>
         <div class="row"><button id="rewards-toggle" class="main"></button><button id="hazards"></button></div>
+        <div class="seven"><h3>Zombies at once</h3>
+          <div class="limit"><b id="alive"></b> alive, at most <button id="fewer" aria-label="5 fewer">−5</button><input type="number" min="1" max="100" data-set="game.max_alive" aria-label="Most zombies alive at once"><button id="more" aria-label="5 more">+5</button></div>
+          <p class="small hint">The rest wait their turn below. Lower this if your game slows down.</p></div>
         <h3>Waiting <span id="queue-count"></span></h3>
         <ol id="queue" class="queue"></ol>
         <p id="elsewhere" hidden></p>
@@ -46,7 +49,7 @@
         <button id="notice-toggle"></button>
       </div>
       <div class="panel"><h2>Top gifters</h2><ol id="top" class="queue"></ol><h3>Gifts this stream</h3><ul id="gift-counts" class="queue plain"></ul></div>
-      <div class="panel"><h2>New stream</h2><p>Sets the counts, timer and waiting rewards back to zero. Your settings stay.</p><button id="new-stream">Start a new stream</button></div>
+      <div class="panel"><h2>New stream</h2><p>Sets the counts and timer back to zero. Your settings and any waiting rewards stay.</p><button id="new-stream">Start a new stream</button></div>
     </div>
   </div>
 </section>
@@ -76,17 +79,11 @@
         <div class="row"><button id="design-all">Use for every profile</button><button id="design-remove">Remove design</button></div>
         <label id="design-name-row">Name<input id="design-name" maxlength="40"></label></div>
       <div class="panel"><h2>Socials</h2>
-        <p>They take turns in the icon's place, then your icon comes back. Tick Socials above to show them.</p>
+        <p>They take turns in your logo's place, then your logo comes back. Tick Socials above to show them.</p>
         <div id="socials"></div>
         <button id="social-add">Add a social</button>
         <div class="fields two"><label>Seconds for each<input type="number" min="3" max="60" data-set="socials.seconds"></label>
-        <label>Seconds for the icon<input type="number" min="3" max="3600" data-set="socials.rest"></label></div></div>
-      <div class="panel"><h2>Name, color and icon</h2>
-        <label>TikTok username<input data-set="handle" maxlength="80" placeholder="@yourname" autocomplete="off" spellcheck="false"></label>
-        <label>Stream name or brand<input data-set="stream_name" maxlength="40"></label>
-        <label>Color<input type="color" data-set="accent"></label>
-        <div class="row"><img class="own-icon" src="icon.png" alt="Your icon" width="54" height="54"><button class="icon-pick">Choose a picture</button><button id="icon-reset">Use the app's icon</button></div>
-        <input type="file" id="icon-file" accept="image/png,image/jpeg,image/webp" hidden></div>
+        <label>Seconds for your logo<input type="number" min="3" max="3600" data-set="socials.rest"></label></div></div>
       <div class="panel"><h2>Goal</h2>
         <label>Counts<select data-set="goal.kind"><option value="likes">Likes</option><option value="followers">New followers</option><option value="coins">Coins</option></select></label>
         <label>Label<input data-set="goal.label" maxlength="40"></label>
@@ -100,6 +97,25 @@
         <label>Seconds on screen<input type="number" min="2" max="30" data-set="alerts.seconds"></label></div>
     </div>
   </div>
+</section>
+<section id="style">
+  <div class="panel"><h2>Your name and logo</h2>
+    <div class="fields"><label>Stream name or brand<input data-set="stream_name" maxlength="40"></label>
+      <label>TikTok username<input data-set="handle" maxlength="80" placeholder="@yourname" autocomplete="off" spellcheck="false"></label></div>
+    <div class="brand-row"><img class="own-logo" src="logo.png" alt="Your logo"><button class="icon-pick">Choose a logo</button><button id="icon-reset">Remove my logo</button></div>
+    <p id="logo-none">No logo yet, so your overlay leaves that spot empty. The picture above is only the app's own icon.</p>
+    <label class="check"><input type="checkbox" data-shown="icon">Show my logo on my overlay</label>
+    <label class="check"><input type="checkbox" data-shown="name">Show my stream name on my overlay</label>
+    <input type="file" id="icon-file" accept="image/png,image/jpeg,image/webp" hidden></div>
+  <div class="panel"><h2>Color templates</h2>
+    <p>Pick one and the app, your phone page and your overlay change right away. Nothing else changes.</p>
+    <div class="templates" id="templates"></div>
+    <h3>Or make your own</h3>
+    <div class="fields"><label>Main color<input type="color" data-set="accent"></label><label>Second color<input type="color" data-set="colors.second"></label>
+      <label>Background<input type="color" data-set="colors.face"></label><label>Text<input type="color" data-set="colors.text"></label></div>
+    <p id="hard-to-read" class="warn" hidden>The text and background are close to each other, so this is hard to read.</p>
+    <p>Designs made earlier by an AI assistant may only follow the main color.</p>
+    <button id="style-look">See it on my overlay</button></div>
 </section>
 <section id="gifts">
   <div class="panel">
@@ -185,9 +201,11 @@
     <h2>Limits and items</h2>
     <div class="fields">
       <label>Most zombies alive at once<input type="number" min="1" max="100" data-set="game.max_alive"></label>
+      <label>Most rewards waiting<input type="number" min="10" max="2000" data-set="game.max_waiting"></label>
       <label>Zombies per wave<input type="number" min="1" max="50" data-set="game.wave"></label>
       <label>Seconds between waves<input type="number" min="1" max="120" data-set="game.gap"></label>
     </div>
+    <p>When the waiting list is full, new game rewards are skipped. The list is kept when you turn rewards off or close the app.</p>
     <label class="check"><input type="checkbox" data-set="game.backpack">Put items straight in my backpack</label>
     <p>Keep a few slots free. When the backpack is full, the game throws the item away without a message. Switch this off to have small amounts dropped at your feet instead. On a dedicated server the game always drops them.</p>
     <label class="check"><input type="checkbox" data-set="game.show_gifts">Show gifts in the game's chat</label>
@@ -240,11 +258,11 @@
 </main>
 <dialog id="welcome" aria-labelledby="welcome-title">
   <h2 id="welcome-title">Welcome to Stream HQ Lite</h2>
-  <p>Make it yours. You can change all of this later in the Overlay tab.</p>
+  <p>Make it yours. You can change all of this later in the Style tab.</p>
   <label>TikTok username<input id="welcome-handle" maxlength="80" placeholder="@yourname" autocomplete="off" spellcheck="false"></label>
   <label>Stream name or brand<input id="welcome-name" maxlength="40"></label>
-  <label>Color<input type="color" id="welcome-color"></label>
-  <div class="row"><img class="own-icon" src="icon.png" alt="Your icon" width="54" height="54"><button class="icon-pick">Choose a picture</button></div>
+  <p>Colors</p><div class="templates" id="welcome-templates"></div>
+  <div class="row"><img class="own-icon" src="icon.png" alt="Your logo" width="54" height="54"><button class="icon-pick">Choose a logo</button></div>
   <p>Next, open TikFinity Desktop and connect it to your TikTok account. The Setup tab has the rest.</p>
   <button id="welcome-done" class="main">Start</button>
 </dialog>

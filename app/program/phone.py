@@ -15,13 +15,14 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import colors
 import qr
 import store
 
 PORT = int(os.environ.get("STREAMHQ_LITE_PHONE_PORT", "18771"))
 HOST = os.environ.get("STREAMHQ_LITE_PHONE_HOST", "0.0.0.0")  # every network this computer is on; tests use this computer only
 WEB = Path(__file__).resolve().parent / "web"
-ALLOWED = ("rewards", "hazards", "clear_queue", "send", "timer", "new_stream", "test_alert", "profile", "notice", "show")
+ALLOWED = ("rewards", "hazards", "clear_queue", "limit", "send", "timer", "new_stream", "test_alert", "profile", "notice", "show")
 POLICY = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'"
 
 
@@ -100,7 +101,7 @@ class Phone:
         with e.lock:
             s = e.state()
             settings = s["settings"]
-            return dict(name=settings["stream_name"], accent=settings["accent"], profile=settings["profile"], kind=s["kind"], game_rewards=s["game_rewards"],
+            return dict(name=settings["stream_name"], colors=colors.page(settings), max_alive=settings["game"]["max_alive"], alive=s["alive"], profile=settings["profile"], kind=s["kind"], game_rewards=s["game_rewards"],
                         profiles=[dict(id=p["id"], name=p["name"]) for p in settings["profiles"]], notice=settings["notice"],
                         show=settings["overlay"][settings["profile"]], actions={k: v for k, v in s["actions"].items() if not k.startswith("@")}, events=s["events"][-60:], queue=s["queue"][:10],
                         waiting=len(s["queue"]), **{k: s[k] for k in ("stats", "connected", "live", "elapsed", "timer", "rewards_on",
@@ -112,6 +113,8 @@ class Phone:
             e.update_settings({"profile": str(body.get("id"))})
         elif name == "notice":
             e.update_settings({"notice": {"on": bool(body.get("on")), "text": str(body.get("text", ""))}})
+        elif name == "limit":
+            e.update_settings({"game": {"max_alive": body.get("most")}})
         elif name == "show":
             shown = e.settings["overlay"][e.settings["profile"]]
             if body.get("what") not in shown:

@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory() as work:
         if path.name.startswith("Prompt"):
             text = text.replace("{about}", about)
         (top / path.name).write_bytes(text.encode("utf-8"))
-    (top / "app/brand.json").write_text(json.dumps({k: info[k] for k in ("stream_name", "accent", "handle") if k in info} | {"generic": not info["person"]}), encoding="utf-8")
+    (top / "app/brand.json").write_text(json.dumps({k: info[k] for k in ("stream_name", "accent", "handle", "template") if k in info} | {"generic": not info["person"]}), encoding="utf-8")
     picture = Image.open(next(p for p in person.iterdir() if p.stem == "icon"))
     if picture.mode != "RGBA":  # a photo or logo with a background becomes round
         side = min(picture.size)

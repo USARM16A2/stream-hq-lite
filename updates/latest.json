@@ -1,11 +1,11 @@
 {
- "version": "1.6",
- "file": "Stream-HQ-Lite-update-1.6.zip",
- "sha256": "4360a95ab5400e6779986b483932da37752e2dba04946aafdc976f3846dd68d0",
+ "version": "1.7",
+ "file": "Stream-HQ-Lite-update-1.7.zip",
+ "sha256": "e977bf4de769b46e52aaca84ea4ae0df46aca497d6ce9bbeaf5018edcbd6588b",
  "notes": [
-  "Gift icons in the Gifts tab, with a picker",
-  "A Gift effects strip that shows viewers each gift and what it does",
-  "Add your own pack of gift icons, or let the app fetch missing ones as gifts arrive",
-  "New updates show up right away when you press Check for updates"
+  "Set how many zombies can be alive at once from the Live tab or your phone",
+  "See, limit and remove waiting rewards, and keep them when you start a new stream",
+  "A Style tab for your name, your logo and your colors",
+  "Color templates you can pick with one click"
  ]
 }
