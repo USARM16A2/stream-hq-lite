@@ -85,6 +85,16 @@ class Counting(Base):
         self.e.act("timer", {"do": "stop"}); self.e.on_event("roomUser", dict(viewerCount=4)); self.assertFalse(self.e.timer["running"])
         self.e.act("timer", {"do": "start"}); self.e.on_event("streamEnd", {}); self.assertFalse(self.e.timer["running"])
 
+    def test_a_live_that_ended_without_word(self):
+        viewers = lambda n=3: self.e.on_event("roomUser", dict(viewerCount=n))
+        self.e.timer.update(total=100); viewers(); self.e.heard -= 200; self.e.check_live(); self.assertTrue(self.e.live)  # quiet, but still live
+        self.e.heard -= 200; self.e.timer["since"] -= 1000; self.e.check_live()
+        self.assertFalse(self.e.live); self.assertFalse(self.e.timer["running"]); self.assertAlmostEqual(self.e.timer["total"], 700, delta=3); self.assertEqual(self.e.session["viewers"], 0)
+        viewers(); self.assertTrue(self.e.live); self.assertTrue(self.e.timer["running"])  # it was live after all
+        self.e.on_event("streamEnd", {}); viewers(); self.assertFalse(self.e.live)  # a late viewer count
+        self.e.not_live_until = 0; viewers(); self.assertTrue(self.e.live)
+        self.e.act("not_live", {}); viewers(); self.assertFalse(self.e.live); self.e.not_live_until = 0; viewers(); self.assertTrue(self.e.live)
+
     def test_each_profile_keeps_its_own_overlay_choices(self):
         self.e.update_settings({"overlay": {"general": {"likes": False}}})
         self.assertFalse(self.e.overlay_state()["show"]["likes"])

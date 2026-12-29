@@ -1,10 +1,8 @@
 {
- "version": "1.7",
+ "version": "1.7.1",
  "notes": [
-  "Set how many zombies can be alive at once from the Live tab or your phone",
-  "See, limit and remove waiting rewards, and keep them when you start a new stream",
-  "A Style tab for your name, your logo and your colors",
-  "Color templates you can pick with one click"
+  "Setup tab: Update now no longer stays blocked after your live has ended",
+  "Setup tab: press I'm not live if the app has it wrong"
  ],
  "address": "https://raw.githubusercontent.com/USARM16A2/stream-hq-lite/main/updates/latest.json"
 }

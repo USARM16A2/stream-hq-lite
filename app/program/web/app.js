@@ -364,9 +364,9 @@ let giftCountKey = "", designKey = "", previewKey = "", welcomed = false, action
 function drawUpdates() {
   const u = state.updates; if (version && version !== u.version) return location.reload(); version = u.version;
   $("#version").textContent = "Version " + u.version;
-  const wait = state.rewards_on ? "Turn game rewards off first, then press Update now." : state.live ? "You can update after your live. Already ended? Close TikFinity, then press Update now." : "";
+  const wait = state.rewards_on ? "Turn game rewards off first, then press Update now." : state.live ? "The app sees a TikTok live, so it waits. If you're not live, press I'm not live." : "";
   $("#update-bar").hidden = !u.offer || later === u.offer.version || !!wait;
-  $("#update-now").hidden = !u.offer; $("#update-now").disabled = !!wait;
+  $("#not-live").hidden = !state.live || state.rewards_on; $("#update-now").hidden = !u.offer; $("#update-now").disabled = !!wait;
   if (u.offer) $("#update-text").textContent = `Version ${u.offer.version} is ready. ${u.offer.notes.join(". ")}`;
   $("#update-check").hidden = !u.automatic; $("#update-back").hidden = !u.back;
   $("#update-note").textContent = u.failed ? `Version ${u.failed} didn't start, so the app went back to ${u.version}. Send a problem report.` : u.offer ? `Version ${u.offer.version} is ready. ${wait}` : u.automatic ? u.message : "If you're sent an update file, install it here. There's no need to unzip it.";
@@ -380,6 +380,7 @@ $("#update-pick").onchange = async e => {
   const file = e.target.files[0]; e.target.value = ""; if (!file) return;
   updating(fetch("/api/update/file", {method: "POST", headers: {"X-Stream-HQ": "1"}, body: file}).then(async r => { if (!r.ok) { toast((await r.json()).error); throw 0; } }));
 };
+confirmPress($("#not-live"), "Press again. An update restarts the app", () => press("not_live"));
 confirmPress($("#update-back"), "Press again to go back", () => updating(call("/api/update/back", {})));
 $("#report").onclick = async () => { try { await navigator.clipboard.writeText(await (await fetch("/api/report", {headers: {"X-Stream-HQ": "1"}})).text()); toast("Copied. Paste it into a message."); } catch { toast("The report could not be copied. Try again."); } };
 async function refresh() { try { state = await call("/api/state"); $("#offline").hidden = true; draw(); } catch (error) { if (error instanceof TypeError) $("#offline").hidden = false; else console.error(error); } }

@@ -20,6 +20,7 @@ from looks import Look
 HAZARDS = ("spawn:", "horde")
 MESSAGE = "@message"  # a reward every profile has: words on the overlay
 MESSAGE_LABEL = "Show a message on stream"
+SILENT = 300  # seconds without anything from TikTok before a live counts as over
 LIKES_LIMIT = 20  # most rewards one jump in likes can earn
 
 
@@ -109,6 +110,7 @@ class Engine:
         self.counter = 0
         self.connected = False
         self.live = None
+        self.heard = self.not_live_until = 0  # when TikTok last sent something, and until when viewer counts don't mean live
         self.rewards_on = False   # always starts off: nothing reaches the game until he presses the button
         self.hazards_paused = False
         self.game_status = dict(state="off", text="Rewards are off.")
@@ -254,23 +256,38 @@ class Engine:
         if handler:
             try:
                 with self.lock:
+                    self.heard = time.monotonic()
                     handler(data)
                     self.dirty = True
             except Exception:
                 logging.exception("Skipped a %s event", kind)
 
     def event_roomUser(self, data):
+        if time.monotonic() < self.not_live_until:
+            return
         if not self.live and self.settings["auto_timer"] and not self.timer["running"]:
             self.timer.update(running=True, since=time.time())
         self.live = True
         self.session["viewers"] = number(data.get("viewerCount"))
 
     def event_streamEnd(self, _data):
+        self.live_over("TikTok says the live has ended.", ignore=30)  # a last viewer count can still arrive after the end
+
+    def live_over(self, text, silent=0, ignore=0):
         self.live = False
+        self.not_live_until = time.monotonic() + ignore
         self.session["viewers"] = 0
         if self.settings["auto_timer"] and self.timer["running"]:
-            self.timer = dict(running=False, since=0, total=self.elapsed())
-        self.log("system", "TikTok says the live has ended.")
+            self.timer = dict(running=False, since=0, total=max(int(self.timer["total"]), self.elapsed() - int(silent)))
+        self.dirty = True
+        self.log("system", text)
+
+    def check_live(self):
+        """TikFinity doesn't always say that a live ended. A real one keeps sending viewer counts, so a long silence means it's over."""
+        with self.lock:
+            silent = time.monotonic() - self.heard
+            if self.live and silent > SILENT:
+                self.live_over("Nothing came from TikTok for 5 minutes, so the app takes it that the live has ended.", silent)
 
     def event_chat(self, data):
         user, name = person(data)
@@ -712,6 +729,8 @@ class Engine:
                 else:
                     running = body.get("do") == "start"
                     self.timer = dict(running=running, since=time.time(), total=total)
+            elif name == "not_live":  # the user knows best, also when TikFinity follows someone else's live
+                self.live_over("You said you're not live.", ignore=600)
             elif name == "new_stream":
                 self.session = new_session()  # waiting rewards stay: viewers paid for them
                 self.events.clear()
@@ -733,6 +752,7 @@ class Engine:
 
     def housekeeping(self):
         while not self.stopping.wait(2):
+            self.check_live()
             if self.dirty:
                 try:
                     self.save_session()
