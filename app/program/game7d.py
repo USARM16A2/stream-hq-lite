@@ -152,6 +152,9 @@ class Server:
 
 
 def check(output):
+    held = re.match(r"HOLD: ([^\[\r\n]{1,200})", output)  # joined a friend's world: their game says wait, and why
+    if held:
+        raise Hold(held[1].strip())
     if "*** ERROR: unknown command" in output:
         raise Failed("This version of the game doesn't have that command.")
     if "can only be executed when a game is started" in output:

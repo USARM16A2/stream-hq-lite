@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configs>
+  <append xpath="/gameevents">
+    <!-- One of the game's own Twitch supply crates, picked at random each time. Under game stage 40 it comes from the
+         low-tier list, from 40 up from the mid-tier list. Vehicles, treasure, turrets and top-tier weapons are left out. -->
+    <action_sequence name="shqp_supply_drop">
+      <property name="allow_user_trigger" value="false" />
+      <property name="category" value="twitch_actions" />
+
+      <action class="SpawnContainer">
+        <property name="entity_names" value="TwitchAction_SupplyAmmo1,TwitchAction_SupplyAmmo2,TwitchAction_SupplyMedicine1,TwitchAction_SupplyMedicine2,TwitchAction_SupplyFoodWater1,TwitchAction_SupplyFoodWater2,TwitchAction_SupplyResource1,TwitchAction_SupplyBuilder1,TwitchAction_SupplyTool1,TwitchAction_SupplyWeapon1,TwitchAction_SupplyArmor1,TwitchAction_SupplyExplosives1,TwitchAction_SupplyBooks1,TwitchAction_SupplyUtility1,TwitchAction_SupplyElectrical1,TwitchAction_SupplyMods1,TwitchAction_SupplyFarming1,TwitchAction_SupplyCandy" />
+        <property name="spawn_count" value="1" />
+        <property name="min_distance" value="4" />
+        <property name="max_distance" value="8" />
+        <property name="safe_spawn" value="true" />
+        <property name="spawn_sound" value="open_supply_crate" />
+        <requirement class="Gamestage">
+          <property name="operation" value="LT" />
+          <property name="game_stage" value="40" />
+        </requirement>
+      </action>
+
+      <action class="SpawnContainer">
+        <property name="entity_names" value="TwitchAction_SupplyAmmo2,TwitchAction_SupplyAmmo3,TwitchAction_SupplySpecialAmmo1,TwitchAction_SupplyMedicine2,TwitchAction_SupplyMedicine3,TwitchAction_SupplyFoodWater2,TwitchAction_SupplyFoodWater3,TwitchAction_SupplyResource2,TwitchAction_SupplyResource3,TwitchAction_SupplyBuilder2,TwitchAction_SupplyTool2,TwitchAction_SupplyWeapon2,TwitchAction_SupplyArmor2,TwitchAction_SupplyExplosives2,TwitchAction_SupplyBooks2,TwitchAction_SupplyUtility2,TwitchAction_SupplyElectrical2,TwitchAction_SupplyMods2,TwitchAction_SupplyRobo1" />
+        <property name="spawn_count" value="1" />
+        <property name="min_distance" value="4" />
+        <property name="max_distance" value="8" />
+        <property name="safe_spawn" value="true" />
+        <property name="spawn_sound" value="open_supply_crate" />
+        <requirement class="Gamestage">
+          <property name="operation" value="GTE" />
+          <property name="game_stage" value="40" />
+        </requirement>
+      </action>
+
+      <action class="PlaySound">
+        <property name="sound" value="twitch_good_spawn" />
+        <property name="phase" value="1" />
+      </action>
+    </action_sequence>
+  </append>
+</configs>

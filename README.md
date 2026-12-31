@@ -20,6 +20,7 @@ A lightweight Windows control panel for TikTok LIVE streamers.
 - **Profiles:** switch with one click. Each keeps its own rewards, design and overlay choices.
 - **Phone control** on your own Wi-Fi: read chat, switch profiles, run rewards.
 - **Prompt library** for changing designs or connecting other games with an AI assistant, through add-ons.
+- **Add-ons (optional):** [7 Days to Die Plus](addons/seven-days-plus) puts the viewer's name above every creature they spawn, and adds timed effects, supply drops and heals. [Download the add-on](https://github.com/USARM16A2/stream-hq-lite/raw/main/download/7-Days-to-Die-Plus.zip).
 - **Updates** show up in the app. It installs them only when you press the button, keeps everything you made (settings, designs, profiles, add-ons), makes a backup first, and goes back by itself if a new version doesn't start.
 
 It needs Windows and TikFinity Desktop. Everything runs on your own computer.
@@ -33,5 +34,6 @@ This page holds the shared program and its updates. It isn't affiliated with Tik
 - `package` holds the guides and starters that go in each download. `package/HANDOFF.md` has the design notes.
 - **Shared download:** `python make_copy.py generic <runtime folder> download`. `generic/icon.svg` is the drawing behind `icon.png` (font: Inter Display Black).
 - **Ready-made copy for one person:** make `people/<name>/person.json` (`person`, `handle`, `stream_name`, `accent`, `color`, `games`) and `icon.jpg`, then `python make_copy.py people/<name> <runtime folder> <output folder>`. `people` stays off GitHub. `<runtime folder>` is `runtime` from any earlier download.
-- **New update:** change `version` and `notes` in `app/program/version.json`, run both files in `tests`, then `python make_update.py updates`, commit and push. Everyone is offered it within about 6 hours, so publish only with the owner's OK.
+- **Add-ons:** each has a folder in `addons` with its own README. After changing one, run `python tests/test_seven_plus.py` and `python make_addon.py addons/seven-days-plus download/7-Days-to-Die-Plus.zip`. This doesn't send anyone an update; people add the new zip themselves.
+- **New update:** change `version` and `notes` in `app/program/version.json`, run the files in `tests`, then `python make_update.py updates`, commit and push. Everyone is offered it within about 6 hours, so publish only with the owner's OK.
 - Something only one person wants becomes a setting that is off for everyone else.

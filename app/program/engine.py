@@ -26,30 +26,47 @@ LIKES_LIMIT = 20  # most rewards one jump in likes can earn
 
 
 class SevenDays:
-    """The built-in 7 Days to Die link. Add-ons offer the same things, see addons.AddOn."""
-    actions = game7d.ACTIONS
-    valid, label = staticmethod(game7d.valid_action), staticmethod(game7d.label)
+    """The built-in 7 Days to Die link. Add-ons offer the same things, see addons.AddOn.
 
-    def __init__(self, factory):
-        self.factory = factory
+    `extra` is an add-on that extends it: more rewards, and its own Link, which is a game7d.Game that knows more.
+    """
+    def __init__(self, factory, extra=None):
+        self.factory, self.extra = factory, extra
+        self.actions = {**game7d.ACTIONS, **{k: v for k, v in extra.actions.items() if k not in game7d.ACTIONS}} if extra else game7d.ACTIONS
+
+    def added(self, action):
+        return self.extra is not None and not game7d.valid_action(action) and self.extra.valid(action)
+
+    def valid(self, action):
+        return game7d.valid_action(action) or self.added(action)
+
+    def label(self, action, amount=1):
+        return self.extra.label(action, amount) if self.added(action) else game7d.label(action, amount)
 
     def stamp(self):
-        return []
+        return self.extra.stamp() if self.extra else []
 
     def limit(self, action):
-        return game7d.MAX_AMOUNT.get(action, 100)
+        return self.extra.limit(action) if self.added(action) else game7d.MAX_AMOUNT.get(action, 100)
 
     def danger(self, action):
-        return action.startswith(HAZARDS)
+        return self.extra.danger(action) if self.added(action) else action.startswith(HAZARDS)
 
     def open(self, config):
+        if self.extra:
+            try:
+                return self.extra.module().Link(self.extra.folder, config)
+            except Exception:  # a broken add-on must not take the built-in rewards with it
+                logging.exception("Add-on %s", self.extra.id)
         return self.factory(config)
 
     def alive(self, game):
         return len(game.hostiles())
 
     def ready(self, game):
-        return f"Connected. Playing as {game.player()['name']}."
+        if self.extra and hasattr(game, "status"):
+            return " ".join(str(game.status()).split())[:300]
+        return f"Connected. Playing as {game.player()['name']}." + (f" The add-on {self.extra.name} has a problem and is not used." if self.extra else "")
 
 
 def number(value, default=0):
@@ -158,7 +175,7 @@ class Engine:
         """What a profile can do in a game, or None for one that only shows an overlay or whose add-on can't be read."""
         row = self.row(identity)
         if row and row["kind"] == "seven":
-            return SevenDays(self.game_factory)
+            return SevenDays(self.game_factory, addons.extending(self.folder, "seven"))
         if row and row["kind"].startswith("addon:"):
             try:
                 return addons.load(self.folder, row["kind"][6:])
@@ -176,10 +193,10 @@ class Engine:
 
     def set_rules(self, rows):
         name = self.settings["profile"]
-        rows = check_rules(rows, self.kind())
-        if name == "seven":  # version 1.4 and older read "rules" and don't know messages
-            self.settings["rules"] = [r for r in rows if r["action"] != MESSAGE]
-            rows = [r for r in rows if r["action"] == MESSAGE]
+        rows = check_rules(rows, self.kind(), self.kept())
+        if name == "seven":  # older versions read "rules" and refuse messages and add-on rewards in it
+            self.settings["rules"] = [r for r in rows if game7d.valid_action(r["action"])]
+            rows = [r for r in rows if not game7d.valid_action(r["action"])]
         self.settings["profile_rules"][name] = rows
         self.save_settings()
 
@@ -187,9 +204,13 @@ class Engine:
         """The commands of this profile. Messages belong to every profile, game rewards to the one they were made in."""
         return [c for c in self.settings["commands"] if c["profile"] in ("", self.settings["profile"])]
 
+    def kept(self):
+        """Rewards already in this 7 Days to Die profile. They stay when the add-on they need is gone."""
+        return {r["action"] for r in self.rules() + self.commands()} if self.row()["kind"] == "seven" else ()
+
     def set_commands(self, rows, adding=False):
         name, mine = self.settings["profile"], self.commands()
-        rows = check_commands(rows, self.kind(), name)
+        rows = check_commands(rows, self.kind(), name, self.kept())
         if adding:  # from a package: never replaces a command that is already there
             for row in rows:
                 row["profile"] = name
@@ -212,7 +233,8 @@ class Engine:
         if len(profiles) >= 20:
             raise ValueError("20 profiles is the most.")
         if kind.startswith("addon:"):
-            addons.load(self.folder, kind[6:])
+            if addons.load(self.folder, kind[6:]).extends == "seven":  # it adds to the profile that is already there
+                return self.update_settings({"profile": "seven"})
         elif kind not in ("general", "seven"):
             raise ValueError("Choose what the profile is for.")
         identity = "p" + uuid.uuid4().hex[:8]
@@ -477,7 +499,11 @@ class Engine:
         if not test and not self.rewards_on:
             return False
         kind = self.kind()
-        if amount < 1 or kind is None or not kind.valid(action):
+        if amount < 1 or kind is None:
+            return False
+        if not kind.valid(action):
+            self.log("problem", f"{kind.label(action)} from {sender} was skipped: the add-on it needs is missing.",
+                     safe=f"{kind.label(action)} was skipped: the add-on it needs is missing.")
             return False
         if len(self.waiting()) >= self.settings["game"]["max_waiting"]:
             self.log("problem", f"The waiting list is full, so {sender}'s reward was skipped.",
@@ -495,6 +521,8 @@ class Engine:
     def next_item(self, kind, now, held_until, next_wave):
         """Helpful rewards go ahead of spawns that are waiting for room or for the player to leave base."""
         for item in self.waiting():
+            if not kind.valid(item["action"]):  # its add-on is gone: keep it, don't block the rest
+                continue
             hazard = kind.danger(item["action"])
             if hazard and (self.hazards_paused or now < held_until or now < next_wave):
                 continue
@@ -634,7 +662,7 @@ class Engine:
             menu = [dict(when=titles[r["trigger"]](r["value"]), game=r["action"] != MESSAGE, on=r["action"] == MESSAGE or self.rewards_on, symbol=gifts.SYMBOLS[r["trigger"]],
                          what="A message on stream" if r["action"] == MESSAGE else kind.label(r["action"], number(r["amount"], 1)),
                          icon=self.gifts.find(r["value"] if r["trigger"] == "gift" else "", r.get("icon", "")))
-                    for r in self.rules() if r["enabled"] and (r["action"] == MESSAGE or kind)]
+                    for r in self.rules() if r["enabled"] and (r["action"] == MESSAGE or kind and kind.valid(r["action"]))]
             rewards = [[m["when"], m["what"]] for m in menu if m["game"] and self.rewards_on]
             if show["gift_strip"]:  # the strip says the same, better
                 show["reward_list"] = False
@@ -847,7 +875,7 @@ def validate(s):
     s["rules"] = check_rules(s["rules"], SevenDays(None))
 
 
-def check_rules(rows, kind):
+def check_rules(rows, kind, kept=()):
     if not isinstance(rows, list) or len(rows) > 100:
         raise ValueError("Keep the reward list under 100 rows.")
     rules = []
@@ -864,23 +892,24 @@ def check_rules(rows, kind):
         else:
             value = ""
         rules.append(dict(id=clean(row.get("id"), 20) or uuid.uuid4().hex[:8], enabled=bool(row.get("enabled")), trigger=trigger,
-                          value=value, **({"icon": clean(row["icon"], 100)} if row.get("icon") else {}), **check_action(row, kind)))
+                          value=value, **({"icon": clean(row["icon"], 100)} if row.get("icon") else {}), **check_action(row, kind, kept)))
     return rules
 
 
-def check_action(row, kind):
+def check_action(row, kind, kept=()):
     action = str(row.get("action", ""))
     if action == MESSAGE:
         text = clean(row.get("text"), 120)
         if not text:
             raise ValueError("Type the message to show.")
         return dict(action=action, amount=1, text=text)
-    if kind is None or not kind.valid(action):
+    if kind is None or not (kind.valid(action) or action in kept):
         raise ValueError("Choose what happens. Creature and item names use only letters, numbers and _.")
-    return dict(action=action, amount=whole(row.get("amount"), 1, kind.limit(action), "Amount for " + kind.label(action, 1 if action != "xp" else 0)))
+    most = kind.limit(action) if kind.valid(action) else 100_000  # its add-on is gone, so its own limit is unknown
+    return dict(action=action, amount=whole(row.get("amount"), 1, most, "Amount for " + kind.label(action, 1 if action != "xp" else 0)))
 
 
-def check_commands(rows, kind, profile):
+def check_commands(rows, kind, profile, kept=()):
     if not isinstance(rows, list) or len(rows) > 100:
         raise ValueError("Keep the command list under 100 rows.")
     result, seen = [], set()
@@ -891,7 +920,7 @@ def check_commands(rows, kind, profile):
         if (word, viewer) in seen:
             raise ValueError(f"{word} is in the list twice.")
         seen.add((word, viewer))
-        what = check_action(row, kind)
+        what = check_action(row, kind, kept)
         result.append(dict(id=clean(row.get("id"), 20) or uuid.uuid4().hex[:8], enabled=bool(row.get("enabled")), command=word, viewer=viewer,
                            profile="" if what["action"] == MESSAGE and not row.get("profile") else profile, cost=whole(row.get("cost", 0), 0, 1_000_000, "Points cost"),
                            all_wait=whole(row.get("all_wait", 30), 0, 86_400, "Wait for everyone"),

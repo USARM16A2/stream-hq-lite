@@ -8,6 +8,7 @@ import re
 import zipfile
 
 import addons
+import game7d
 import looks
 
 LIMIT = addons.LIMIT
@@ -22,6 +23,10 @@ def make(engine):
         info = dict(format=1, name=row["name"], kind=row["kind"], overlay=s["overlay"][row["id"]],
                     rules=[{k: v for k, v in r.items() if k != "id"} for r in engine.rules()], commands=own_commands,
                     design=s["designs"].get(look, look))
+        used = [r["action"] for r in info["rules"] + info["commands"] if r["action"] != "@message"]
+        if row["kind"] == "seven" and not all(map(game7d.valid_action, used)):
+            extra = addons.extending(engine.folder, "seven")
+            info["needs"] = extra.name if extra else "an add-on for 7 Days to Die"
         out = io.BytesIO()
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as bundle:
             if look not in looks.BUILT_IN:
@@ -74,6 +79,10 @@ def add(engine, info, design=None, addon=None):
             if not addon:
                 raise ValueError(WRONG)
             kind = "addon:" + addons.install(engine.folder, addon)
+            if addons.load(engine.folder, kind[6:]).extends == "seven":
+                kind = "seven"
+        elif info.get("needs") and not addons.extending(engine.folder, "seven"):
+            raise ValueError(f"That package needs the add-on {str(info['needs'])[:40]}. Add that first. Nothing was changed.")
         before, was = engine.settings["designs"].copy(), engine.settings["profile"]
         identity = None
         try:
