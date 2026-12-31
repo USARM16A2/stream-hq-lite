@@ -1,7 +1,7 @@
 {
  "id": "seven-days-plus",
  "name": "7 Days to Die Plus",
- "version": "1.0.0",
+ "version": "1.1.0",
  "extends": "seven",
  "rewards": [
   {"id": "spawn:random", "label": "Random zombies", "max": 100, "danger": true},

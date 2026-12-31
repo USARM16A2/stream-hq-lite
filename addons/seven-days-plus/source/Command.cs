@@ -6,7 +6,7 @@ using UnityEngine;
 
 public sealed class StreamHqSevenDaysPlus : IModApi
 {
-    public const string Version = "1.0.0";
+    public const string Version = "1.1.0";
 
     public void InitMod(Mod mod)
     {
@@ -17,6 +17,12 @@ public sealed class StreamHqSevenDaysPlus : IModApi
         var host = new GameObject("Stream HQ Plus");
         UnityEngine.Object.DontDestroyOnLoad(host);
         host.AddComponent<PlusScreen>();
+        try
+        {
+            FriendLink.OwnEffect = ConsoleCmdStreamHqPlus.OnYourself;
+            FriendLink.Install();
+        }
+        catch (Exception error) { Debug.LogError("[Stream HQ Plus] Friend link unavailable: " + error.Message); }
         PlusOptions.On("names"); // writes options.txt the first time
         Debug.Log("[Stream HQ Plus] Version " + Version + " loaded.");
     }
@@ -129,12 +135,10 @@ public sealed class ConsoleCmdStreamHqPlus : ConsoleCmdAbstract
         string first = args.Count > 1 ? args[1] : "";
         if (what == "spawn" && args.Count >= 2)
             return Spawn(world, player, first, Name(args, 2));
-        if (what == "effect" && args.Count >= 3)
-            return Effect(player, first, args[2], Name(args, 3));
         if (what == "event" && args.Count >= 2)
             return Event(player, first, Name(args, 2));
-        if (what == "heal" && Regex.IsMatch(first, @"\A(?:25|50|100|full|cure)\z"))
-            return Tell(Name(args, 2), PlusHeal.Apply(player, first));
+        if (what == "effect" || what == "heal")
+            return Own(player, args);
         if (what == "clear")
             return Tell(Name(args, 1), Clear(world, player));
         if (what == "ground")
@@ -142,6 +146,26 @@ public sealed class ConsoleCmdStreamHqPlus : ConsoleCmdAbstract
         if (what == "ground_undo")
             return Tell("", PlusGround.Undo(world));
         return "NO Unknown request. The add-on and the game mod may be different versions.";
+    }
+
+    // Effects and heals only touch your own character.
+    private static string Own(EntityPlayerLocal player, List<string> args)
+    {
+        if (args[0].ToLowerInvariant() == "effect" && args.Count >= 3)
+            return Effect(player, args[1], args[2], Name(args, 3));
+        if (args[0].ToLowerInvariant() == "heal" && args.Count >= 2 && Regex.IsMatch(args[1], @"\A(?:25|50|100|full|cure)\z"))
+            return Tell(Name(args, 2), PlusHeal.Apply(player, args[1]));
+        return "NO Unknown request.";
+    }
+
+    // For FriendLink only, in a friend's world, after their game has allowed it. The console command itself refuses there.
+    public static string OnYourself(string[] words)
+    {
+        var world = GameManager.Instance.World;
+        var player = world == null ? null : world.GetPrimaryPlayer();
+        if (player == null || player.IsDead())
+            return "WAIT Waiting for you to respawn.";
+        return Own(player, new List<string>(words).GetRange(1, words.Length - 1));
     }
 
     private static string Name(List<string> args, int index)

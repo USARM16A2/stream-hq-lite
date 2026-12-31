@@ -16,7 +16,7 @@ You need a world you host yourself on Windows, with Stream HQ Lite's rewards alr
 1. In Stream HQ Lite, turn rewards off. In **Setup**, press **Add a package or add-on file** and choose `7-Days-to-Die-Plus.zip`.
 2. Press **Open the add-ons folder**, open `seven-days-plus`, and run **Install the game mod** with the game closed.
 3. Start the game **without Easy Anti-Cheat**. The game doesn't load mods like this one with it on.
-4. Turn rewards on. The Live tab should say "Game mod 1.0.0". Try a reward from Setup before you go live.
+4. Turn rewards on. The Live tab should say "Game mod 1.1.0". Try a reward from Setup before you go live.
 
 In Stream HQ Lite 1.7.3 and older, the add-on gets its own profile with its own reward list. In newer versions its rewards join the
 7 Days to Die profile you already have.
@@ -36,6 +36,7 @@ does. Save it and the game uses it within a few seconds. Updates never replace i
 | `source/Screen.cs` | Names above creatures, and on-screen messages. |
 | `source/Options.cs` | `options.txt` and its defaults. |
 | `source/Heal.cs`, `Ground.cs`, `GodMode.cs`, `KillCredit.cs`, `Claims.cs`, `Teleport.cs` | One feature each. |
+| `source/FriendLink.cs` | Rewards while you play in a friend's world. The host needs a mod that answers `hqguest`, and has to allow you. |
 | `source/build.cmd` | Rebuilds the DLL with the compiler that comes with Windows. |
 | `StreamHQ_SevenDaysPlus` | What goes into the game's `Mods` folder. |
 
