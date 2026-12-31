@@ -72,6 +72,12 @@ class Plus(Base):
         (self.folder / "gone.json").rename(self.folder / "addons/seven-days-plus/addon.json")
         self.assertTrue(until(lambda: ("effect slow 30", "Vi ewer") in self.sent))
 
+    def test_a_big_amount_can_still_be_saved_without_its_add_on(self):
+        place = self.folder / "addons/seven-days-plus/addon.json"; info = json.loads(place.read_text())
+        info["rewards"].append(dict(id="big", label="Big", max=5000)); place.write_text(json.dumps(info))
+        self.e.settings["profile"] = "seven"; self.e.act("rules", dict(rows=[store.rule("gift", "Rose", "big", 5000)])); place.unlink()
+        self.e.act("rules", dict(rows=self.e.rules())); self.assertEqual(self.e.rules()[0]["amount"], 5000)
+
     def test_a_broken_add_on_leaves_the_built_in_link(self):
         (self.folder / "addons/seven-days-plus/addon.py").write_text("def x(")
         self.go(); self.e.act("send", dict(action="spawn:zombieSteve", amount=1))

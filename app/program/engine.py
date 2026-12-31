@@ -905,7 +905,8 @@ def check_action(row, kind, kept=()):
         return dict(action=action, amount=1, text=text)
     if kind is None or not (kind.valid(action) or action in kept):
         raise ValueError("Choose what happens. Creature and item names use only letters, numbers and _.")
-    return dict(action=action, amount=whole(row.get("amount"), 1, kind.limit(action), "Amount for " + kind.label(action, 1 if action != "xp" else 0)))
+    most = kind.limit(action) if kind.valid(action) else 100_000  # its add-on is gone, so its own limit is unknown
+    return dict(action=action, amount=whole(row.get("amount"), 1, most, "Amount for " + kind.label(action, 1 if action != "xp" else 0)))
 
 
 def check_commands(rows, kind, profile, kept=()):
