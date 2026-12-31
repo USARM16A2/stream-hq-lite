@@ -758,8 +758,6 @@ class Engine:
                 else:
                     running = body.get("do") == "start"
                     self.timer = dict(running=running, since=time.time(), total=total)
-            elif name == "not_live":  # the user knows best, also when TikFinity follows someone else's live
-                self.live_over("You said you're not live.", ignore=600)
             elif name == "new_stream":
                 self.fresh_counts()
                 self.events.clear()

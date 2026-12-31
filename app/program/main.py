@@ -23,7 +23,7 @@ import store  # noqa: E402
 from engine import Engine  # noqa: E402
 from phone import Phone  # noqa: E402
 from tikfinity import Listener  # noqa: E402
-from updates import LIMIT, Updates  # noqa: E402
+from updates import LIMIT, Updates, number  # noqa: E402
 
 PORT = int(os.environ.get("STREAMHQ_LITE_PORT", "18770"))
 ADDRESS = f"http://127.0.0.1:{PORT}/"
@@ -113,7 +113,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(403, {"error": "Not allowed"})
         try:
             size = int(self.headers.get("Content-Length", 0))
-            if self.path == "/api/update/file":
+            if self.path.split("?")[0] == "/api/update/file":
                 if not 0 < size <= LIMIT:
                     raise ValueError("That file is too big to be an update.")
                 data = self.rfile.read(size)
@@ -149,9 +149,9 @@ class Handler(BaseHTTPRequestHandler):
                     os.startfile(place)
             elif self.path == "/api/update/check":
                 self.engine.updates.check(by_hand=True)
-            elif self.path == "/api/update/install":
+            elif self.path.split("?")[0] == "/api/update/install":
                 return self.update(self.engine.updates.install_offer)
-            elif self.path == "/api/update/back":
+            elif self.path.split("?")[0] == "/api/update/back":
                 return self.update(self.engine.updates.go_back)
             elif self.path == "/api/quit":
                 self.reply(200, {"ok": True})
@@ -188,8 +188,15 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, {"ok": True, "name": packages.add(engine, info, design, addon)})
 
     def update(self, change):
-        if self.engine.rewards_on or self.engine.live:
-            raise ValueError("Do this after your stream. The app has to restart, which takes a few seconds.")
+        """The app can be wrong about a live, so it asks and never refuses."""
+        why = []
+        if self.engine.live:
+            why.append("The app sees a TikTok live. If you're not live, go ahead. If you are, your overlay stops for a few seconds "
+                       "while the app restarts, and gifts sent in that moment are missed.")
+        if self.engine.rewards_on:
+            why.append("Game rewards are on. They're off after the restart, so turn them on again. Waiting rewards are kept.")
+        if why and "now=1" not in self.path:
+            return self.reply(200, {"ask": " ".join(why)})
         change()
         self.reply(200, {"ok": True})
         self.server.restart = True
@@ -212,13 +219,32 @@ def open_window():
     webbrowser.open(ADDRESS)
 
 
-def already_running():
+def running(path="ping", data=None):
+    """The version that is running now, or nothing."""
     try:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        with opener.open(ADDRESS + "ping", timeout=2) as reply:
-            return json.load(reply).get("app") == "Stream HQ Lite"
+        with opener.open(urllib.request.Request(ADDRESS + path, data, {"X-Stream-HQ": "1"}), timeout=2) as reply:
+            answer = json.load(reply)
+            return str(answer.get("version", "0")) if answer.get("app") == "Stream HQ Lite" else ""
     except (OSError, ValueError):
+        return ""
+
+
+def take_over(old, new):
+    """Closing the window leaves the app running. When a newer copy is started, the older one makes room for it."""
+    try:
+        if number(old) >= number(new):
+            return False
+    except ValueError:
         return False
+    logging.info("Version %s is running. Closing it to start %s.", old, new)
+    running("api/quit", b"{}")
+    for _ in range(40):
+        if not running():
+            time.sleep(2)  # it still saves the last counts
+            return True
+        time.sleep(0.25)
+    return False
 
 
 def problem_report(engine):
@@ -251,9 +277,12 @@ def problem_report(engine):
 def main():
     folder = store.data_folder()
     folder.mkdir(parents=True, exist_ok=True)
-    if already_running():
-        Updates(folder).healthy()
-        return open_window()
+    old = running()
+    if old:
+        updates = Updates(folder)
+        if not take_over(old, updates.version):
+            updates.healthy()
+            return open_window()
     for attempt in range(20):  # after an update, the old copy may need a moment to let go of the port
         try:
             server = Server(("127.0.0.1", PORT), Handler)

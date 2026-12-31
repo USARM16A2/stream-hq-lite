@@ -97,8 +97,8 @@ class UpdateTest(unittest.TestCase):
         made = self.made()
         self.post("settings", b'{"profile": "seven"}')
         self.publish("9.1", self.bundle("9.1"))
-        self.post("rewards", b'{"on": true}'); self.assertIn("after your stream", self.refused("update/install")); self.post("rewards", b'{"on": false}')
-        self.post("update/install"); self.wait("9.1"); self.assertEqual(self.state()["settings"]["stream_name"], "Kept")
+        self.post("rewards", b'{"on": true}'); self.assertIn("rewards are on", json.loads(self.post("update/install"))["ask"]); self.assertEqual(self.state()["updates"]["version"], self.built)
+        self.post("update/install?now=1"); self.wait("9.1"); self.assertEqual(self.state()["settings"]["stream_name"], "Kept")
         self.assertEqual(self.made(), made); self.assertEqual((self.tmp / "data/addons/mine/addon.py").read_text(), "MY ADDON")
         self.assertIn(b"ROSE", self.ask("gift-icon?id=Rose.png")); self.assertIn(b"attachShadow", self.ask("gifts")); self.assertIn(b"attachShadow", self.ask("overlay"))
         backup, = (self.tmp / "data/backups").iterdir(); self.assertEqual((backup / "icon.png").read_bytes(), icon); self.assertEqual(len(list((backup / "designs").glob("*.html"))), 1)
@@ -110,6 +110,20 @@ class UpdateTest(unittest.TestCase):
         report = self.ask("api/report").decode()
         self.assertIn("broken", report); self.assertNotIn(self.state()["settings"]["game"]["token"], report)
         self.post("update/back"); self.wait(self.built); self.assertFalse(self.state()["updates"]["back"])
+
+    def test_newer_download_takes_over(self):
+        """Someone who can't update starts a newer download while the old one runs, and later uses the old shortcut."""
+        self.post("settings", b'{"stream_name": "Kept"}')
+        new = self.tmp / "new dir"; shutil.copytree(self.tmp / "app dir", new); shutil.rmtree(new / "program")
+        with zipfile.ZipFile(io.BytesIO(self.bundle("9.5"))) as z: z.extractall(new)
+        old, older = self.process, self.tmp / "app dir"
+        env = {**os.environ, "STREAMHQ_LITE_DATA": str(self.tmp / "data"), "STREAMHQ_LITE_PORT": str(PORT), "STREAMHQ_LITE_NO_WINDOW": "1"}
+        go = lambda folder: subprocess.Popen([sys.executable, "-I", "-B", str(folder / "launch.py")], env=env)
+        first = go(new); self.addCleanup(first.wait); self.wait("9.5"); old.wait(15)
+        self.assertEqual(self.state()["settings"]["stream_name"], "Kept"); self.assertFalse(self.state()["updates"]["back"])
+        self.assertEqual(go(older).wait(15), 0); self.assertEqual(self.state()["updates"]["version"], "9.5")  # an old copy never closes a newer one
+        time.sleep(3.5); self.post("quit"); first.wait(15)
+        again = go(older); self.addCleanup(again.wait); self.wait("9.5"); self.assertTrue(self.state()["updates"]["back"])
 
     def test_live_studio_link(self):
         """LIVE Studio requests the page, from a page of its own, before it accepts the link."""

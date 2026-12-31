@@ -93,7 +93,6 @@ class Counting(Base):
         viewers(); self.assertTrue(self.e.live); self.assertTrue(self.e.timer["running"])  # it was live after all
         self.e.on_event("streamEnd", {}); viewers(); self.assertFalse(self.e.live)  # a late viewer count
         self.e.not_live_until = 0; viewers(); self.assertTrue(self.e.live)
-        self.e.act("not_live", {}); viewers(); self.assertFalse(self.e.live); self.e.not_live_until = 0; viewers(); self.assertTrue(self.e.live)
 
     def test_each_stream_starts_at_zero(self):
         like = lambda total, count=1: self.e.on_event("like", dict(userId="a", nickname="A", likeCount=count, totalLikeCount=total, msgId=os.urandom(4).hex()))

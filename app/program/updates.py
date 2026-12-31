@@ -79,11 +79,33 @@ class Updates:
         if state.get("tries"):
             state["tries"] = 0
             store.write_json(self.versions / "state.json", state)
+        try:
+            self.share()
+        except OSError:
+            logging.exception("Sharing this version")
+
+    def share(self):
+        """A newer download was started. Older copies of the app, and shortcuts to them, start this version from now on."""
+        if HERE != BASE.resolve() / "program":
+            return
+        with self.lock:
+            state = self.saved()
+            if self.version in state.get("bad", []) or number(state.get("current") or "0.0") >= number(self.version):
+                return
+            staging = self.versions / ("new-" + uuid.uuid4().hex[:8])
+            try:
+                shutil.copytree(HERE, staging, ignore=shutil.ignore_patterns("__pycache__"))
+                shutil.rmtree(self.versions / self.version, ignore_errors=True)
+                os.replace(staging, self.versions / self.version)
+            finally:
+                shutil.rmtree(staging, ignore_errors=True)
+            state.update(current=self.version, previous="", tries=0)
+            store.write_json(self.versions / "state.json", state)
 
     def state(self):
         saved = self.saved()
         return dict(version=self.version, automatic=bool(self.address), offer=self.offer, message=self.message,
-                    busy=self.busy, failed=saved.get("failed", ""), back=saved.get("current") == self.version)
+                    busy=self.busy, failed=saved.get("failed", ""), back=HERE.parent == self.versions.resolve() and saved.get("current") == self.version)
 
     def check(self, by_hand=False):
         if not self.address:
@@ -174,7 +196,7 @@ class Updates:
 
     def go_back(self):
         state = self.saved()
-        if state.get("current") != self.version:
+        if HERE.parent != self.versions.resolve() or state.get("current") != self.version:
             raise ValueError("There is no earlier version to go back to.")
         state.update(bad=sorted({*state.get("bad", []), self.version}), current=state.get("previous", ""), previous="", tries=0)
         store.write_json(self.versions / "state.json", state)

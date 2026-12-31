@@ -1,8 +1,8 @@
 {
- "version": "1.7.2",
+ "version": "1.7.3",
  "notes": [
-  "Overlay: likes, follows, gifts and the stream timer start at zero for each new stream",
-  "Overlay: a restart or lost connection in the middle of a live keeps your counts"
+  "Setup tab: Update now is never blocked. If the app sees a live, it asks if you want to update now or wait",
+  "Starting the app: a newer download replaces the older one that is still running, and your settings stay"
  ],
  "address": "https://raw.githubusercontent.com/USARM16A2/stream-hq-lite/main/updates/latest.json"
 }

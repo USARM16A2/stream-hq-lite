@@ -223,7 +223,7 @@ $("#addon-file").onclick = () => $("#addon-pick").click();
 async function addFile(file, ok) {
   try {
     const r = await fetch("/api/addon/file" + (ok ? "?ok=1" : ""), {method: "POST", headers: {"X-Stream-HQ": "1"}, body: file}), d = await r.json();
-    if (d.ask) { $("#ask-text").textContent = d.ask; $("#ask-yes").onclick = () => { $("#ask").close(); addFile(file, true); }; $("#ask-no").onclick = () => $("#ask").close(); return $("#ask").showModal(); }
+    if (d.ask) return ask("Before you add this", d.ask, "Continue", "Cancel", () => addFile(file, true));
     toast(r.ok ? `${d.name} is ready. It's the profile you're in now.` : d.error); refresh();
   } catch { toast("Stream HQ Lite isn't answering."); }
 }
@@ -364,24 +364,34 @@ let giftCountKey = "", designKey = "", previewKey = "", welcomed = false, action
 function drawUpdates() {
   const u = state.updates; if (version && version !== u.version) return location.reload(); version = u.version;
   $("#version").textContent = "Version " + u.version;
-  const wait = state.rewards_on ? "Turn game rewards off first, then press Update now." : state.live ? "The app sees a TikTok live, so it waits. If you're not live, press I'm not live." : "";
-  $("#update-bar").hidden = !u.offer || later === u.offer.version || !!wait;
-  $("#not-live").hidden = !state.live || state.rewards_on; $("#update-now").hidden = !u.offer; $("#update-now").disabled = !!wait;
+  $("#update-bar").hidden = !u.offer || later === u.offer.version;
+  $("#update-now").hidden = !u.offer;
   if (u.offer) $("#update-text").textContent = `Version ${u.offer.version} is ready. ${u.offer.notes.join(". ")}`;
   $("#update-check").hidden = !u.automatic; $("#update-back").hidden = !u.back;
-  $("#update-note").textContent = u.failed ? `Version ${u.failed} didn't start, so the app went back to ${u.version}. Send a problem report.` : u.offer ? `Version ${u.offer.version} is ready. ${wait}` : u.automatic ? u.message : "If you're sent an update file, install it here. There's no need to unzip it.";
+  $("#update-note").textContent = u.failed ? `Version ${u.failed} didn't start, so the app went back to ${u.version}. Send a problem report.` : u.offer ? `Version ${u.offer.version} is ready.` : u.automatic ? u.message : "If you're sent an update file, install it here. There's no need to unzip it.";
 }
-const updating = work => { toast("Updating. The app restarts by itself."); return work.then(() => toast("Restarting."), () => {}); };
-$("#update-now").onclick = $("#update-install").onclick = () => updating(call("/api/update/install", {}));
+function ask(title, text, yes, no, go) {
+  $("#ask-title").textContent = title; $("#ask-text").textContent = text; $("#ask-yes").textContent = yes; $("#ask-no").textContent = no;
+  $("#ask-yes").onclick = () => { $("#ask").close(); go(); }; $("#ask-no").onclick = () => $("#ask").close(); $("#ask").showModal();
+}
+async function updating(what, yes = "Update now", body = "{}", now = "") {  // while live or with rewards on, the app asks first
+  toast("Getting it ready. The app restarts by itself.");
+  try {
+    const r = await fetch(`/api/update/${what}${now}`, {method: "POST", headers: {"X-Stream-HQ": "1"}, body}), d = await r.json();
+    if (!r.ok) return toast(d.error);
+    if (d.ask) { toast("Nothing has changed yet."); return ask(`${yes}, or wait?`, d.ask, yes, "Wait", () => updating(what, yes, body, "?now=1")); }
+    toast("Restarting.");
+  } catch { toast("The app didn't answer. Try again."); }
+}
+$("#update-now").onclick = $("#update-install").onclick = () => updating("install");
 $("#update-later").onclick = () => { later = state.updates.offer.version; drawUpdates(); };
 $("#update-check").onclick = () => { later = ""; press("update/check"); };
 $("#update-file").onclick = () => $("#update-pick").click();
 $("#update-pick").onchange = async e => {
   const file = e.target.files[0]; e.target.value = ""; if (!file) return;
-  updating(fetch("/api/update/file", {method: "POST", headers: {"X-Stream-HQ": "1"}, body: file}).then(async r => { if (!r.ok) { toast((await r.json()).error); throw 0; } }));
+  updating("file", "Update now", file);
 };
-confirmPress($("#not-live"), "Press again. An update restarts the app", () => press("not_live"));
-confirmPress($("#update-back"), "Press again to go back", () => updating(call("/api/update/back", {})));
+confirmPress($("#update-back"), "Press again to go back", () => updating("back", "Go back now"));
 $("#report").onclick = async () => { try { await navigator.clipboard.writeText(await (await fetch("/api/report", {headers: {"X-Stream-HQ": "1"}})).text()); toast("Copied. Paste it into a message."); } catch { toast("The report could not be copied. Try again."); } };
 async function refresh() { try { state = await call("/api/state"); $("#offline").hidden = true; draw(); } catch (error) { if (error instanceof TypeError) $("#offline").hidden = false; else console.error(error); } }
 showTab("live"); refresh(); setInterval(refresh, 1000);
