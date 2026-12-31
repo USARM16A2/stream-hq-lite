@@ -45,6 +45,7 @@ Settings, session and `log.txt` are in `%LOCALAPPDATA%\Stream HQ Lite`. Run the 
 ## Profiles and add-ons
 - `settings.profiles` lists them: `kind` is `general`, `seven` or `addon:<id>`. `general` and `seven` can't be removed.
 - Rewards are in `settings.rules` for `seven` and `settings.profile_rules[id]` for the rest. Waiting rewards carry their profile and only go out while it is selected. Switching turns rewards off.
+- A new setup has no games. `store.SEVEN` joins `settings.profiles` when an add-on with `"extends": "seven"` is added; people from before that kept it. `Engine.has_seven()` decides whether anything about the game is shown (ready packages, prompts, profile choices). `game7d.py` stays in the program because the add-on builds on it.
 - An add-on with `"extends": "seven"` in `addon.json` adds its rewards to the 7 Days to Die profiles and supplies their game link (`SevenDays.extra`). Its rewards are saved in `profile_rules`, never in `rules`, because older versions refuse unknown ones there. If it goes missing or breaks, the built-in rewards carry on and its saved and waiting rewards are kept.
 - The game's web service answers 404 for a command it doesn't know, not an error text. Ask `help <command>` first to find out if a mod is there.
 - `Engine.kind()` returns what the profile can do: `SevenDays` or `addons.AddOn`, with the same methods.

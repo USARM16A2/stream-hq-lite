@@ -111,6 +111,8 @@ class Engine:
         settings, before = store.default_settings(), store.read_json(self.folder / "settings.json")
         if before and "colors" not in before:  # from before templates: keep that look, whatever this copy starts new users with
             settings["colors"] = dict(second="", face=colors.FACE, text=colors.TEXT)
+        if before and "profiles" not in before:  # from before profiles, when 7 Days to Die was always there
+            settings["profiles"].append(dict(store.SEVEN))
         self.settings = store.merge(settings, before)
         saved = store.read_json(self.folder / "session.json") or {}
         self.session = store.merge(new_session(), saved.get("session"))
@@ -183,6 +185,10 @@ class Engine:
                 return None
         return None
 
+    def has_seven(self):
+        """Whether anything about 7 Days to Die is shown: only with its add-on, or for people who already had the profile."""
+        return any(p["kind"] == "seven" for p in self.settings["profiles"]) or addons.extending(self.folder, "seven") is not None
+
     def actions(self):
         kind = self.kind()
         return {**(kind.actions if kind else {}), MESSAGE: MESSAGE_LABEL}
@@ -233,10 +239,19 @@ class Engine:
         if len(profiles) >= 20:
             raise ValueError("20 profiles is the most.")
         if kind.startswith("addon:"):
-            if addons.load(self.folder, kind[6:]).extends == "seven":  # it adds to the profile that is already there
+            if addons.load(self.folder, kind[6:]).extends == "seven":  # it brings in the 7 Days to Die profile, or adds to it
+                if not self.row("seven"):
+                    row = dict(store.SEVEN)
+                    if any(p["name"].casefold() == row["name"].casefold() for p in profiles):
+                        row["name"] = self.free_name(row["name"])
+                    self.settings["looks"]["seven"] = self.look.current()  # starts out looking like the profile they were in
+                    self.settings["overlay"]["seven"] = dict(self.settings["overlay"][self.settings["profile"]])
+                    self.settings["profiles"] = profiles + [row]
                 return self.update_settings({"profile": "seven"})
         elif kind not in ("general", "seven"):
             raise ValueError("Choose what the profile is for.")
+        elif kind == "seven" and not self.has_seven():
+            raise ValueError("That needs the add-on 7 Days to Die Plus. Add it in Setup first. Nothing was changed.")
         identity = "p" + uuid.uuid4().hex[:8]
         self.settings["looks"][identity] = self.look.current()
         self.settings["overlay"][identity] = dict(self.settings["overlay"][self.settings["profile"]])
@@ -247,7 +262,7 @@ class Engine:
         self.update_settings({"profile": identity})
 
     def remove_profile(self, identity):
-        if identity in ("general", "seven") or not self.row(identity):
+        if identity == "general" or not self.row(identity):
             raise ValueError("That profile can't be removed.")
         if self.settings["profile"] == identity:
             self.update_settings({"profile": "general"})
@@ -687,7 +702,7 @@ class Engine:
                         game=self.game_status, creatures=self.creatures, alive=self.alive, colors=colors.page(self.settings), template=colors.template(self.settings),
                         readable=colors.contrast(self.settings["colors"]["face"], self.settings["colors"]["text"]) >= 4.5,
                         zombies=sum(q["amount"] for q in waiting if q["action"].startswith("spawn:")),
-                        kind=self.row()["kind"], actions=self.actions(), rules=self.rules(), commands=self.commands(), game_rewards=kind is not None,
+                        kind=self.row()["kind"], has_seven=self.has_seven(), actions=self.actions(), rules=self.rules(), commands=self.commands(), game_rewards=kind is not None,
                         wallets=len(self.wallets), gift_icons=dict(stamp=self.gifts.stamp, count=len(self.gifts.icons)), addons=addons.found(self.folder),
                         elsewhere=len(self.queue) - len(waiting), gifts=[[n, c, self.gifts.find(n)] for n, c in self.gift_list()[:40]],
                         launch=game7d.launch_options(self.settings["game"]), events=list(self.events),
@@ -801,9 +816,9 @@ class Engine:
                 raise ValueError("Unknown button.")
             self.dirty = True
 
-    @staticmethod
-    def starters():
-        return json.loads((Path(__file__).resolve().parent / "starters.json").read_text(encoding="utf-8"))
+    def starters(self):
+        rows = json.loads((Path(__file__).resolve().parent / "starters.json").read_text(encoding="utf-8"))
+        return [r for r in rows if r["kind"] != "seven" or self.has_seven()]
 
     def housekeeping(self):
         while not self.stopping.wait(2):
@@ -916,7 +931,7 @@ def check_commands(rows, kind, profile, kept=()):
     for row in rows:
         word, viewer = "!" + clean(row.get("command"), 30).casefold().lstrip("!"), clean(row.get("viewer"), 60).casefold().lstrip("@")
         if not re.fullmatch(r"![^\s!]{1,29}", word):
-            raise ValueError("Type each command as one word, such as !zombie.")
+            raise ValueError("Type each command as one word, such as !hello.")
         if (word, viewer) in seen:
             raise ValueError(f"{word} is in the list twice.")
         seen.add((word, viewer))

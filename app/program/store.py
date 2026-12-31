@@ -28,12 +28,16 @@ def overlay_choices():
             "alerts": True, "reward_list": True, "gift_strip": False}
 
 
+# The 7 Days to Die profile. Its add-on brings it in, and people from before version 1.8 already have it.
+SEVEN = dict(id="seven", name="7 Days to Die", kind="seven")
+
+
 def default_settings():
     brand = read_json(BASE / "brand.json") or {}
     look = colors.find(brand.get("template")) or dict(accent=brand.get("accent", "#e4e7ec"), second="", face=colors.FACE, text=colors.TEXT)
     return {
         "profile": "general",
-        "profiles": [dict(id="general", name="General", kind="general"), dict(id="seven", name="7 Days to Die", kind="seven")],
+        "profiles": [dict(id="general", name="General", kind="general")],  # games come with their add-on, see SEVEN
         "stream_name": brand.get("stream_name", "My Stream"),
         "handle": brand.get("handle", ""),  # the TikTok username, with @
         "accent": look["accent"],

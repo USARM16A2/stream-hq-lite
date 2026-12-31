@@ -7,6 +7,13 @@ import io, urllib.error, urllib.request, zipfile
 import addons, colors, engine, fakes, game7d, gifts, packages, phone, store, tikfinity
 
 
+def with_seven(e):
+    """Someone who already has the 7 Days to Die profile."""
+    if not e.row("seven"):
+        e.settings["profiles"].append(dict(store.SEVEN)); e.settings["overlay"]["seven"] = store.overlay_choices()
+    return e
+
+
 def until(check, seconds=8):
     end = time.time() + seconds
     while time.time() < end:
@@ -19,7 +26,7 @@ def until(check, seconds=8):
 class Base(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, self.folder, True)
-        self.e = engine.Engine(self.folder)
+        self.e = with_seven(engine.Engine(self.folder))
         self.world = fakes.World()
         self.server = fakes.game(self.world, self.e.settings["game"]["token"])
         self.e.settings["game"].update(port=self.server.server_port, gap=1)
@@ -152,7 +159,7 @@ class Counting(Base):
         self.e.update_settings({"profile": "general"}); self.assertIn("<p>", look.page()); self.e.act("look", {"do": "remove", "id": mine}); self.assertEqual(look.page(), first)
 
     def test_look_from_before_designs_is_kept(self):
-        (self.folder / "overlay-custom.html").write_text("<html>old look /overlay/state</html>"); (self.folder / "settings.json").unlink(missing_ok=True)
+        (self.folder / "overlay-custom.html").write_text("<html>old look /overlay/state</html>"); store.write_json(self.folder / "settings.json", dict(profiles=[*store.default_settings()["profiles"], store.SEVEN]))
         again = engine.Engine(self.folder)
         for profile in ("general", "seven"): again.update_settings({"profile": profile}); self.assertIn("old look", again.look.page())
         again.act("look", {"do": "choose", "id": ""}); again.save_settings(); self.assertEqual(engine.Engine(self.folder).look.current(), "")
@@ -243,7 +250,7 @@ class Counting(Base):
         self.e.act("commands", {"rows": [self.order(), self.order(command="vip", viewer="someone")]})
         _, data = packages.make(self.e); text = b"".join(zipfile.ZipFile(io.BytesIO(data)).read(n) for n in zipfile.ZipFile(io.BytesIO(data)).namelist())
         for secret in ("SecretName", "hunter2", "privateme", "someone", self.e.settings["game"]["token"]): self.assertNotIn(secret.encode(), text)
-        folder = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, folder, True); friend = engine.Engine(folder); before = json.dumps(friend.settings["rules"])
+        folder = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, folder, True); friend = with_seven(engine.Engine(folder)); before = json.dumps(friend.settings["rules"])
         name = packages.add(friend, *packages.read(data)); self.assertEqual(name, "General 2")
         self.assertIn("mine", friend.look.page()); self.assertIn("!hi", [c["command"] for c in friend.commands()]); self.assertNotIn("!vip", [c["command"] for c in friend.commands()])
         friend.update_settings({"profile": "general"}); self.assertNotIn("mine", friend.look.page()); self.assertNotIn("!hi", [c["command"] for c in friend.commands()]); self.assertEqual(json.dumps(friend.settings["rules"]), before)
@@ -431,13 +438,28 @@ class Profiles(Base):
             with self.assertRaises((ValueError, OSError)): self.e.act("profile_add", bad)
         self.e.act("profile_rename", dict(id=name, name="Hard mode")); self.assertEqual(self.e.overlay_state()["profile"], "Hard mode")
         self.e.act("profile_remove", dict(id=name)); self.assertEqual(self.e.settings["profile"], "general")
-        with self.assertRaises(ValueError): self.e.act("profile_remove", dict(id="seven"))
+        with self.assertRaises(ValueError): self.e.act("profile_remove", dict(id="general"))
+        self.e.act("profile_remove", dict(id="seven")); self.assertFalse(self.e.has_seven())
 
     def test_settings_from_before_profiles_still_work(self):
         old = store.default_settings(); [old.pop(k) for k in ("profiles", "profile_rules", "prompts")]; old["game"].pop("backpack"); old["profile"] = "seven"
         store.write_json(self.folder / "settings.json", old)
         store.write_json(self.folder / "session.json", dict(queue=[dict(id="1", action="xp", amount=5, sender="V")]))
-        again = engine.Engine(self.folder); self.assertEqual(again.state()["queue"][0]["text"], "5 bonus XP"); again.update_settings({"accent": "#ff0000"})
+        again = engine.Engine(self.folder); self.assertEqual([p["id"] for p in again.settings["profiles"]], ["general", "seven"]); self.assertEqual(again.state()["queue"][0]["text"], "5 bonus XP"); again.update_settings({"accent": "#ff0000"})
+
+    def test_a_new_setup_has_no_games(self):
+        folder = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, folder, True); new = engine.Engine(folder)
+        for _ in range(2):  # and not after a restart either
+            self.assertEqual([p["id"] for p in new.settings["profiles"]], ["general"]); self.assertEqual([s["name"] for s in new.starters()], ["Just chatting"])
+            state = new.state(); self.assertFalse(state["has_seven"]); self.assertEqual(list(state["actions"]), ["@message"]); new.overlay_state()
+            seen = json.dumps([{k: v for k, v in state.items() if k not in ("settings", "launch")}, new.overlay_state()]).lower()
+            for word in ("7 days", "zombie "): self.assertNotIn(word, seen)
+            for bad in (dict(name="x", kind="seven"), dict(name="x", kind="addon:none")):
+                with self.assertRaises((ValueError, OSError)): new.act("profile_add", bad)
+            self.e.settings["profile"] = "seven"; before = json.dumps(new.settings, sort_keys=True)
+            with self.assertRaisesRegex(ValueError, "7 Days to Die Plus"): packages.add(new, *packages.read(packages.make(self.e)[1]))
+            self.assertEqual(json.dumps(new.settings, sort_keys=True), before)
+            new.save_settings(); new.save_session(); new = engine.Engine(folder)
 
     def test_saved_prompts(self):
         self.e.act("prompt_save", dict(title="A", text="one")); self.e.act("prompt_save", dict(title="A", text="two"))

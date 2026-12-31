@@ -1,8 +1,9 @@
 # 7 Days to Die Plus
 
-An optional add-on for Stream HQ Lite. The app stays as plain as it is for everyone who doesn't add this.
+The 7 Days to Die add-on for Stream HQ Lite. People who don't add it see nothing about the game.
 
 **What you get**
+- Zombies, animals, items, XP, air drops and hordes from gifts, follows, likes and chat commands. These work without the game mod.
 - The viewer's name above every zombie or animal they spawn, and "(name) got you!" when one of them kills you.
 - 29 timed effects (30 seconds each, more gifts add time): slow, fast, melee only, infinite ammo, god mode and so on.
 - 18 one-off events: big heads, dance-off, blackout, fog, storm and so on.
@@ -12,16 +13,18 @@ An optional add-on for Stream HQ Lite. The app stays as plain as it is for every
 - Off until you switch them on: explosion-proof land claims, and `/home`, `/set home`, `/trader`, `/back` in the game's chat.
 
 ## Install
-You need a world you host yourself on Windows, with Stream HQ Lite's rewards already working in it.
+For everything, you need a world you host yourself on Windows. On a dedicated server only the rewards in the first line above work.
 1. In Stream HQ Lite, turn rewards off. In **Setup**, press **Add a package or add-on file** and choose `7-Days-to-Die-Plus.zip`.
-2. Press **Open the add-ons folder**, open `seven-days-plus`, and run **Install the game mod** with the game closed.
-3. Start the game **without Easy Anti-Cheat**. The game doesn't load mods like this one with it on.
-4. Turn rewards on. The Live tab should say "Game mod 1.1.0". Try a reward from Setup before you go live.
+2. Follow **7 Days to Die** in Setup to connect the game. It takes one line in Steam.
+3. Press **Open the add-ons folder**, open `seven-days-plus`, and run **Install the game mod** with the game closed.
+4. Start the game **without Easy Anti-Cheat**. The game doesn't load mods like this one with it on.
+5. Turn rewards on. The Live tab should say "Game mod 1.1.0". Try a reward from Setup before you go live.
 
-In Stream HQ Lite 1.7.3 and older, the add-on gets its own profile with its own reward list. In newer versions its rewards join the
-7 Days to Die profile you already have.
+In Stream HQ Lite 1.7.3 and older, the add-on gets its own profile with its own reward list. In newer versions it brings in the
+7 Days to Die profile, or adds to the one you already have.
 
-To take it out: run **Remove the game mod**, then delete the `seven-days-plus` folder. The rest keeps working.
+To take it out: run **Remove the game mod**, then delete the `seven-days-plus` folder. The profile and
+its basic rewards keep working until you remove the profile in Edit profiles.
 
 ## Options
 `%LOCALAPPDATA%\Stream HQ Lite\7 Days Plus\options.txt` appears the first time the game starts with the mod. Each line says what it

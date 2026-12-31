@@ -32,6 +32,8 @@ class UpdateTest(unittest.TestCase):
         (self.tmp / "app dir/program/version.json").write_text(json.dumps(
             json.loads((ROOT / "app/program/version.json").read_text()) | {"address": self.address}))
         self.built = json.loads((ROOT / "app/program/version.json").read_text())["version"]
+        (self.tmp / "data").mkdir()  # someone who already has the 7 Days to Die profile
+        (self.tmp / "data/settings.json").write_text(json.dumps({"profiles": [{"id": "general", "name": "General", "kind": "general"}, {"id": "seven", "name": "7 Days to Die", "kind": "seven"}]}))
         self.start()
 
     def bundle(self, version, *rest, **more): return bundle(version, *rest, address=self.address, **more)

@@ -81,7 +81,7 @@ def add(engine, info, design=None, addon=None):
             kind = "addon:" + addons.install(engine.folder, addon)
             if addons.load(engine.folder, kind[6:]).extends == "seven":
                 kind = "seven"
-        elif info.get("needs") and not addons.extending(engine.folder, "seven"):
+        elif info.get("needs") and kind == "seven" and not addons.extending(engine.folder, "seven"):
             raise ValueError(f"That package needs the add-on {str(info['needs'])[:40]}. Add that first. Nothing was changed.")
         before, was = engine.settings["designs"].copy(), engine.settings["profile"]
         identity = None

@@ -12,15 +12,14 @@ A lightweight Windows control panel for TikTok LIVE streamers.
 - **One overlay** for OBS or TikTok LIVE Studio, with a link for each: viewers, likes, stream time, goal bar, alerts and an on-screen notice. Each can be switched on or off while live, and the look can be changed with an AI assistant.
 - **Gifts, Likes and Commands tabs:** each gift, like count, follow or chat command can show a message on stream or start a game reward. Viewer points are optional.
 - **Gift effects strip:** shows viewers each gift with its icon and what it does, straight from your list. Gift pictures aren't included; add your own pack, or let the app fetch them as gifts arrive.
-- **7 Days to Die (optional):** zombies, items, XP and air drops, with no mod needed.
 - **Your style without an AI:** a Style tab with your name, your logo and ready color templates, or your own four colors.
-- **Zombie limit and waiting list:** set how many zombies can be alive at once and how many rewards can wait. Waiting rewards are kept when the stream ends.
+- **Waiting list:** set how many rewards can wait. Waiting rewards are kept when the stream ends.
 - **Your own designs:** keep several overlay designs and use a different one in each profile. Socials can take turns with your icon.
 - **Packages:** add a ready profile, or save yours as a file for someone else.
 - **Profiles:** switch with one click. Each keeps its own rewards, design and overlay choices.
 - **Phone control** on your own Wi-Fi: read chat, switch profiles, run rewards.
 - **Prompt library** for changing designs or connecting other games with an AI assistant, through add-ons.
-- **Add-ons (optional):** [7 Days to Die Plus](addons/seven-days-plus) puts the viewer's name above every creature they spawn, and adds timed effects, supply drops and heals. [Download the add-on](https://github.com/USARM16A2/stream-hq-lite/raw/main/download/7-Days-to-Die-Plus.zip).
+- **Games are add-ons:** the app has no games in it until you add one, so you never see the ones you don't play. The first is [7 Days to Die Plus](addons/seven-days-plus): zombies, items, XP and air drops from gifts, the viewer's name above every creature they spawn, timed effects, supply drops and heals. [Download the add-on](https://github.com/USARM16A2/stream-hq-lite/raw/main/download/7-Days-to-Die-Plus.zip).
 - **Updates** show up in the app. It installs them only when you press the button, keeps everything you made (settings, designs, profiles, add-ons), makes a backup first, and goes back by itself if a new version doesn't start.
 
 It needs Windows and TikFinity Desktop. Everything runs on your own computer.

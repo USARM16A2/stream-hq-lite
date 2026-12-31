@@ -39,13 +39,13 @@ const LIKE_TRIGGERS = ["likes", "viewer_likes"], MESSAGE = "@message";
 const free = () => state.kind === "seven"; // other creatures and items can be typed in
 /* The "what happens" and "amount" cells, the same for gifts, likes and commands. */
 function whatCells(row, i, cell, edit, changed) {
-  const known = {...state.actions}, custom = !(row.action in known), kind = row.action.split(":")[0], action = el("select");
-  options(action, [...Object.entries(known), ...(free() ? [["custom:spawn", "Other creature"], ["custom:item", "Other item"]] : custom ? [["custom:" + kind, "Choose a reward"]] : [])], custom ? "custom:" + kind : row.action);
+  const known = {...state.actions}, custom = !(row.action in known), kind = row.action.split(":")[0], gone = custom && free() && !["spawn", "item"].includes(kind), action = el("select"); // gone: a saved reward whose add-on is missing
+  options(action, [...Object.entries(known), ...(free() ? [["custom:spawn", "Other creature"], ["custom:item", "Other item"]] : custom ? [["custom:" + kind, "Choose a reward"]] : []), ...(gone ? [[row.action, "Needs its add-on: " + row.action.split(":").pop().replaceAll("_", " ")]] : [])], gone ? row.action : custom ? "custom:" + kind : row.action);
   action.setAttribute("aria-label", `What happens, row ${i + 1}`);
   action.addEventListener("change", () => { row.action = action.value.startsWith("custom:") ? action.value.slice(7) + ":" : action.value; if (row.action === "xp") row.amount = 1000; else if (+row.amount > 100) row.amount = 1; changed(true); });
   const what = cell(action);
   if (row.action === MESSAGE) { what.append(edit(Object.assign(el("input"), {value: row.text ?? "", maxLength: 120, placeholder: "{name} is here!", className: "custom"}), "Message", "text")); cell(""); return; }
-  if (custom && free()) { const name = Object.assign(el("input"), {value: row.action.slice(kind.length + 1), placeholder: kind === "spawn" ? "Creature name in the game" : "Item name in the game", className: "custom"});
+  if (custom && free() && !gone) { const name = Object.assign(el("input"), {value: row.action.slice(kind.length + 1), placeholder: kind === "spawn" ? "Creature name in the game" : "Item name in the game", className: "custom"});
     if (kind === "spawn") name.setAttribute("list", "creatures"); what.append(edit(name, "Name", "action", () => `${kind}:${name.value.trim()}`)); }
   cell(edit(Object.assign(el("input"), {type: "number", min: 1, value: row.amount}), "Amount", "amount")).className = "amount";
 }
@@ -104,7 +104,7 @@ function drawCommands() {
   $("#command-rows").replaceChildren(...commandRows.map((row, i) => {
     const tr = el("tr"), {cell, edit} = rowTools(tr, row, i, dirty), field = (name, key, more) => edit(Object.assign(el("input"), {value: row[key] ?? "", ...more}), name, key), num = {type: "number", min: 0};
     const on = Object.assign(el("input"), {type: "checkbox", checked: row.enabled}); cell(edit(on, "On", "enabled", () => on.checked));
-    cell(field("Command", "command", {placeholder: "!zombie", maxLength: 30}));
+    cell(field("Command", "command", {placeholder: "!hello", maxLength: 30}));
     whatCells(row, i, cell, edit, dirty);
     cell(field("Points", "cost", num)).className = "amount points"; cell(field("Seconds to wait for everyone", "all_wait", num)).className = "amount"; cell(field("Seconds to wait for each viewer", "each_wait", num)).className = "amount";
     cell(field("Only for", "viewer", {placeholder: "Everyone", maxLength: 60}));
@@ -130,19 +130,19 @@ async function switchTo(id) {
   await press("settings", {profile: id});
 }
 addEventListener("keydown", e => { const p = e.altKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code) && state?.settings.profiles[e.code[5] - 1]; if (p) { e.preventDefault(); switchTo(p.id); } });
-let profileKey = "";
+let profileKey = "", startersKey = "";
 function drawProfiles() {
-  const s = state.settings, key = JSON.stringify([s.profiles, state.addons]);
+  const s = state.settings, key = JSON.stringify([s.profiles, state.addons, state.has_seven]);
   if (key !== profileKey) {
     profileKey = key;
     $("#profiles").replaceChildren(...s.profiles.map(p => { const b = el("button", p.name); b.dataset.profile = p.id; b.onclick = () => switchTo(p.id); return b; }));
     $("#profile-list").replaceChildren(...s.profiles.map(p => {
       const line = el("div", "", "row"), name = Object.assign(el("input"), {value: p.name, maxLength: 30}); name.setAttribute("aria-label", "Name of " + p.name);
       name.onchange = () => press("profile_rename", {id: p.id, name: name.value}); line.append(name);
-      if (!["general", "seven"].includes(p.id)) { const b = el("button", "Remove"); b.setAttribute("aria-label", "Remove " + p.name); confirmPress(b, "Press again to remove", () => press("profile_remove", {id: p.id})); line.append(b); }
+      if (p.id !== "general") { const b = el("button", "Remove"); b.setAttribute("aria-label", "Remove " + p.name); confirmPress(b, "Press again to remove", () => press("profile_remove", {id: p.id})); line.append(b); }
       return line;
     }));
-    options($("#profile-kind"), [["general", "Overlay, chat and alerts only"], ["seven", "7 Days to Die with its own reward list"], ...state.addons.filter(a => !a.problem).map(a => ["addon:" + a.id, "Add-on: " + a.name])], "general");
+    options($("#profile-kind"), [["general", "Overlay, chat and alerts only"], ...(state.has_seven ? [["seven", "7 Days to Die with its own reward list"]] : []), ...state.addons.filter(a => !a.problem).map(a => ["addon:" + a.id, "Add-on: " + a.name])], "general");
     $("#addons").replaceChildren(...state.addons.map(a => el("li", a.problem ? `${a.name}: ${a.problem}` : a.name, a.problem ? "warn" : "")));
   }
   $$("#profiles button").forEach(b => { b.classList.toggle("on", b.dataset.profile === s.profile); b.setAttribute("aria-pressed", b.dataset.profile === s.profile); });
@@ -183,7 +183,7 @@ const NEXT = {look: ["When you have the answer, paste it in the Overlay tab and 
 for (const group of [...new Set(PROMPTS.map(p => p.group))]) {
   const panel = el("div", "", "panel"); panel.append(el("h2", group));
   for (const p of PROMPTS.filter(p => p.group === group)) {
-    const box = el("details", "", "prompt"), head = el("summary"); head.append(el("b", p.title), el("span", p.about));
+    const box = el("details", "", p.seven ? "prompt only-seven" : "prompt"), head = el("summary"); head.append(el("b", p.title), el("span", p.about));
     const wish = Object.assign(el("textarea"), {rows: 3, placeholder: p.hint}), label = el("label", p.ask); label.append(wish);
     const copy = el("button", "Copy prompt", "main"), row = el("div", "", "row"); copy.onclick = () => copyPrompt(p.make, wish.value); row.append(copy);
     box.append(head, label, row);
@@ -306,7 +306,7 @@ function drawQueue() {
 
 function draw() {
   const s = state.settings, seven = state.kind === "seven", game = state.game_rewards, profile = s.profiles.find(p => p.id === s.profile);
-  document.body.classList.toggle("is-seven", seven); document.body.classList.toggle("has-game", game); drawProfiles(); drawPhone(); drawOwn();
+  document.body.classList.toggle("is-seven", seven); document.body.classList.toggle("has-seven", state.has_seven); document.body.classList.toggle("has-game", game); drawProfiles(); drawPhone(); drawOwn();
   const root = document.documentElement.style; for (const [name, value] of Object.entries(state.colors)) root.setProperty("--" + name, value); root.colorScheme = state.colors.scheme;
   drawTemplates(); $("#hard-to-read").hidden = state.readable; $("#logo-none").hidden = state.has_logo; $$("[data-shown]").forEach(b => b.checked = s.overlay[s.profile][b.dataset.shown]);
   $("#alive").textContent = state.alive ?? "–";
@@ -347,7 +347,7 @@ function draw() {
   $("#design-old").hidden = !state.look.old; $("#design-remove").hidden = $("#design-name-row").hidden = !state.look.own; if ($("#design-name") !== document.activeElement) $("#design-name").value = state.look.designs.find(d => d.id === state.look.current)?.name ?? "";
   if (state.look.preview !== previewKey) { previewKey = state.look.preview; sizePreview(); }
   $("#icon-reset").hidden = !state.own_icon; $("#wallets").textContent = state.wallets ? `${state.wallets.toLocaleString()} viewers have points` : ""; $$(".points").forEach(x => x.hidden = !s.points.on);
-  if (!$("#starters").children.length) $("#starters").replaceChildren(...state.starters.map((x, number) => { const line = el("li", "", "starter"), text = el("div"), b = el("button", "Add"); b.setAttribute("aria-label", "Add " + x.name); text.append(el("b", x.name), el("span", x.about)); b.onclick = () => unsaved() || call("/api/starter", {number}).then(() => { toast(`Added. It's the profile you're in now.`); refresh(); }, () => {}); line.append(text, b); return line; }));
+  if (startersKey !== (startersKey = state.starters.map(x => x.name).join("|"))) $("#starters").replaceChildren(...state.starters.map((x, number) => { const line = el("li", "", "starter"), text = el("div"), b = el("button", "Add"); b.setAttribute("aria-label", "Add " + x.name); text.append(el("b", x.name), el("span", x.about)); b.onclick = () => unsaved() || call("/api/starter", {number}).then(() => { toast(`Added. It's the profile you're in now.`); refresh(); }, () => {}); line.append(text, b); return line; }));
   if (!s.welcomed && !$("#welcome").open && !welcomed) { welcomed = true; $("#welcome-name").value = s.stream_name === "My Stream" ? "" : s.stream_name; $("#welcome").showModal(); }
   $("#launch").textContent = state.launch; drawUpdates();
   $("#setup-local").hidden = s.game.mode !== "local"; $("#setup-server").hidden = s.game.mode !== "server";

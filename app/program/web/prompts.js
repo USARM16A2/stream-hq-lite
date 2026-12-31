@@ -95,7 +95,7 @@ Tell me what you couldn't test. ${TALK}
 THE ADD-ON GUIDE
 
 ${c.guide}`},
-  {group: "Games and gifts", title: "Plan my reward list", about: "Which gift, like count or command should do what.", ask: "What kind of stream is it?", hint: "7 Days to Die, small chat, I want cheap gifts to help me and big ones to cause trouble",
+  {group: "Games and gifts", title: "Plan my reward list", about: "Which gift, like count or command should do what.", ask: "What kind of stream is it?", hint: "A survival game, small chat, I want cheap gifts to help me and big ones to cause trouble",
     make: (w, c) => `Help me plan which TikTok gifts, follows and likes trigger what in my game.
 
 ${ABOUT(c)}
@@ -113,7 +113,7 @@ Everything this profile can do: ${c.actions}
 How the list works: a gift with its own row uses that row. Any other gift uses the highest "any gift worth" row it reaches. A streak of 5 gifts counts 5 times. There are also rows for a first follow, a share, every so many likes from one viewer, and every so many likes in total.
 
 Suggest a balanced list as a table with the same columns as the app: When, Which, What happens, Amount. Add a few chat commands too, with a waiting time for each. Use only rewards from the list above. Check current TikTok coin prices for any gift you name, and tell me if you can't. Say which rows could get out of hand if someone sends 50 at once. Don't promise viewers anything for money that the game might not deliver.`},
-  {group: "Games and gifts", title: "A 7 Days to Die mod for more control", about: "For things the app can't do by itself, such as timed effects or the viewer's name on a zombie.", ask: "What should it be able to do?", hint: "Show the viewer's name above the zombie they sent, and give me slow motion for 10 seconds", after: "addon",
+  {group: "Games and gifts", seven: true, title: "A 7 Days to Die mod for more control", about: "For things the app can't do by itself, such as timed effects or the viewer's name on a zombie.", ask: "What should it be able to do?", hint: "Show the viewer's name above the zombie they sent, and give me slow motion for 10 seconds", after: "addon",
     make: (w, c) => `Help me add a small 7 Days to Die mod that gives my stream more control over the game than Stream HQ Lite has by itself.
 
 ${ABOUT(c)}
@@ -134,7 +134,7 @@ THE ADD-ON GUIDE
 
 ${c.guide}`},
 
-  {group: "Help", title: "Something isn't working", about: "Includes a problem report without keys, passwords or viewer names.", ask: "What did you do, and what happened?", hint: "I sent a test zombie and nothing appeared",
+  {group: "Help", title: "Something isn't working", about: "Includes a problem report without keys, passwords or viewer names.", ask: "What did you do, and what happened?", hint: "I sent a test reward and nothing happened",
     make: (w, c) => `Something isn't working in Stream HQ Lite. Help me find out why, one step at a time, starting with the simplest check.
 
 ${ABOUT(c)}

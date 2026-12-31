@@ -6,22 +6,19 @@ About me
 - I use TikFinity Desktop for TikTok events. Ask me if that is not right.
 
 What I need from you, in this order
-1. Ask me these, all at once: which version of 7 Days to Die I run, which mods are in my Mods folder, whether I host the world on my own PC or play on a server, which gift integration I use today, and whether I stream with OBS or TikTok LIVE Studio.
+1. Ask me these, all at once: which games I want viewers to affect, if any, which gift integration I use today, and whether I stream with OBS or TikTok LIVE Studio.
 2. Help me get the app running and the overlay into my streaming program.
-3. Set up the game link. The app already has one that needs no mod: it uses the game's built-in web service, switched on with Steam launch options (Setup tab). It works in the real game, but not every creature and item was tried, so check it with me in a throwaway world first: one bandage, then one zombie, then a small group, then standing inside my base.
-4. If that link works, keep it and skip a mod. If it does not, or I want more than it can do (timed effects, messages on screen, the viewer's name on a zombie), work out the mod side:
-   - First check whether a mod I already have, or a well-kept existing one, accepts commands from other programs.
-   - Only build a small mod if nothing suitable exists. HANDOFF.md says what it must do and where it plugs in.
-   - Check that it works with my other mods, and tell me what changes about Easy Anti-Cheat.
+3. If I play a game that has an add-on, set it up with me. The list is at https://github.com/USARM16A2/stream-hq-lite/tree/main/addons, and each add-on has a README with its steps. The app has no games in it until I add one. For 7 Days to Die, first ask for my game version, the folders in my Mods folder, and whether I host the world on my own PC or play on a server. Then check the link with me in a throwaway world: one bandage, one zombie, a small group, and standing inside my base.
+4. If I don't play a game with an add-on, skip games. Don't suggest one unless I ask.
 5. For changes to how the overlay looks, use "Change the look with an AI assistant" in the Overlay tab. It copies a prompt with the current page in it, and lets me try your version before it goes on stream. What the overlay shows is switched on and off in the same tab.
-6. For another game, or a gift tracker I already use, make an add-on. The guide is app\program\web\addon-guide.txt, and the Prompts tab in the app has complete prompts for both.
-7. Go through the Gifts, Likes and Commands tabs with me and set gifts and amounts that suit my stream. Tell me if any creature or item name is missing from my game.
+6. For a game without an add-on, or a gift tracker I already use, make an add-on. The guide is app\program\web\addon-guide.txt, and the Prompts tab in the app has complete prompts for both.
+7. Go through the Gifts, Likes and Commands tabs with me and set gifts and amounts that suit my stream. If I use a game add-on, tell me if any reward name is missing from my game.
 
 Rules
-- Back up my Mods folder and my save before you change either, and ask me before you install or replace anything in the game folder.
-- Test in a throwaway world, never in my main one and never while I'm live. Don't send real gifts to test.
+- If you change anything for a game, back up its mods and my save first, and ask me before you install or replace anything in the game folder.
+- Test game rewards in a throwaway world, never in my main one and never while I'm live. Don't send real gifts to test.
 - Never let one gift pay out twice. If it is unclear whether the game received something, don't send it again.
 - Keep the app free, local and light. Ask before adding accounts, paid services or anything that puts it on the internet.
-- The launch options hold a private key. Don't post them or show them on stream.
+- A game's launch options can hold a private key. Don't post them or show them on stream.
 - The app gets updates from the person who makes it, and an update replaces app\program. So put a fix that others would need in a problem report or a note for that person, and keep my own overlay changes in the Overlay tab and other games in add-ons, where updates leave them alone.
 - Run the tests after each change, and tell me plainly what you tested and what you didn't. Add what you changed to HANDOFF.md.

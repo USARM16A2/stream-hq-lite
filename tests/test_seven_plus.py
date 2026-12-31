@@ -2,7 +2,7 @@
 import base64, io, json, sys, threading, time, unittest, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_lite import Base, addons, engine, packages, store, until
+from test_lite import Base, addons, engine, packages, shutil, store, tempfile, until
 
 SOURCE = Path(__file__).resolve().parent.parent / "addons" / "seven-days-plus"
 
@@ -42,7 +42,7 @@ class Plus(Base):
 
     def test_joins_the_profile_that_is_there(self):
         self.e.act("profile_add", dict(name="x", kind="addon:seven-days-plus"))
-        self.assertEqual((self.e.settings["profile"], len(self.e.settings["profiles"])), ("seven", len(engine.Engine(self.folder).settings["profiles"])))
+        self.assertEqual((self.e.settings["profile"], len(self.e.settings["profiles"])), ("seven", 2))
         self.e.act("rules", dict(rows=[store.rule("gift", "Rose", "spawn:zombieSteve", 2), store.rule("follow", "", "effect:slow", 2), store.rule("share", "", "@message", 1) | {"text": "hi"}]))
         self.assertEqual([r["action"] for r in self.e.settings["rules"]], ["spawn:zombieSteve"])  # what older versions read
         self.go(); self.gift(); self.e.on_event("follow", dict(userId="f", nickname='A"; kill \u00e9'))
@@ -51,6 +51,14 @@ class Plus(Base):
         self.assertEqual(self.plain_spawns(), []); self.assertIn("Game mod 1.0.0", self.e.game_status["text"]); self.assertTrue(until(lambda: self.e.creatures))
         self.world.spot = False; self.gift(); self.assertTrue(until(lambda: "No open ground" in self.e.game_status["text"])); self.assertEqual(len(self.e.queue), 1)
         self.e.act("send", dict(action="heal:cure", amount=1)); self.assertTrue(until(lambda: ("heal cure", "You") in self.sent))  # spawns wait, heals don't
+
+    def test_brings_the_game_into_a_new_setup(self):
+        folder = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, folder, True); new = engine.Engine(folder)
+        addons.install(folder, bundle()); new.act("profile_add", dict(name="x", kind="addon:seven-days-plus"))
+        self.assertEqual([p["name"] for p in new.settings["profiles"]], ["General", "7 Days to Die"]); self.assertEqual(new.settings["profile"], "seven")
+        self.assertEqual(len(new.rules()), 11); self.assertEqual(len(new.starters()), 3); self.assertTrue(new.overlay_state()["gift_menu"]); self.assertEqual(new.state()["kind"], "seven")
+        new.act("rules", dict(rows=[store.rule("gift", "Rose", "xp", 5)])); new.act("profile_remove", dict(id="seven")); new.act("profile_add", dict(name="x", kind="addon:seven-days-plus"))
+        self.assertEqual([r["amount"] for r in new.rules()], [5]); self.assertEqual(engine.Engine(folder).settings["profile"], "seven")
 
     def test_without_the_mod_the_built_in_rewards_still_work(self):
         self.mod = False; self.go()

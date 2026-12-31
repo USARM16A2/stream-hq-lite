@@ -3,7 +3,7 @@ STREAM HQ LITE
 What it does
 - Shows your TikTok chat, gifts, follows, likes and viewers in one window.
 - Gives you one overlay link for OBS or TikTok LIVE Studio: counts, goal bar, alerts, notice.
-- In the 7 Days to Die profile, turns gifts, follows and likes into things that happen in your game.
+- With a game add-on, turns gifts, follows and likes into things that happen in your game.
 
 First start
 1. Right-click the zip and choose Extract All. Put the folder somewhere it can stay.
@@ -11,12 +11,14 @@ First start
    (It appears because the file came from the internet.) There is nothing to install.
 3. Optional: double-click "Add desktop shortcut".
 4. Open TikFinity Desktop. The top right of the app turns to "TikFinity connected".
-5. Open the Setup tab for the overlay and the game.
+5. Open the Setup tab for the overlay.
+6. Playing a game that has an add-on? Get it at https://github.com/USARM16A2/stream-hq-lite/tree/main/addons and add the zip
+   in Setup under "Packages and add-ons". Games you don't add never show up in the app.
 
 Profiles
 - The buttons at the top switch profiles. Alt and a number does the same. Edit profiles adds your own.
 - Each profile keeps its own gifts, likes and commands, its own design and its own choice of what shows on stream.
-- Setup has ready packages, such as "Just chatting" or "7 Days: chaos". Adding one makes a new profile.
+- Setup has ready packages, such as "Just chatting". Adding one makes a new profile.
 - "Save this profile as a package" makes a file others can add. Your key, passwords and viewers are left out.
 
 Gifts, Likes and Commands tabs
@@ -24,7 +26,7 @@ Gifts, Likes and Commands tabs
 - Gift icons: press Add gift icons in the Gifts tab and choose a zip of gift pictures named after the gifts. The app
   comes without pictures. A missing one is fetched from TikTok when someone sends that gift.
 - Gift effects: tick it in the Gifts tab to show each gift, its icon and what it does on stream.
-- Commands: words viewers type in chat, such as !zombie. Set how long everyone and each viewer has to wait.
+- Commands: words viewers type in chat, such as !hello. Set how long everyone and each viewer has to wait.
 - Each can start a game reward or show a message on stream. Game rewards only run while rewards are on.
 - Viewer points are optional. Viewers earn them and pay with them for commands.
 
@@ -47,7 +49,7 @@ Before you use it live
 - Try the game rewards in a test world first. Setup has a "Send to game" button.
 - Your current gift integration and this one would both react to the same gift. Turn off one of them.
 - Rewards always start switched off. You turn them on in the Live tab.
-- "Pause zombies" holds spawns while healing and items keep arriving.
+- The Pause button in the Live tab holds back the dangerous rewards while the helpful ones keep arriving.
 
 Updates and problems
 - When an update is ready, the app says so at the top. Press Update now. If you're live, it asks first. It takes a few seconds and
