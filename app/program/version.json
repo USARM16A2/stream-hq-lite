@@ -1,8 +1,9 @@
 {
- "version": "1.7.3",
+ "version": "1.8",
  "notes": [
-  "Setup tab: Update now is never blocked. If the app sees a live, it asks if you want to update now or wait",
-  "Starting the app: a newer download replaces the older one that is still running, and your settings stay"
+  "Setup tab: add 7 Days to Die Plus for viewer names over their zombies and many more effects",
+  "Profiles: 7 Days to Die now comes as an add-on. If you already have the profile, you keep it",
+  "Gifts, Likes and Commands: a reward stays in your list if its add-on is missing"
  ],
  "address": "https://raw.githubusercontent.com/USARM16A2/stream-hq-lite/main/updates/latest.json"
 }

@@ -1,9 +1,10 @@
 {
- "version": "1.7.3",
- "file": "Stream-HQ-Lite-update-1.7.3.zip",
- "sha256": "d86189a91b08b0052c6090ccc8fddf139fbd5d97e9a9405b067662f433c2f651",
+ "version": "1.8",
+ "file": "Stream-HQ-Lite-update-1.8.zip",
+ "sha256": "980bd75bf99528804d2a34027a7e9cefaee23b1fddc109905df401a765b240d4",
  "notes": [
-  "Setup tab: Update now is never blocked. If the app sees a live, it asks if you want to update now or wait",
-  "Starting the app: a newer download replaces the older one that is still running, and your settings stay"
+  "Setup tab: add 7 Days to Die Plus for viewer names over their zombies and many more effects",
+  "Profiles: 7 Days to Die now comes as an add-on. If you already have the profile, you keep it",
+  "Gifts, Likes and Commands: a reward stays in your list if its add-on is missing"
  ]
 }
