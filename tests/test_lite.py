@@ -95,6 +95,46 @@ class Counting(Base):
         self.e.not_live_until = 0; viewers(); self.assertTrue(self.e.live)
         self.e.act("not_live", {}); viewers(); self.assertFalse(self.e.live); self.e.not_live_until = 0; viewers(); self.assertTrue(self.e.live)
 
+    def test_each_stream_starts_at_zero(self):
+        like = lambda total, count=1: self.e.on_event("like", dict(userId="a", nickname="A", likeCount=count, totalLikeCount=total, msgId=os.urandom(4).hex()))
+        viewers = lambda: self.e.on_event("roomUser", dict(viewerCount=3))
+        later = lambda seconds: self.e.session.update(heard=self.e.session["heard"] - seconds)
+        counts = lambda: [self.e.session[k] for k in ("likes", "followers", "coins")]
+        self.rules(("likes", 1000, "item:t", 1)); self.on()
+        viewers(); like(5000); self.gift(); self.e.on_event("follow", dict(userId="z", nickname="Z")); self.e.enqueue("item:t", 1, "A")
+        self.assertEqual(counts(), [5000, 1, 1])
+        # The app restarts, or TikFinity drops, in the middle of a live: everything stays.
+        self.e.on_status(False); self.e.on_status(True); later(600); viewers(); self.assertEqual(counts(), [5000, 1, 1])
+        self.e.save_session(); again = engine.Engine(self.folder); self.assertEqual(again.session["likes"], 5000)
+        # Opened again the next day: clean before the live starts, and waiting rewards are kept.
+        later(engine.NEW_STREAM + 60); self.e.save_session(); again = engine.Engine(self.folder)
+        self.assertEqual((again.session["likes"], again.session["followers"], again.elapsed(), len(again.queue)), (0, 0, 0, len(self.e.queue)))
+        # Left open, with an end that never came: the first sign of the next live clears it. No old milestone is paid.
+        self.assertEqual(self.e.session["likes"], 5000); viewers(); self.assertEqual(counts(), [0, 0, 0])
+        waiting = len(self.e.queue); like(4500); self.assertEqual((self.e.session["likes"], len(self.e.queue)), (4500, waiting))
+        # Left open after a proper end: clean by itself half an hour later, not before.
+        self.e.on_event("streamEnd", {}); self.e.check_live(); self.assertEqual(self.e.session["likes"], 4500)
+        later(engine.NEW_STREAM + 60); self.e.check_live(); self.assertEqual(self.e.session["likes"], 0)
+
+    def test_live_again_soon_after_an_end(self):
+        self.e.on_event("roomUser", dict(viewerCount=3)); self.gift()
+        self.e.on_event("like", dict(userId="a", likeCount=5, totalLikeCount=100, msgId="1")); self.e.on_event("streamEnd", {})
+        self.e.on_event("roomUser", dict(viewerCount=3)); self.assertEqual(self.e.session["likes"], 100)  # a late count, not a new live
+        self.e.not_live_until = 0; self.e.on_event("roomUser", dict(viewerCount=3))
+        self.assertEqual((self.e.session["likes"], self.e.session["coins"]), (0, 1))
+        self.e.on_event("like", dict(userId="a", likeCount=5, totalLikeCount=80, msgId="2")); self.assertEqual(self.e.session["likes"], 80)
+
+    def test_a_timer_started_by_hand_is_left_alone(self):
+        self.e.settings["auto_timer"] = False
+        self.e.on_event("roomUser", dict(viewerCount=3)); self.e.act("timer", {"do": "start"})
+        self.e.session["heard"] -= engine.NEW_STREAM + 60; self.e.on_event("roomUser", dict(viewerCount=3)); self.assertTrue(self.e.timer["running"])
+
+    def test_counts_saved_by_an_older_version(self):
+        self.e.session.update(likes=700); self.e.save_session(); file = self.folder / "session.json"
+        data = json.loads(file.read_text()); del data["session"]["heard"], data["session"]["ended"]; file.write_text(json.dumps(data))
+        self.assertEqual(engine.Engine(self.folder).session["likes"], 700)
+        os.utime(file, (time.time() - 9000,) * 2); self.assertEqual(engine.Engine(self.folder).session["likes"], 0)
+
     def test_each_profile_keeps_its_own_overlay_choices(self):
         self.e.update_settings({"overlay": {"general": {"likes": False}}})
         self.assertFalse(self.e.overlay_state()["show"]["likes"])

@@ -1,8 +1,8 @@
 {
- "version": "1.7.1",
+ "version": "1.7.2",
  "notes": [
-  "Setup tab: Update now no longer stays blocked after your live has ended",
-  "Setup tab: press I'm not live if the app has it wrong"
+  "Overlay: likes, follows, gifts and the stream timer start at zero for each new stream",
+  "Overlay: a restart or lost connection in the middle of a live keeps your counts"
  ],
  "address": "https://raw.githubusercontent.com/USARM16A2/stream-hq-lite/main/updates/latest.json"
 }

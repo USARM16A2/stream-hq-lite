@@ -21,6 +21,7 @@ HAZARDS = ("spawn:", "horde")
 MESSAGE = "@message"  # a reward every profile has: words on the overlay
 MESSAGE_LABEL = "Show a message on stream"
 SILENT = 300  # seconds without anything from TikTok before a live counts as over
+NEW_STREAM = 1800  # after this many quiet seconds, the next live is a new stream and its counts start at zero
 LIKES_LIMIT = 20  # most rewards one jump in likes can earn
 
 
@@ -83,7 +84,7 @@ def gift_details(data):
 
 def new_session():
     return dict(id=uuid.uuid4().hex, viewers=0, likes=0, likes_seen=False, start_likes=0, followers=0, shares=0,
-                gifts=0, coins=0, viewer_likes={}, supporters={}, followed=[], gift_counts={})
+                gifts=0, coins=0, viewer_likes={}, supporters={}, followed=[], gift_counts={}, heard=0, ended=False)
 
 
 class Engine:
@@ -97,6 +98,11 @@ class Engine:
         saved = store.read_json(self.folder / "session.json") or {}
         self.session = store.merge(new_session(), saved.get("session"))
         self.session["viewers"] = 0
+        if saved and "heard" not in (saved.get("session") or {}):  # from before 1.7.2: the file's own time is close enough
+            try:
+                self.session["heard"] = (self.folder / "session.json").stat().st_mtime
+            except OSError:
+                pass
         self.queue = [{"profile": "seven"} | q for q in saved.get("queue", []) if isinstance(q, dict) and q.get("action")]
         for row in self.settings["profiles"]:
             self.settings["overlay"][row["id"]] = store.overlay_choices() | self.settings["overlay"].get(row["id"], {})
@@ -122,6 +128,7 @@ class Engine:
         self.wallets = store.read_json(self.folder / "points.json") or {}  # viewer: [name, points]
         self.earned, self.used = {}, {}  # when viewers last earned points, and when commands were last used
         self.stopping = threading.Event()
+        self.reset_if_old()  # a restart in the middle of a live keeps its counts
 
     # ---------- saving ----------
     def save_settings(self):
@@ -257,6 +264,9 @@ class Engine:
             try:
                 with self.lock:
                     self.heard = time.monotonic()
+                    if kind != "streamEnd":  # an end that arrives late belongs to the old stream
+                        self.reset_if_old()
+                        self.session["heard"] = time.time()
                     handler(data)
                     self.dirty = True
             except Exception:
@@ -265,12 +275,15 @@ class Engine:
     def event_roomUser(self, data):
         if time.monotonic() < self.not_live_until:
             return
+        if self.session["ended"]:  # live again soon after the end: TikTok counts likes from zero, the rest carries on
+            self.session.update(ended=False, likes=0, likes_seen=False, viewer_likes={})
         if not self.live and self.settings["auto_timer"] and not self.timer["running"]:
             self.timer.update(running=True, since=time.time())
         self.live = True
         self.session["viewers"] = number(data.get("viewerCount"))
 
     def event_streamEnd(self, _data):
+        self.session["ended"] = True
         self.live_over("TikTok says the live has ended.", ignore=30)  # a last viewer count can still arrive after the end
 
     def live_over(self, text, silent=0, ignore=0):
@@ -282,12 +295,28 @@ class Engine:
         self.dirty = True
         self.log("system", text)
 
+    def fresh_counts(self):
+        """Counts for a new stream. Waiting rewards stay: viewers paid for them."""
+        self.session = new_session()
+        self.dirty = True
+
+    def reset_if_old(self):
+        """Start the counts at zero when TikTok has been quiet so long that the saved ones belong to an earlier stream."""
+        if not self.session["heard"] or abs(time.time() - self.session["heard"]) < NEW_STREAM:
+            return
+        self.fresh_counts()
+        if self.settings["auto_timer"] or not self.timer["running"]:  # a timer started by hand is left alone
+            self.timer = dict(running=False, since=0, total=0)
+        self.log("system", "Counts are back to zero for the next stream." + (" Waiting rewards are kept." if self.queue else ""))
+
     def check_live(self):
         """TikFinity doesn't always say that a live ended. A real one keeps sending viewer counts, so a long silence means it's over."""
         with self.lock:
             silent = time.monotonic() - self.heard
             if self.live and silent > SILENT:
                 self.live_over("Nothing came from TikTok for 5 minutes, so the app takes it that the live has ended.", silent)
+            if self.live is False:
+                self.reset_if_old()
 
     def event_chat(self, data):
         user, name = person(data)
@@ -732,7 +761,7 @@ class Engine:
             elif name == "not_live":  # the user knows best, also when TikFinity follows someone else's live
                 self.live_over("You said you're not live.", ignore=600)
             elif name == "new_stream":
-                self.session = new_session()  # waiting rewards stay: viewers paid for them
+                self.fresh_counts()
                 self.events.clear()
                 self.alerts.clear()
                 self.timer = dict(running=False, since=0, total=0)

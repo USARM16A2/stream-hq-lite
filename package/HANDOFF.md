@@ -76,6 +76,7 @@ Settings, session and `log.txt` are in `%LOCALAPPDATA%\Stream HQ Lite`. Run the 
 - A new design is `overlay-draft.html` first (preview only, `/overlay?draft=1`) and then `designs\<id>.html` in the settings folder. `overlay-custom.html` from before 1.5 becomes the first design and is left in place. `app/program/web/overlay.html` is the original and is never overwritten.
 - `main.py` adds a small script to every overlay page so sources reload when the look changes, and a content policy that lets the page read `/overlay/state` and nothing else.
 - The prompt for ChatGPT is `LOOK_RULES` in `prompts.js`. Update it if `/overlay/state` changes.
+- Counts are per stream (`reset_if_old`): 30 minutes without anything from TikTok and they go back to zero, at start, at the next event, or by themselves once the live is over. A shorter gap (restart, lost connection, live again) keeps them. Likes also start over after TikTok's own stream end, because TikTok's total does. Waiting rewards are always kept.
 - Stream time starts and stops with TikFinity's viewer and stream-end events unless `auto_timer` is off. If the app opens mid-stream, it counts from then.
 
 ## The game link that is there now

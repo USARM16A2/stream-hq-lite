@@ -1,9 +1,9 @@
 {
- "version": "1.7.1",
- "file": "Stream-HQ-Lite-update-1.7.1.zip",
- "sha256": "30e39c8bc2fcda4af2eff911d44bfe6389978d0fcff3fc6936bd2aa229aa3e04",
+ "version": "1.7.2",
+ "file": "Stream-HQ-Lite-update-1.7.2.zip",
+ "sha256": "aa54418c88902d231d62dd792a9f5a009509237039bb43d81a64c3b7d91c01d5",
  "notes": [
-  "Setup tab: Update now no longer stays blocked after your live has ended",
-  "Setup tab: press I'm not live if the app has it wrong"
+  "Overlay: likes, follows, gifts and the stream timer start at zero for each new stream",
+  "Overlay: a restart or lost connection in the middle of a live keeps your counts"
  ]
 }
