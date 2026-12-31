@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configs>
+  <append xpath="/buffs">
+    <!-- One-hit melee: far above any creature's health. Blocks are not affected. -->
+    <buff name="shqp_buffMeleeDamage" name_key="One-Hit Melee" description_key="Melee weapons kill any creature in one hit" icon="ui_game_symbol_twitch_strength_melee" icon_color="175,175,255">
+      <stack_type value="replace"/>
+      <duration value="30"/>
+      <display_value value="duration"/>
+      <effect_group>
+        <triggered_effect trigger="onSelfEnteredGame" action="RemoveBuff" buff="shqp_buffMeleeDamage"/>
+        <passive_effect name="EntityDamage" operation="perc_add" value="10000">
+          <requirement name="HoldingItemHasTags" tags="melee"/>
+        </passive_effect>
+      </effect_group>
+    </buff>
+    <!-- God mode: GodMode.cs refuses the hits. This clears injuries and keeps health and stamina full. -->
+    <buff name="shqp_buffGod" name_key="God Mode" description_key="Can't be hurt while this lasts" icon="ui_game_symbol_add" icon_color="255,215,90" remove_on_death="false">
+      <stack_type value="replace"/>
+      <duration value="60"/>
+      <display_value value="duration"/>
+      <effect_group>
+        <triggered_effect trigger="onSelfEnteredGame" action="RemoveBuff" buff="shqp_buffGod"/>
+        <passive_effect name="GeneralDamageResist" operation="base_add" value="1"/>
+        <passive_effect name="PhysicalDamageResist" operation="base_add" value="200"/>
+        <passive_effect name="PhysicalDamageResist" operation="base_add" value="200" tags="coredamageresist"/>
+        <passive_effect name="ElementalDamageResist" operation="base_add" value="200" tags="cold,heat,electrical"/>
+        <triggered_effect trigger="onSelfBuffUpdate" action="RemoveAllNegativeBuffs"/>
+        <triggered_effect trigger="onSelfBuffUpdate" action="ModifyStats" stat="Health" operation="set" value="25000"/>
+        <triggered_effect trigger="onSelfBuffUpdate" action="ModifyStats" stat="Stamina" operation="set" value="25000"/>
+      </effect_group>
+    </buff>
+    <!-- Full heal: Heal.cs clears injuries and illnesses. This keeps health and stamina full for 2 seconds, because
+         a broken limb's health blockage only lifts a moment later. -->
+    <buff name="shqp_buffFullHeal" name_key="Full Heal" description_key="Injuries and illnesses cleared" icon="ui_game_symbol_medical" icon_color="120,220,120" hidden="true">
+      <stack_type value="replace"/>
+      <duration value="2"/>
+      <update_rate value="0.5"/>
+      <effect_group>
+        <triggered_effect trigger="onSelfEnteredGame" action="RemoveBuff" buff="shqp_buffFullHeal"/>
+        <triggered_effect trigger="onSelfBuffUpdate" action="ModifyStats" stat="Health" operation="set" value="25000"/>
+        <triggered_effect trigger="onSelfBuffUpdate" action="ModifyStats" stat="Stamina" operation="set" value="25000"/>
+      </effect_group>
+    </buff>
+  </append>
+</configs>

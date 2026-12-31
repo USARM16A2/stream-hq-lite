@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xml>
+  <Name value="StreamHQ_SevenDaysPlus" />
+  <DisplayName value="Stream HQ Lite: 7 Days to Die Plus" />
+  <Description value="Viewer names over spawns, timed effects, heals and supply drops for Stream HQ Lite. Only for worlds you host." />
+  <Author value="Stream HQ Lite" />
+  <Version value="1.0.0" />
+</xml>

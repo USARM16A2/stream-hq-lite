@@ -39,6 +39,7 @@ class AddOn:
             raise ValueError("addon.json needs a name and a list of rewards.")
         self.folder, self.id = folder, folder.name
         self.name = " ".join(str(info.get("name") or folder.name).split())[:30]
+        self.extends = str(info.get("extends") or "")  # "seven": adds to the built-in 7 Days to Die instead of being a game of its own
         self.rewards = {}
         for row in info["rewards"][:200]:
             if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", str(row["id"])):
@@ -66,7 +67,7 @@ class AddOn:
     def danger(self, action):
         return action in self.rewards and self.rewards[action]["danger"]
 
-    def open(self, _config):
+    def module(self):
         name = "streamhq_addon_" + uuid.uuid4().hex[:8]  # a new name each time, so an edited file is read again
         spec = importlib.util.spec_from_file_location(name, self.folder / "addon.py")
         module = importlib.util.module_from_spec(spec)
@@ -75,7 +76,10 @@ class AddOn:
             spec.loader.exec_module(module)
         finally:
             sys.path.remove(str(self.folder))
-        return Running(module.Link(self.folder))
+        return module
+
+    def open(self, _config):
+        return Running(self.module().Link(self.folder))
 
     def ready(self, game):
         return " ".join(str(game.link.status() or f"Connected to {self.name}.").split())[:200]
@@ -105,6 +109,16 @@ def load(folder, identity):
     if not re.fullmatch(r"[a-z0-9_-]{1,40}", str(identity)):
         raise ValueError("Unknown add-on.")
     return AddOn(folder / "addons" / identity)
+
+
+def extending(folder, game):
+    """The add-on that adds to a built-in game, if there is one that can be read."""
+    for row in found(folder):
+        if not row["problem"]:
+            addon = load(folder, row["id"])
+            if addon.extends == game:
+                return addon
+    return None
 
 
 def found(folder):

@@ -39,6 +39,11 @@ class Link:
     def close(self):                          # optional: rewards were turned off, or the profile changed
         pass
 
+Adding to the built-in 7 Days to Die instead
+Put "extends": "seven" in addon.json. The rewards then join the 7 Days to Die profile, next to the built-in ones, and no new
+profile is made. Link must be a subclass of game7d.Game with __init__(self, folder, config=None), where config is the game's
+settings. Only one add-on can do this at a time. addons/seven-days-plus in the project on GitHub is a full example.
+
 What to raise in deliver():
 - Hold("reason")       Nothing happened. The app tries again in 5 seconds. Use it for: game closed, loading, no room.
 - Uncertain("reason")  It may have happened, for example the answer was lost. The app never repeats it.
