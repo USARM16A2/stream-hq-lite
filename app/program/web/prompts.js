@@ -114,6 +114,43 @@ Everything this profile can do: ${c.actions}
 How the list works: ${c.tiktok ? `a gift with its own row uses that row. Any other gift uses the highest "any gift worth" row it reaches. A streak of 5 gifts counts 5 times. There are also rows for a first follow, a share, every so many likes from one viewer, and every so many likes in total.` : "there are rows for a first follow, and for these where my platforms have them: a sub or membership, each gifted one, Bits, a raid, a channel point reward by name, and a Super Chat. For amounts, only the highest row that is reached counts."}
 
 Suggest a balanced list as a table with the same columns as the app: When, Which, What happens, Amount. Add a few chat commands too, with a waiting time for each. Use only rewards from the list above. ${c.tiktok ? "Check current TikTok coin prices for any gift you name, and tell me if you can't." : "Say what each thing costs a viewer, and tell me if you can't check it."} Say which rows could get out of hand if someone sends 50 at once. Don't promise viewers anything for money that the game might not deliver.`},
+  {group: "Games and gifts", seven: true, title: "Use my rewards in a friend's world", about: "For when you join a friend's 7 Days to Die world instead of hosting your own.", ask: "How do you open the game, and do you play with a mod pack?", hint: "I start it from a file on my desktop. We both play the same big mod pack",
+    make: (w, c) => `Help me set up my PC so my viewers' rewards work when I join a friend's 7 Days to Die world.
+
+${ABOUT(c)}
+
+How I play: ${w}
+
+How to work with me
+- If you can run commands and edit files on this PC, do the work yourself. Ask before you change or copy anything, and tell me what you changed. Buttons in Stream HQ Lite are mine to press, so tell me when and wait.
+- If you can't reach my PC, walk me through it one step at a time. When a step needs a command, give me one complete PowerShell block to paste, and say what it does first.
+- Only say something worked if you saw it work, or I told you it did. ${TALK}
+
+Keep safe
+- Stream HQ Lite gives me a line of launch options. The part after -webapitokensecret= is a private key. Never show it, repeat it or ask me to paste it here. Hide it when you read a file that holds it. The game's log can hold it too, so search the log for exact lines and never show me or ask me for the whole log.
+- Make a dated copy of my startup file or shortcut before you change it. Don't change anything else in the game, my saves, my mods or Stream HQ Lite. Don't turn off my antivirus or firewall.
+
+How it works
+- The 7 Days to Die Plus add-on contains a game mod, StreamHQ_SevenDaysPlus. When I join a friend's world, it answers Stream HQ Lite on my PC and passes each reward to the friend's game over the normal game connection. No ports need opening.
+- My friend's game decides. It needs a mod that accepts rewards from friends (it answers the console command hqguest), and my friend has to allow me and sets the limits. Ask me to check this with my friend first. Without it my rewards only wait, so stop there and tell me.
+
+Steps
+1. Find the Mods folder my game really loads from. The game loads mods from two places: Mods inside the game's folder, and Mods inside its data folder (normally %APPDATA%\\7DaysToDie\\Mods). If I use a startup file, read it first: it may start a separate copy of the game, use its own data folder (-UserDataFolder=), or swap folders. If you find more than one, ask me which I use.
+2. Check that my friend and I match: the three main numbers of the game version at the bottom left of the main menu, and the same version of the same mod pack. Don't update anything for me.
+3. If Setup > Packages and add-ons doesn't list 7 Days to Die Plus 1.1.0 or newer, I download it from https://github.com/USARM16A2/stream-hq-lite/raw/main/download/7-Days-to-Die-Plus.zip and add the zip there without unzipping it. Rewards have to be off. In Setup, "I play" stays on "In my own world on this computer".
+4. With the game closed, copy the whole folder StreamHQ_SevenDaysPlus from %LOCALAPPDATA%\\Stream HQ Lite\\addons\\seven-days-plus into the Mods folder from step 1, replace an older copy, and run Unblock-File on the copied files. Keep only one copy between the two Mods places. ("Install the game mod" does this by itself, but only for the Steam copy of the game.)
+5. Make sure my game starts with the line from Setup > 7 Days to Die > Copy line: in Steam's Launch Options, or in my startup file or shortcut after 7DaysToDie.exe and a space. If you can edit the file, take the line straight from the clipboard without showing it. Keep what is already there. Each part may appear only once, because the game closes at startup if one is there twice. It must start 7DaysToDie.exe, not 7DaysToDie_EAC.exe: Easy Anti-Cheat has to be off, or the mod won't load.
+6. Test in a throwaway world of my own. With rewards on, the Live tab should say "Connected" and "Game mod 1.1.0" or newer.
+7. Test in a throwaway world my friend hosts. I join, turn rewards on, my friend allows me, and I step outside, away from bases and traders. In Setup, under Try a reward, I send one Steve zombies. One zombie should appear near me. The newest log in %APPDATA%\\7DaysToDie\\logs, or in the logs folder of my separate game or data folder, should contain: [Stream HQ] Joined a friend's world: rewards go through the host.
+
+What the app's messages mean
+- "Waiting for the host to allow you" and "The host has friend rewards switched off": my friend has to change that.
+- "This world's host doesn't have friend rewards": my friend's game doesn't have the mod for it loaded.
+- "Your limit in this world is ...": nothing is broken, the rest comes later.
+- "Waiting for the game": I haven't joined yet, the mod didn't load, or the launch line is missing.
+- One-off events, such as fog or supply drops, and ground repair don't work in a friend's world.
+
+When we're done, list what you changed, where the backup copies are, what was tested and what wasn't, and how to undo it.`},
   {group: "Games and gifts", seven: true, title: "A 7 Days to Die mod for more control", about: "For things the app can't do by itself, such as timed effects or the viewer's name on a zombie.", ask: "What should it be able to do?", hint: "Show the viewer's name above the zombie they sent, and give me slow motion for 10 seconds", after: "addon",
     make: (w, c) => `Help me add a small 7 Days to Die mod that gives my stream more control over the game than Stream HQ Lite has by itself.
 
