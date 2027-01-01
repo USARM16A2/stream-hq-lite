@@ -130,6 +130,27 @@ const creatureList = Object.assign(el("datalist"), {id: "creatures"}); document.
 
 function showTab(name) { tab = name; $$("main section").forEach(s => s.classList.toggle("on", s.id === name)); $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name)); if (name === "overlay") sizePreview(); }
 $$("#tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+/* ---------- the menu in Setup: one page at a time ---------- */
+const PAGES = [["stream", "Where you stream", "M4 9a11 11 0 0 1 16 0M7 12.5a7 7 0 0 1 10 0M9.5 16a3.5 3.5 0 0 1 5 0M12 19.5h.01"],
+  ["game", "7 Days to Die", "M7 7h10a5 5 0 0 1 4.8 6.3l-.8 3a2.6 2.6 0 0 1-4.6.8L15 15H9l-1.4 2.1a2.6 2.6 0 0 1-4.6-.8l-.8-3A5 5 0 0 1 7 7zM8 9.5v3M6.5 11h3M15.5 11h.01M18 11h.01"],
+  ["try", "Try a reward", "M4 11h16v9H4zM3 7.5h18V11H3zM12 7.5V20M12 7.5C9 7.5 7 6.5 7 5s2-2 3.2-.8S12 7.5 12 7.5s.6-2 1.8-3.3S17 3.5 17 5s-2 2.5-5 2.5z"],
+  ["addons", "Games and add-ons", "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"],
+  ["profiles", "Profiles", "M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"],
+  ["phone", "Phone control", "M7 2.5h10v19H7zM11 18.5h2"],
+  ["icon", "Shortcut and icon", "M4 4h16v16H4zM4 15l4.5-4.5L13 15l3-3 4 4M15.5 8.5h.01"],
+  ["updates", "Updates", "M12 3v11M7.5 10l4.5 4.5L16.5 10M4 19.5h16"],
+  ["help", "Something not working?", "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.5h.01"]];
+let setupPage = "stream";
+$("#setup-items").replaceChildren(...PAGES.map(([id, name, drawing]) => {
+  const b = el("button", "", id === "game" ? "seven" : ""), svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); path.setAttribute("d", drawing); svg.append(path);
+  b.dataset.page = id; b.append(svg, el("span", name)); b.onclick = () => openPage(id); return b;
+}));
+function openPage(id) {
+  setupPage = id; $$("#setup .page").forEach(p => p.classList.toggle("on", p.id === "page-" + id));
+  $$("#setup-items button").forEach(b => { b.classList.toggle("on", b.dataset.page === id); b.setAttribute("aria-pressed", b.dataset.page === id); });
+}
+openPage("stream");
 // ---------- profiles ----------
 const unsaved = () => { if (rulesDirty || commandsDirty) { showTab(commandsDirty ? "commands" : rows.some((r, i) => !LIKE_TRIGGERS.includes(r.trigger) && JSON.stringify(r) !== JSON.stringify(state.rules[i])) || tab !== "likes" ? "gifts" : "likes"); toast("Save your changes here first, or press Undo changes."); return true; } return false; };
 async function switchTo(id) {
@@ -197,7 +218,7 @@ $("#style-look").onclick = () => { showTab("overlay"); scrollTo(0, 0); };
 $("#look-copy").onclick = () => copyPrompt(lookPrompt, $("#look-wish").value);
 $("#look-more").onclick = () => { showTab("prompts"); scrollTo(0, 0); };
 const NEXT = {look: ["When you have the answer, paste it in the Overlay tab and check the preview.", "Go to the Overlay tab", () => { showTab("overlay"); $("#look-code").scrollIntoView({block: "center"}); $("#look-code").focus({preventScroll: true}); }],
-  addon: ["When you have the zip, add it in Setup under Games and add-ons.", "Go to Games and add-ons", () => { showTab("setup"); $("#addon-file").scrollIntoView({block: "center"}); }]};
+  addon: ["When you have the zip, add it in Setup under Games and add-ons.", "Go to Games and add-ons", () => { showTab("setup"); openPage("addons"); scrollTo(0, 0); }]};
 for (const group of [...new Set(PROMPTS.map(p => p.group))]) {
   const panel = el("div", "", "panel"); panel.append(el("h2", group));
   for (const p of PROMPTS.filter(p => p.group === group)) {
@@ -367,7 +388,7 @@ $("#welcome-done").onclick = async () => {
     const platforms = welcomePicks(), handle = platforms.tiktok ? $("#welcome-handle").value.trim() : "", channel = platforms.youtube ? $("#welcome-channel").value.trim() : "", t = state.sources.twitch, twitch = platforms.twitch && t.login || "";
     await call("/api/settings", {welcomed: true, platforms, handle, youtube: {channel}, stream_name: $("#welcome-name").value.trim() || handle || twitch || channel || "My Stream"});
     if (state.shortcuts && $("#welcome-shortcut").checked) shortcut(["desktop", "start"], "Stream HQ Lite is on your desktop and in your Start menu.");
-    $("#welcome").close(); if (platforms.youtube || platforms.twitch && !t.signed_in) { showTab("setup"); scrollTo(0, 0); } refresh();
+    $("#welcome").close(); if (platforms.youtube || platforms.twitch && !t.signed_in) { showTab("setup"); openPage("stream"); scrollTo(0, 0); } refresh();
   } catch {}
 };
 $("#welcome").addEventListener("cancel", () => press("settings", {welcomed: true}));
@@ -497,6 +518,8 @@ function drawFriends() {
 }
 let appIconKey = "", giftCountKey = "", designKey = "", previewKey = "", welcomed = false, actionKey = "", later = "", version = "";
 function drawUpdates() {
+  const news = {updates: !!state.updates.offer, addons: state.addons.some(a => a.problem)}; $$("#setup-items button").forEach(b => b.classList.toggle("news", !!news[b.dataset.page]));
+  if (setupPage === "game" && state.kind !== "seven") openPage("stream");
   const place = state.updates.support; $("#report").textContent = place ? "Copy report and open the support page" : "Copy problem report";
   $("#report-where").textContent = place ? "The support page opens in your browser. Paste the report there, or add the saved file." : "Send it to the person who gave you the app.";
   const u = state.updates; if (version && version !== u.version) return location.reload(); version = u.version;

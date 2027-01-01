@@ -36,7 +36,7 @@ Gifts, Likes and Commands tabs
 - Viewer points are optional. Viewers earn them and pay with them for commands.
 
 Phone control
-- In Setup, press Turn phone control on and point your phone's camera at the code. Same Wi-Fi only.
+- In Setup, under "Phone control", press Turn phone control on and point your phone's camera at the code. Same Wi-Fi only.
 - If Windows asks about network access, allow private networks. Don't show the code or link on stream.
 
 Your overlay
@@ -58,7 +58,7 @@ Before you use it live
 
 Updates and problems
 - When an update is ready, the app says so at the top. Press Update now. If you're live, it asks first. It takes a few seconds and
-  keeps your settings, designs, profiles, commands, points and add-ons. A backup is made first. If you were sent an update file instead, open Setup and choose Install an update file.
+  keeps your settings, designs, profiles, commands, points and add-ons. A backup is made first. If you were sent an update file instead, open Setup, go to "Updates" and choose Install an update file.
 - If the app can't update, get the newest download, unzip it and start it once. It replaces the older one and keeps
   everything you made.
 - If an update doesn't start, the app goes back to the version before by itself.

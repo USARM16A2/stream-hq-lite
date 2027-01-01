@@ -152,6 +152,11 @@ def logo(folder):
     return own.read_bytes() if own.exists() else icon(folder)
 
 
+def picture_stamp(folder):
+    """Changes when the logo or icon does."""
+    return "-".join(format(f.stat().st_mtime_ns, "x") for f in (folder / "logo.png", folder / "icon.png") if f.exists()) or "app"
+
+
 def has_logo(folder):
     """False in a general copy until the user adds a picture, so the app's own icon never ends up on their stream."""
     return (folder / "icon.png").exists() or not (read_json(BASE / "brand.json") or {}).get("generic", False)

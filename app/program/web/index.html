@@ -194,9 +194,12 @@
   </div>
 </section>
 <section id="setup">
+  <div id="setup-menu" role="group" aria-label="Setup"><div id="setup-items"></div><button id="quit" title="Closing this window leaves the overlay and rewards running. This stops them.">Close everything</button></div>
+  <div id="setup-pages">
+  <div class="page" id="page-stream">
   <div class="panel"><h2>Where you stream</h2><p>Pick one or more. Everything for the others stays hidden, and nothing you set up is lost if you change this.</p>
     <div class="picks" id="platforms"></div></div>
-  <div class="panel" data-for="tiktok"><h2><span><span data-for="tiktok-only">1. </span>TikTok</span></h2><p>Open TikFinity Desktop and connect it to your TikTok account. The label at the top right turns to “TikFinity connected”. Nothing else to set up.</p></div>
+  <div class="panel" data-for="tiktok"><h2>TikTok</h2><p>Open TikFinity Desktop and connect it to your TikTok account. The label at the top right turns to “TikFinity connected”. Nothing else to set up.</p></div>
   <div class="panel" data-for="twitch"><h2>Twitch</h2>
     <p id="twitch-about"></p>
     <div id="twitch-code" hidden><p>1. Check that Twitch shows this code: <b class="sign-in" id="twitch-letters"></b></p><p>2. <a id="twitch-link" target="_blank" rel="noopener">Open Twitch and approve</a>, signed in to the channel you stream on. This page goes on by itself.</p></div>
@@ -210,8 +213,10 @@
     <p id="youtube-text" class="warn" role="status"></p>
     <details><summary>Port and password</summary><div class="fields"><label>Port<input type="number" min="1" max="65535" data-set="youtube.port"></label>
       <label>Password, if you set one there<input type="password" autocomplete="off" data-set="youtube.password"></label></div></details></div>
-  <div class="panel"><h2><span><span data-for="tiktok-only">2. </span>Overlay</span></h2><p>Copy the link from the Overlay tab. In OBS add a Browser source<span data-for="tiktok">, or in TikTok LIVE Studio add a Link source</span>, and paste it.</p></div>
-  <div class="panel seven"><h2><span><span data-for="tiktok-only">3. </span>7 Days to Die</span></h2>
+  <div class="panel"><h2>Overlay</h2><p>Copy the link from the Overlay tab. In OBS add a Browser source<span data-for="tiktok">, or in TikTok LIVE Studio add a Link source</span>, and paste it.</p></div>
+  </div>
+  <div class="page" id="page-game">
+  <div class="panel seven"><h2>7 Days to Die</h2>
     <label>I play<select data-set="game.mode"><option value="local">In my own world on this computer</option><option value="server">On a dedicated server</option></select></label>
     <div id="setup-local">
       <ol>
@@ -248,10 +253,35 @@
     <label class="check"><input type="checkbox" data-set="game.show_gifts"><span data-for="tiktok-only">Show gifts in the game's chat</span><span data-for="twitch youtube">Show gifts, subs and the like in the game's chat</span></label>
     <label class="check"><input type="checkbox" data-set="game.show_chat"><span>Show <span data-for="tiktok-only">TikTok</span><span data-for="twitch youtube">stream</span> chat in the game's chat</span></label>
   </div>
+  </div>
+  <div class="page" id="page-try">
   <div class="panel"><h2>Try a reward</h2>
     <div class="row"><select id="try-action" aria-label="Reward to try"></select><input id="try-text" maxlength="120" placeholder="Message" aria-label="Message" hidden><input id="try-amount" type="number" min="1" value="1" aria-label="Amount"><button id="try">Send to game</button></div>
     <p class="game">Use a test world the first time. If another program already turns your gifts into game rewards, switch those off so viewers don't trigger both.</p>
   </div>
+  </div>
+  <div class="page" id="page-addons">
+  <div class="panel"><h2>Games and add-ons</h2>
+    <p>Games are add-ons, so you only see the ones you add.</p>
+    <p>1. <a href="https://github.com/USARM16A2/stream-hq-lite/tree/main/addons" target="_blank" rel="noopener">Download an add-on</a>. Leave the zip as it is, in your Downloads folder.<br>2. Press Add a downloaded add-on and choose that zip.</p>
+    <button id="addon-file" class="main">Add a downloaded add-on</button>
+    <h3>Your add-ons</h3>
+    <ul id="addons" class="queue plain"></ul>
+    <p>Did you put the zip in the add-ons folder yourself? Press Check the folder again. Add-ons run on this computer like any other program, so only use ones you made or that come from someone you trust.</p>
+    <div class="row"><button id="addon-check">Check the folder again</button><button id="addon-folder">Open the add-ons folder</button></div>
+    <input type="file" id="addon-pick" accept=".zip" hidden></div>
+  </div>
+  <div class="page" id="page-profiles">
+  <div class="panel"><h2>Profiles</h2>
+    <p>These are the buttons at the top. Remove the ones you don't need.</p>
+    <ul id="profile-rows" class="plain"></ul>
+    <h3>Ready-made profiles</h3>
+    <p>A package is a ready profile: rewards, commands, overlay choices and a design. Adding one makes a new profile and changes nothing you already have.</p>
+    <ul id="starters" class="plain"></ul>
+    <div class="row"><button id="package-file">Add a package someone sent you</button><button id="package-save">Save this profile as a package</button></div>
+    <p>Your saved package leaves out your game key, passwords, player name, viewers and points, so you can share it.</p></div>
+  </div>
+  <div class="page" id="page-phone">
   <div class="panel"><h2>Phone control</h2>
     <p>Use your phone to read chat, switch profiles, start and stop rewards, and change what's on stream.</p>
     <button id="phone-toggle"></button>
@@ -264,41 +294,31 @@
       <p class="after">Anyone on your network with this link can press these buttons, so don't show it on stream. It isn't encrypted, so only use it on a network you trust. People outside your network can't open it.</p>
       <button id="phone-key">Make a new link</button>
     </div></div>
-  <div class="panel"><h2>Games and add-ons</h2>
-    <p>Games are add-ons, so you only see the ones you add.</p>
-    <p>1. <a href="https://github.com/USARM16A2/stream-hq-lite/tree/main/addons" target="_blank" rel="noopener">Download an add-on</a>. Leave the zip as it is, in your Downloads folder.<br>2. Press Add a downloaded add-on and choose that zip.</p>
-    <button id="addon-file" class="main">Add a downloaded add-on</button>
-    <h3>Your add-ons</h3>
-    <ul id="addons" class="queue plain"></ul>
-    <p>Did you put the zip in the add-ons folder yourself? Press Check the folder again. Add-ons run on this computer like any other program, so only use ones you made or that come from someone you trust.</p>
-    <div class="row"><button id="addon-check">Check the folder again</button><button id="addon-folder">Open the add-ons folder</button></div>
-    <input type="file" id="addon-pick" accept=".zip" hidden></div>
-  <div class="panel"><h2>Profiles</h2>
-    <p>These are the buttons at the top. Remove the ones you don't need.</p>
-    <ul id="profile-rows" class="plain"></ul>
-    <h3>Ready-made profiles</h3>
-    <p>A package is a ready profile: rewards, commands, overlay choices and a design. Adding one makes a new profile and changes nothing you already have.</p>
-    <ul id="starters" class="plain"></ul>
-    <div class="row"><button id="package-file">Add a package someone sent you</button><button id="package-save">Save this profile as a package</button></div>
-    <p>Your saved package leaves out your game key, passwords, player name, viewers and points, so you can share it.</p></div>
+  </div>
+  <div class="page" id="page-icon">
   <div class="panel"><h2>Shortcut and icon</h2>
     <p>This is the picture on your shortcuts, the window and the taskbar. It never shows on your stream.</p>
     <div class="row"><img id="app-icon-now" src="app.ico" alt="The app's icon" width="54" height="54"><button id="app-icon-pick">Choose another icon</button><button id="app-icon-reset" hidden>Use the original icon</button></div>
     <div class="row shortcut-only"><button id="shortcut-desktop">Add to desktop</button><button id="shortcut-start">Add to Start menu</button></div>
     <p class="shortcut-only">To keep it on your taskbar, right-click the shortcut and choose Pin to taskbar.</p>
     <input type="file" id="app-icon-file" accept="image/*" hidden></div>
+  </div>
+  <div class="page" id="page-updates">
   <div class="panel"><h2>Updates <span id="version" class="small"></span></h2>
     <p id="update-note" role="status"></p>
     <div class="row"><button id="update-now" class="main" hidden>Update now</button><button id="update-check">Check for updates</button><button id="update-file">Install an update file</button><button id="update-back">Go back to the version before</button></div>
     <input type="file" id="update-pick" accept=".zip" hidden>
     <p>An update takes a few seconds. Your settings, designs, profiles, commands, points and add-ons stay as they are, and a backup is made first.</p></div>
+  </div>
+  <div class="page" id="page-help">
   <div class="panel"><h2>Something not working?</h2>
     <label>What happened, and what were you doing?<textarea id="report-what" rows="4" maxlength="2000" placeholder="I pressed Test gift and nothing showed on my overlay"></textarea></label>
     <label>How can we reach you? You can leave this empty<input id="report-who" maxlength="100" placeholder="Your Discord name" autocomplete="off" spellcheck="false"></label>
     <div class="row"><button id="report" class="main">Copy problem report</button><button id="report-save">Save it as a file</button></div>
     <p id="report-where"></p>
     <p>The app adds technical details under your words and leaves out your game key, passwords and viewer names. Nothing is sent by itself: you can read it all before you post it.</p></div>
-  <div class="panel"><h2>Close Stream HQ Lite</h2><p>Closing this window leaves the overlay and rewards running. This stops them.</p><button id="quit">Close everything</button></div>
+  </div>
+  </div>
 </section>
 <section id="prompts">
   <div class="panel"><h2>Prompt library</h2><p>Pick one, say what you want, and copy it into ChatGPT or another AI assistant. Your app's details are filled in for you, never your game key or passwords.</p></div>

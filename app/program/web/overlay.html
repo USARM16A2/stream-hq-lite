@@ -41,7 +41,22 @@ function next() {
 }
 function reward() { const r = rewards[turn++ % Math.max(1, rewards.length)]; $("reward").hidden = !r; if (r) { $("reward-when").textContent = r[0]; $("reward-what").textContent = r[1]; if (icons[r[0]]) $("reward-what").insertBefore(Object.assign(new Image(), {src: "gift-icon?id=" + encodeURIComponent(icons[r[0]]), alt: "", className: "gift"}), $("reward-what").firstChild); } }
 setInterval(reward, 4000);
-function dock(label, value, kind) { const p = document.createElement("div"), l = document.createElement("small"), v = document.createElement("b"); p.className = kind; l.textContent = label; v.textContent = value; if (label) p.append(l); p.append(v); return p; }
+// Every piece stays on the page and only its text changes, so nothing flashes or moves while the numbers go up.
+const pieces = {}; let order = "";
+function piece(key, label, value, kind) {
+  let p = pieces[key];
+  if (!p) { p = pieces[key] = document.createElement("div"); p.className = kind; p.small = document.createElement("small"); p.value = document.createElement("b"); if (label) p.append(p.small); p.append(p.value); }
+  if (p.small.textContent !== label) p.small.textContent = label;
+  if (p.value.textContent !== value) { p.value.textContent = value; p.fresh = true; }
+  return p;
+}
+const logo = Object.assign(new Image(), {src: "logo.png", alt: ""}); logo.key = "logo";
+function arrange(list) {
+  const now = list.map(p => p.key || p.textContent.replace(/[\d,.:]/g, "")).join("|");
+  if (now !== order) { order = now; $("bar").textContent = ""; $("bar").append(...list); list.forEach(p => { p.style.minWidth = ""; p.room = 0; p.fresh = true; }); }
+  // A counter keeps the widest size it has had, so 99, 100, 99 viewers doesn't push the others around.
+  list.forEach(p => { if (!p.fresh || !p.counter) return; p.fresh = false; const wide = parseFloat(getComputedStyle(p).width); if (wide > p.room) { p.room = wide; p.style.minWidth = wide + "px"; } });
+}
 async function tick() {
   try {
     const s = await (await fetch("/overlay/state")).json(); misses = 0; document.body.style.visibility = "visible";
@@ -52,10 +67,10 @@ async function tick() {
     const socials = s.show.socials ? s.socials.list : [];
     if (performance.now() - since > (at ? s.socials.seconds : s.socials.rest) * 1000) { at = (at + 1) % (socials.length + 1); since = performance.now(); }
     if (at > socials.length) at = 0;
-    const social = at ? socials[at - 1] : null, icon = social ? [dock(social.site, social.name, "plate social")] : [];
-    if (!social && s.show.icon) icon.push(Object.assign(new Image(), {src: "logo.png", alt: ""}));
-    if (!social && s.show.name && s.name) icon.push(dock("", s.name, "plate name"));
-    $("bar").textContent = ""; $("bar").append(...icon, ...docks.map(([, label, value]) => dock(label, value, "plate")));
+    const social = at ? socials[at - 1] : null, icon = social ? [piece("social" + at, social.site, social.name, "plate social")] : [];
+    if (!social && s.show.icon) icon.push(logo);
+    if (!social && s.show.name && s.name) icon.push(piece("name", "", s.name, "plate name"));
+    arrange(icon.concat(docks.map(([key, label, value]) => { const p = piece(key, label, value, "plate"); p.counter = true; return p; })));
     $("goal").hidden = !s.show.goal; $("goal-label").textContent = s.goal.label; $("goal-count").textContent = `${s.goal.value.toLocaleString()} / ${s.goal.target.toLocaleString()}`; $("goal-fill").style.width = Math.min(100, s.goal.value / s.goal.target * 100) + "%";
     $("notice").hidden = !(s.notice.on && s.notice.text); $("notice").textContent = s.notice.text;
     seconds = s.alert_seconds;

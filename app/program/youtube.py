@@ -82,7 +82,7 @@ class YouTube(threading.Thread):
             elif message.get("request") == "Hello" and not greeted:
                 greeted, lock = True, message.get("authentication")
                 if lock and not password:
-                    self.text = "Streamer.bot asks for a password. Type it in Setup, under YouTube."
+                    self.text = "Streamer.bot asks for a password. Type it in Setup, under Where you stream."
                 elif lock:
                     say("Authenticate", authentication=answer_for(password, lock["salt"], lock["challenge"]))
                 else:
@@ -91,7 +91,7 @@ class YouTube(threading.Thread):
                 if message.get("status") == "ok":
                     subscribe(names)
                 else:
-                    self.text = "Streamer.bot didn't accept the password. Check it in Setup, under YouTube."
+                    self.text = "Streamer.bot didn't accept the password. Check it in Setup, under Where you stream."
             elif kind == "Subscribe":
                 if message.get("status") == "ok":
                     self.engine.on_link("youtube", True)

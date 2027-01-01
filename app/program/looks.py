@@ -5,6 +5,8 @@ import shutil
 import uuid
 from pathlib import Path
 
+import store
+
 WEB = Path(__file__).resolve().parent / "web"
 BUILT_IN = {"": "Original", "@clean": "Clean", "@corner": "Corner stack"}
 
@@ -66,7 +68,7 @@ class Look:
     @property
     def revision(self):
         """Overlays on stream reload when this changes."""
-        return f"{self.stamp}{self.current()}"
+        return f"{self.stamp}{self.current()}{store.picture_stamp(self.engine.folder)}"
 
     def state(self):
         s, current = self.engine.settings, self.current()

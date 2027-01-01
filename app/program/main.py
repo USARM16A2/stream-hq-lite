@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import platform
+import re
 import subprocess
 import sys
 import threading
@@ -44,6 +45,17 @@ RELOAD = """<script>(() => { const had = %s; setInterval(async () => { try {
 const now = (await (await fetch("/overlay/state")).json()).revision; if (now && now !== had) location.reload(); } catch (e) {} }, 3000); })();</script>"""
 
 
+PICTURE = re.compile(r"(?<![\w-])((?:logo|icon)\.png)(?![\w?])")
+
+
+def steady(page, folder):
+    """Pictures keep one address until they change, so a page that asks for them again and again never shows a gap. Digits all get the same width."""
+    page = PICTURE.sub(lambda found: f"{found[1]}?v={store.picture_stamp(folder)}", page)
+    extra = "<style>html{font-variant-numeric:tabular-nums}</style><script>" + (WEB / "steady.js").read_text(encoding="utf-8") + "</script>"
+    head = re.search(r"<meta charset[^>]*>|<head[^>]*>|<html[^>]*>|<!doctype html>", page, re.I)
+    return page[:head.end()] + extra + page[head.end():] if head else extra + page
+
+
 def strip():
     return "<script>" + (WEB / "gift-strip.js").read_text(encoding="utf-8") + "</script>"
 
@@ -57,12 +69,12 @@ class Server(ThreadingHTTPServer):
 class Handler(BaseHTTPRequestHandler):
     engine = None
 
-    def reply(self, code, body, kind="application/json", policy=""):
+    def reply(self, code, body, kind="application/json", policy="", keep=False):
         body = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
         self.send_response(code)
         self.send_header("Content-Type", kind if kind.startswith(("image", "application/zip")) else kind + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", "max-age=86400" if keep else "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         if policy:
             self.send_header("Content-Security-Policy", policy)
@@ -81,9 +93,9 @@ class Handler(BaseHTTPRequestHandler):
             name, kind = PAGES[path]
             self.reply(200, (WEB / name).read_bytes(), kind)
         elif path == "/logo.png":
-            self.reply(200, store.logo(self.engine.folder), "image/png")
+            self.reply(200, store.logo(self.engine.folder), "image/png", keep="?v=" in self.path)
         elif path == "/icon.png":
-            self.reply(200, store.icon(self.engine.folder), "image/png")
+            self.reply(200, store.icon(self.engine.folder), "image/png", keep="?v=" in self.path)
         elif path == "/api/report" and self.headers.get("X-Stream-HQ") == "1":
             self.reply(200, problem_report(self.engine).encode(), "text/plain")
         elif path == "/app.ico":
@@ -98,7 +110,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/gifts" and self.headers.get("X-Stream-HQ") == "1":
             self.reply(200, self.engine.gifts.catalog())
         elif path == "/overlay":
-            page = self.engine.look.page(draft="draft=1" in self.path)
+            page = steady(self.engine.look.page(draft="draft=1" in self.path), self.engine.folder)
             self.reply(200, (page + strip() + RELOAD % json.dumps(self.engine.look.revision)).encode(), "text/html", OVERLAY_POLICY)
         elif path == "/overlay/code":
             self.reply(200, self.engine.look.page().encode(), "text/plain")
