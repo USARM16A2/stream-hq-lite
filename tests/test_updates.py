@@ -109,7 +109,7 @@ class UpdateTest(unittest.TestCase):
         self.publish("9.2", self.bundle("9.2", {"engine.py": b"raise RuntimeError('broken')"}))
         self.post("update/install"); time.sleep(2); self.wait("9.1")
         time.sleep(1); updates = self.state()["updates"]; self.assertEqual((updates["failed"], updates["offer"]), ("9.2", None))
-        report = self.ask("api/report").decode()
+        report = self.ask("api/report").decode(); self.assertRegex(self.state()["updates"]["support"], r"^(https://(?!.*webhook).+)?$")
         self.assertIn("broken", report); self.assertNotIn(self.state()["settings"]["game"]["token"], report)
         self.post("update/back"); self.wait(self.built); self.assertFalse(self.state()["updates"]["back"])
 

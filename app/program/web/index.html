@@ -292,7 +292,12 @@
     <div class="row"><button id="update-now" class="main" hidden>Update now</button><button id="update-check">Check for updates</button><button id="update-file">Install an update file</button><button id="update-back">Go back to the version before</button></div>
     <input type="file" id="update-pick" accept=".zip" hidden>
     <p>An update takes a few seconds. Your settings, designs, profiles, commands, points and add-ons stay as they are, and a backup is made first.</p></div>
-  <div class="panel"><h2>Something not working?</h2><p>This copies details about the problem so you can send them to the person who gave you the app. It leaves out your game key, passwords and viewer names.</p><button id="report">Copy problem report</button></div>
+  <div class="panel"><h2>Something not working?</h2>
+    <label>What happened, and what were you doing?<textarea id="report-what" rows="4" maxlength="2000" placeholder="I pressed Test gift and nothing showed on my overlay"></textarea></label>
+    <label>How can we reach you? You can leave this empty<input id="report-who" maxlength="100" placeholder="Your Discord name" autocomplete="off" spellcheck="false"></label>
+    <div class="row"><button id="report" class="main">Copy problem report</button><button id="report-save">Save it as a file</button></div>
+    <p id="report-where"></p>
+    <p>The app adds technical details under your words and leaves out your game key, passwords and viewer names. Nothing is sent by itself: you can read it all before you post it.</p></div>
   <div class="panel"><h2>Close Stream HQ Lite</h2><p>Closing this window leaves the overlay and rewards running. This stops them.</p><button id="quit">Close everything</button></div>
 </section>
 <section id="prompts">

@@ -62,7 +62,8 @@ Updates and problems
 - If the app can't update, get the newest download, unzip it and start it once. It replaces the older one and keeps
   everything you made.
 - If an update doesn't start, the app goes back to the version before by itself.
-- If something isn't working, open Setup, press Copy problem report, and send it to the person who gave you the app.
+- If something isn't working, open Setup and go to "Something not working?". Write what happened and how to reach
+  you, press the copy button, and paste it where the app says. Nothing is sent by itself.
 
 Changing anything else with ChatGPT or another AI assistant
 Start with the Prompts tab. It has ready prompts for designs, for bringing in a gift tracker you already use, for

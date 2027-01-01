@@ -497,6 +497,8 @@ function drawFriends() {
 }
 let appIconKey = "", giftCountKey = "", designKey = "", previewKey = "", welcomed = false, actionKey = "", later = "", version = "";
 function drawUpdates() {
+  const place = state.updates.support; $("#report").textContent = place ? "Copy report and open the support page" : "Copy problem report";
+  $("#report-where").textContent = place ? "The support page opens in your browser. Paste the report there, or add the saved file." : "Send it to the person who gave you the app.";
   const u = state.updates; if (version && version !== u.version) return location.reload(); version = u.version;
   $("#version").textContent = "Version " + u.version;
   $("#update-bar").hidden = !u.offer || later === u.offer.version;
@@ -527,6 +529,20 @@ $("#update-pick").onchange = async e => {
   updating("file", "Update now", file);
 };
 confirmPress($("#update-back"), "Press again to go back", () => updating("back", "Go back now"));
-$("#report").onclick = async () => { try { await navigator.clipboard.writeText(await (await fetch("/api/report", {headers: {"X-Stream-HQ": "1"}})).text()); toast("Copied. Paste it into a message."); } catch { toast("The report could not be copied. Try again."); } };
+async function reportText() {  // the user's own words first, then the details
+  const what = $("#report-what").value.trim(), who = $("#report-who").value.trim();
+  if (!what) { $("#report-what").focus(); toast("Write in a few words what happened first."); return ""; }
+  const r = await fetch("/api/report", {headers: {"X-Stream-HQ": "1"}}); if (!r.ok) throw 0;
+  return `What happened:\n${what}\n\nReach me: ${who || "not given"}\n\n----------\n${await r.text()}`;
+}
+$("#report").onclick = async () => {
+  try {
+    const text = await reportText(), place = state.updates.support; if (!text) return;
+    await navigator.clipboard.writeText(text); toast(place ? "Copied. Paste it there with Ctrl+V." : "Copied. Paste it into a message with Ctrl+V."); if (place) window.open(place, "_blank", "noopener");
+  } catch { toast("The report could not be copied. Try Save it as a file."); }
+};
+$("#report-save").onclick = async () => {
+  try { const text = await reportText(); if (!text) return; const a = el("a"); a.href = URL.createObjectURL(new Blob([text], {type: "text/plain"})); a.download = "Stream HQ Lite problem report.txt"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast("Saved in your Downloads folder."); } catch { toast("The report could not be saved. Try again."); }
+};
 async function refresh() { try { state = await call("/api/state"); $("#offline").hidden = true; draw(); } catch (error) { if (error instanceof TypeError) $("#offline").hidden = false; else console.error(error); } }
 showTab("live"); refresh(); setInterval(refresh, 1000);

@@ -1,11 +1,8 @@
 {
- "version": "1.9.3",
+ "version": "1.9.4",
  "notes": [
-  "Setup tab, Shortcut and icon: add the app to your desktop or Start menu, with the HQ icon",
-  "Setup tab, Shortcut and icon: choose your own picture for the shortcuts, window and taskbar",
-  "Setup tab, Games and add-ons: Check the folder again adds what you put in the add-ons folder, zipped or not",
-  "Setup tab, Profiles: see all your profiles and remove the ones you don't need",
-  "Profiles: 7 Days to Die now offers one profile, without the extra ready-made ones"
+  "Setup tab, problem report: write what happened and how to reach you, then copy it all in one press"
  ],
+ "support": "",
  "address": "https://raw.githubusercontent.com/USARM16A2/stream-hq-lite/main/updates/latest.json"
 }

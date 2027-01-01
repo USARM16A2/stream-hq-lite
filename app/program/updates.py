@@ -67,6 +67,8 @@ class Updates:
         self.version = json.loads((HERE / "version.json").read_text(encoding="utf-8"))["version"]
         self.address = str((store.read_json(BASE / "updates.json") or {}).get("address", ""))
         built_in = str((store.read_json(HERE / "version.json") or {}).get("address", ""))
+        self.support = str((store.read_json(HERE / "version.json") or {}).get("support", ""))  # where reports go, such as a Discord invite
+        self.support = self.support if self.support.startswith("https://") else ""
         self.address = built_in or self.address  # an update may move the address
         self.lock = threading.Lock()
         self.offer, self.message, self.busy = None, "", False
@@ -104,7 +106,7 @@ class Updates:
 
     def state(self):
         saved = self.saved()
-        return dict(version=self.version, automatic=bool(self.address), offer=self.offer, message=self.message,
+        return dict(version=self.version, automatic=bool(self.address), offer=self.offer, message=self.message, support=self.support,
                     busy=self.busy, failed=saved.get("failed", ""), back=HERE.parent == self.versions.resolve() and saved.get("current") == self.version)
 
     def check(self, by_hand=False):
