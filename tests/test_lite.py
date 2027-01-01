@@ -270,6 +270,11 @@ class Counting(Base):
         self.assertEqual(len(asked), 5); self.assertIn("https://p19-webcast.tiktokcdn.com/img/d~tplv-obj.webp", asked)
         for name, place in (("Rose", b"img/a"), ("2026 blind box", b"img/b"), ("Blind Box", b"img/c"), ("you're awesome!", b"img/e")):
             self.assertIn(place, g.picture(g.find(name))[0])
+        self.assertIn("You're awesome!", [r["name"] for r in g.catalog()])  # not as the file name has it
+        self.e.act("rules", {"rows": [dict(enabled=True, trigger="gift", value="Youre awesome", action="@message", text="hi")]})
+        with mock.patch.object(self.e, "best") as best:
+            self.gift("You're awesome!", 1); self.gift("Rose", 1)
+        self.assertEqual([len(c.args[4]) for c in best.call_args_list], [1, 0])
         g.list.append(["New", 1, "img/f"])
         with mock.patch.object(gifts, "download", side_effect=OSError):
             g.get_all(); self.assertEqual(g.state()["missing"], 1); self.assertTrue(g.trouble); self.assertFalse(g.getting)

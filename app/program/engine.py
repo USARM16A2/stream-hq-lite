@@ -661,7 +661,7 @@ class Engine:
         if self.rewards_on and self.settings["game"]["show_gifts"]:
             self.chat_out.append((time.time(), f"{name} sent {gift['count']} x {gift['name']}"))
         rules = [r for r in self.rules() if r["enabled"]]
-        exact = [r for r in rules if r["trigger"] == "gift" and str(r["value"]).casefold() == gift["name"].casefold()]
+        exact = [r for r in rules if r["trigger"] == "gift" and gifts.same(r["value"], gift["name"])]
         self.best([r for r in rules if r["trigger"] == "coins"], gift["coins"], name, gift["count"], exact, gift=gift["name"], count=gift["count"], coins=coins)
 
     def event_like(self, data):

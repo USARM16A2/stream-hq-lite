@@ -33,6 +33,10 @@ def key(name):
     return "".join(c for c in str(name).casefold() if c.isalnum())
 
 
+def same(one, other):
+    return str(one).casefold() == str(other).casefold() or bool(key(one)) and key(one) == key(other)
+
+
 def picture_kind(data):
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return ".png"
@@ -158,7 +162,8 @@ class Gifts:
 
     def catalog(self):
         coins = {key(row[0]): row[:2] for row in self.list} | {k: row for k, row in self.known.items() if isinstance(row, list) and len(row) == 2}
-        rows = [dict(id=i, name=n, coins=coins.get(key(n), [n, 0])[1]) for i, n in self.names.items()]
+        # A file name can't hold every mark, so the list's own spelling is shown: "Bravo!", not "Bravo".
+        rows = [dict(id=i, name=row[0], coins=row[1]) for i, n in self.names.items() for row in [coins.get(key(n), [n, 0])]]
         have = {key(n) for n in self.names.values()}
         return sorted(rows + [dict(id="", name=row[0], coins=row[1]) for k, row in coins.items() if k not in have], key=lambda r: r["name"].casefold())
 
