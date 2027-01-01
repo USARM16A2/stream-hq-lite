@@ -1,13 +1,11 @@
 {
- "version": "1.9.4",
- "file": "Stream-HQ-Lite-update-1.9.4.zip",
- "sha256": "f5477cce7ed665ab2785e427ad10e225db3104ef819196199d1ac5612f016239",
+ "version": "1.9.6",
+ "file": "Stream-HQ-Lite-update-1.9.6.zip",
+ "sha256": "f2aea43fa925f1ed29c96039fa4f6662e773671206691e80736c398421edddec",
  "notes": [
-  "Setup tab, problem report: write what happened and how to reach you, then copy it all in one press",
-  "Overlay: likes, viewers and the timer stay steady, also in designs made by an AI assistant",
-  "Actions tab: gifts, likes, chat commands and viewer points are now together in one place",
-  "Overlay tab: the preview stays beside what you change, and colors and your logo are there too",
-  "Setup tab: a menu with icons shows one section at a time, so there is much less to scroll",
-  "Live tab: a short list of first steps for anyone who is just starting"
+  "Actions tab, Gift icons: the app now gets TikTok's gift pictures by itself, over 1,300 of them",
+  "Actions tab, Gifts and follows: pick a gift by name from the full list, with its picture",
+  "Setup tab, problem report: the button opens the Discord program itself, or your default browser without it",
+  "Links in the app: they open in your default browser instead of always in Edge"
  ]
 }
