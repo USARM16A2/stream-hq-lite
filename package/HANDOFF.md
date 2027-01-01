@@ -91,6 +91,10 @@ Settings, session and `log.txt` are in `%LOCALAPPDATA%\Stream HQ Lite`. Run the 
 ## Overlay link for LIVE Studio
 - LIVE Studio (1.42.4, read from its code) only accepts a link with a dot followed by 2 to 6 letters, so `x=a.html` is added at the end. The server ignores it. LIVE Studio then requests the page, so the app must be running.
 
+## Gift pictures
+- TikTok's artwork never goes in the repository or the download. `gift-list.json` only has each gift's name, coins and address on TikTok's own picture servers, put together from public lists. `gifts.keep_full` gets what is missing for people who picked TikTok, not during a live.
+- To add a gift: `["Name", coins, "the address without ~tplv-obj.webp"]`. Without the address's `https://p16-webcast.tiktokcdn.com/` when it is that server.
+
 ## Tabs with a menu
 - Actions, Overlay and Setup show one page at a time. `MENUS` in `app.js` lists the pages, and each one is a `.page` with the id `page-...` in `index.html`. `goTo("link")` opens one from anywhere.
 - First steps on the Live tab: `STEPS` in `app.js`, ticked off in `settings.first_steps`. People from before 1.9.4 don't see the list.

@@ -1,19 +1,26 @@
 """Gift names and pictures. The app comes without pictures, because they are TikTok's artwork.
 
-They get here in two ways, and stay in the settings folder: from a pack the user adds, or from the picture address that
-comes with a gift during a live. A pack's file names carry the gift names, such as Rose.png or 0123_Rose.webp.
+gift-list.json has each gift's name, coins and where TikTok keeps its picture. The app gets the pictures from there, for people
+who stream on TikTok. A new gift's picture comes from the address in the gift itself, and a user can add a pack of their own.
+Pictures stay in the settings folder. Their file names carry the gift names, such as Rose.png or 0123_Rose.webp.
 """
 import io
 import logging
 import queue
 import re
 import threading
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import store
 
+LIST = Path(__file__).with_name("gift-list.json")
+PLACE = "https://p16-webcast.tiktokcdn.com/"  # where most of the list's pictures are
 LIMIT = 120_000_000
 ONE = 2_000_000
 KINDS = {".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif"}
@@ -57,12 +64,72 @@ def address_in(data):
     return look(data)
 
 
+def download(address):
+    request = urllib.request.Request(address, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(request, timeout=15) as reply:
+        return reply.read(ONE + 1) if from_tiktok(reply.url) else b""
+
+
 class Gifts:
     def __init__(self, folder):
         self.folder, self.lock = folder / "gift-icons", threading.Lock()
         self.known = store.read_json(folder / "gifts.json") or {}  # gifts seen live: {key: [name, coins]}
         self.file, self.tried, self.jobs = folder / "gifts.json", set(), queue.Queue(200)
+        self.list = [row for row in (store.read_json(LIST) or {}).get("gifts", []) if len(row) == 3]
+        self.gone, self.getting, self.trouble = set(), False, ""  # gone: TikTok no longer has these
         self.read()
+
+    # ---------- every picture in the list ----------
+    def missing(self):
+        return [row for row in self.list if key(row[0]) not in self.by_key and key(row[0]) not in self.gone]
+
+    def state(self):
+        return dict(stamp=self.stamp, count=len(self.icons), missing=len(self.missing()), getting=self.getting, trouble=self.trouble)
+
+    def get(self, row):
+        """True: saved. False: TikTok doesn't have it any more. Nothing: no answer, worth another try later."""
+        try:
+            data = download((row[2] if row[2].startswith("https:") else PLACE + row[2]) + "~tplv-obj.webp")
+        except urllib.error.HTTPError as error:
+            return False if error.code in (403, 404, 410) else None
+        except (OSError, ValueError):
+            return None
+        # A number in front, so "2026 Blind box" doesn't lose its own.
+        return self.save(("00_" if re.match(r"\d", row[0]) else "") + row[0], data)
+
+    def get_all(self, wanted=lambda: True):
+        """Gets what is missing, a few at a time. Stops when it isn't wanted any more, or when TikTok doesn't answer."""
+        with self.lock:
+            if self.getting:
+                return
+            self.getting, self.trouble = True, ""
+        try:
+            self.folder.mkdir(parents=True, exist_ok=True)
+            todo = self.missing()
+            with ThreadPoolExecutor(4) as pool:
+                for start in range(0, len(todo), 40):
+                    if not wanted():
+                        break
+                    part = todo[start:start + 40]
+                    answers = list(pool.map(self.get, part))
+                    self.gone |= {key(row[0]) for row, got in zip(part, answers) if got is False}
+                    with self.lock:
+                        self.read()
+                    if answers.count(None) > len(part) / 2:
+                        self.trouble = "TikTok's picture server didn't answer. The app tries again later."
+                        break
+        except OSError as error:
+            logging.exception("Getting gift pictures")
+            self.trouble = f"The pictures couldn't be saved: {error.strerror or error}"
+        finally:
+            self.getting = False
+
+    def keep_full(self, wanted):
+        """Runs all the time. Looks now and then whether pictures are missing."""
+        while True:
+            if wanted() and self.missing():
+                self.get_all(wanted)
+            time.sleep(1800 if self.trouble else 10)
 
     def read(self):
         """icons: {id: file}. An id is the file's name, which stays the same when a pack is added again."""
@@ -90,7 +157,7 @@ class Gifts:
             return None
 
     def catalog(self):
-        coins = {k: row for k, row in self.known.items() if isinstance(row, list) and len(row) == 2}
+        coins = {key(row[0]): row[:2] for row in self.list} | {k: row for k, row in self.known.items() if isinstance(row, list) and len(row) == 2}
         rows = [dict(id=i, name=n, coins=coins.get(key(n), [n, 0])[1]) for i, n in self.names.items()]
         have = {key(n) for n in self.names.values()}
         return sorted(rows + [dict(id="", name=row[0], coins=row[1]) for k, row in coins.items() if k not in have], key=lambda r: r["name"].casefold())
@@ -148,9 +215,7 @@ class Gifts:
         while True:
             name, address = self.jobs.get()
             try:
-                request = urllib.request.Request(address, headers={"User-Agent": "Mozilla/5.0"})
-                with urllib.request.urlopen(request, timeout=15) as reply:
-                    data = reply.read(ONE + 1) if from_tiktok(reply.url) else b""
+                data = download(address)
                 if picture_kind(data):
                     self.add(name + ".x", data)
             except (OSError, ValueError) as error:

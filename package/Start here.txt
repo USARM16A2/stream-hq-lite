@@ -28,8 +28,8 @@ Profiles
 
 Actions tab: gifts, likes and commands
 - Gifts: what each gift, coin amount, follow or share does. Likes: what happens at a number of likes.
-- Gift icons: press Add gift icons under Gift icons and choose a zip of gift pictures named after the gifts. The app
-  comes without pictures. A missing one is fetched from TikTok when someone sends that gift.
+- Gift icons: the app gets them from TikTok by itself the first time, in a minute or two. It waits while you're live.
+  You can add your own under Gift icons: a zip, or single pictures named after the gifts.
 - Gift effects: tick it under Show effects on stream to show each gift, its icon and what it does on stream.
 - Commands: words viewers type in chat, such as !hello. Set how long everyone and each viewer has to wait.
 - Each can start a game reward or show a message on stream. Game rewards only run while rewards are on.

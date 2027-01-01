@@ -95,6 +95,7 @@ function drawGrid() {
 $("#gift-search").oninput = drawGrid; $("#gift-cancel").onclick = () => $("#gift-dialog").close(); $("#gift-auto").onclick = () => { delete picking.row.icon; $("#gift-dialog").close(); picking.dirty(true); };
 const giftNames = Object.assign(el("datalist"), {id: "gift-names"}); document.body.append(giftNames);
 async function loadGifts() { giftList = await (await fetch("/api/gifts", {headers: {"X-Stream-HQ": "1"}})).json(); giftNames.replaceChildren(...[...new Set(giftList.map(g => g.name))].map(value => Object.assign(el("option"), {value}))); if (rows && !$("#gift-rows").contains(document.activeElement)) drawRules(); }
+$("#icons-get").onclick = () => press("gifts/get");
 $("#icons-add").onclick = () => $("#icons-pick").click();
 $("#icons-pick").onchange = async e => {
   const files = [...e.target.files]; e.target.value = ""; let added = 0; if (files.length) toast("Adding the icons. A big pack takes a moment.");
@@ -475,6 +476,8 @@ function draw() {
   drawTemplates(); $("#hard-to-read").hidden = state.readable; $("#logo-none").hidden = state.has_logo; $$("[data-shown]").forEach(b => b.checked = s.overlay[s.profile][b.dataset.shown]);
   $("#alive").textContent = state.alive ?? "–";
   if (state.gift_icons.stamp !== giftStamp) { giftStamp = state.gift_icons.stamp; loadGifts(); }
+  const g = state.gift_icons; $("#icons-get").hidden = g.getting || !g.missing;
+  $("#icons-note").textContent = g.getting ? `Getting pictures from TikTok. ${g.missing.toLocaleString()} to go.` : g.trouble || (!g.missing ? "You have every picture in the list." : `${g.missing.toLocaleString()} pictures aren't here yet.`);
   $("#icon-count").textContent = state.gift_icons.count ? `${state.gift_icons.count.toLocaleString()} icons` : "None yet"; $("#strip-on").checked = s.overlay[s.profile].gift_strip; $("#strip-link").textContent = state.address + "gifts" + (program === "studio" ? "?x=a.html" : "");
   $("#handle-missing").hidden = !!s.handle;
   $("#title").textContent = s.stream_name || "Stream HQ Lite";

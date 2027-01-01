@@ -135,9 +135,11 @@
   </div>
   <div class="page" id="page-icons">
   <div class="panel" data-for="tiktok"><h2>Gift icons <span class="small" id="icon-count"></span></h2>
-    <p>The app comes without gift pictures. Add a pack as a zip, with each picture named after its gift, such as Rose.png or 0123_Rose.webp. Single pictures work too. They stay on this computer and are kept through updates.</p>
-    <button id="icons-add">Add gift icons</button><input type="file" id="icons-pick" accept=".zip,.png,.webp,.jpg,.jpeg,.gif" multiple hidden>
-    <label class="check"><input type="checkbox" data-set="gift_pictures">Fetch a missing icon from TikTok when someone sends that gift</label></div>
+    <p>The app gets TikTok's gift pictures by itself, straight from TikTok, while you're not live. It takes a minute or two and about 12 MB. They stay on this computer and are kept through updates.</p>
+    <p id="icons-note" role="status"></p>
+    <label class="check"><input type="checkbox" data-set="gift_pictures">Get gift pictures from TikTok by itself, also for new gifts</label>
+    <div class="row"><button id="icons-get">Get them now</button><button id="icons-add">Add my own pictures</button></div>
+    <p class="small">Your own can be a zip or single pictures, each named after its gift, such as Rose.png.</p><input type="file" id="icons-pick" accept=".zip,.png,.webp,.jpg,.jpeg,.gif" multiple hidden></div>
   </div>
   </div>
 </section>
@@ -381,7 +383,7 @@
 </dialog>
 <dialog id="gift-dialog" aria-labelledby="gift-title"><h2 id="gift-title">Choose a gift</h2>
   <input id="gift-search" placeholder="Search by name" aria-label="Search by name" autocomplete="off">
-  <div id="gift-grid"></div><p id="gift-none" hidden>Nothing found. Add gift icons in the Actions tab first, or type the gift's name in the list.</p>
+  <div id="gift-grid"></div><p id="gift-none" hidden>Nothing found. Look under Gift icons in the Actions tab first, or type the gift's name in the list.</p>
   <div class="row"><button id="gift-auto">Match by name</button><button id="gift-cancel">Cancel</button></div></dialog>
 <dialog id="ask" aria-labelledby="ask-title"><h2 id="ask-title"></h2><p id="ask-text"></p><div class="row"><button id="ask-yes" class="main"></button><button id="ask-no"></button></div></dialog>
 <dialog id="profile-dialog" aria-labelledby="profile-title">

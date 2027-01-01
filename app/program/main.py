@@ -171,6 +171,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.engine.sources["twitch"].connect()
             elif self.path == "/api/twitch/disconnect":
                 self.engine.sources["twitch"].disconnect()
+            elif self.path == "/api/gifts/get":
+                threading.Thread(target=self.engine.gifts.get_all, daemon=True).start()
             elif self.path == "/api/link":
                 links.show(body.get("url", ""))
             elif self.path == "/api/shortcut":
@@ -339,6 +341,7 @@ def main():
     settled.daemon = True
     settled.start()
     threading.Thread(target=engine.gifts.work, daemon=True).start()
+    threading.Thread(target=engine.gifts.keep_full, args=(engine.wants_gift_pictures,), daemon=True).start()
     if engine.settings["phone"]["on"]:
         engine.phone.start()
     open_window()

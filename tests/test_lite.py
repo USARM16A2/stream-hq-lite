@@ -254,6 +254,31 @@ class Counting(Base):
             for name, data in files.items(): z.writestr(name, data)
         return out.getvalue()
 
+    def test_gift_pictures_from_the_list(self):
+        g, asked = self.e.gifts, []
+        self.assertGreater(len(g.list), 1300); self.assertEqual(len({gifts.key(r[0]) for r in g.list}), len(g.list))
+        for row in g.list:
+            self.assertTrue(gifts.from_tiktok((row[2] if row[2].startswith("https:") else gifts.PLACE + row[2]) + "~tplv-obj.webp"), row)
+        g.list = [["Rose", 1, "img/a"], ["2026 Blind box", 5, "img/b"], ["Blind box", 5, "img/c"], ["Old one", 1, "https://p19-webcast.tiktokcdn.com/img/d"], ["You're awesome!", 1, "img/e"]]
+        def answer(address):
+            asked.append(address)
+            if "img/d" in address:
+                raise urllib.error.HTTPError(address, 404, "", None, None)
+            return b"RIFF1234WEBP" + address.encode()
+        with mock.patch.object(gifts, "download", answer):
+            g.get_all(); self.assertEqual((g.state()["count"], g.state()["missing"], g.trouble), (4, 0, "")); g.get_all()
+        self.assertEqual(len(asked), 5); self.assertIn("https://p19-webcast.tiktokcdn.com/img/d~tplv-obj.webp", asked)
+        for name, place in (("Rose", b"img/a"), ("2026 blind box", b"img/b"), ("Blind Box", b"img/c"), ("you're awesome!", b"img/e")):
+            self.assertIn(place, g.picture(g.find(name))[0])
+        g.list.append(["New", 1, "img/f"])
+        with mock.patch.object(gifts, "download", side_effect=OSError):
+            g.get_all(); self.assertEqual(g.state()["missing"], 1); self.assertTrue(g.trouble); self.assertFalse(g.getting)
+        with mock.patch.object(gifts, "download", answer):
+            g.get_all(lambda: False); self.assertEqual(g.state()["missing"], 1)
+        self.e.update_settings({"welcomed": False}); self.assertFalse(self.e.wants_gift_pictures()); self.e.update_settings({"welcomed": True}); self.assertTrue(self.e.wants_gift_pictures())
+        self.e.lives["tiktok"] = True; self.assertFalse(self.e.wants_gift_pictures()); self.e.lives["tiktok"] = False
+        self.e.update_settings({"platforms": {"tiktok": False, "twitch": True}}); self.assertFalse(self.e.wants_gift_pictures())
+
     def test_gift_icons(self):
         g = self.e.gifts; self.assertEqual(g.find("Rose"), "")
         pack = self.pack(**{"icons/0012_Rose.webp": self.PNG, "icons/0400_Finger_Heart.png": self.PNG, "../../evil.png": self.PNG, "notes.txt": b"x", "0500_Fake.png": b"<script>"})
@@ -276,7 +301,7 @@ class Counting(Base):
             self.assertIsNone(gifts.address_in({"giftPictureUrl": bad}))
         event = dict(giftName="Corgi", diamondCount=299, repeatCount=1, giftType=0, giftPictureUrl=good, userId="u", nickname="U")
         self.e.on_event("gift", event | {"msgId": "1"}); self.e.on_event("gift", event | {"msgId": "2"}); self.assertEqual(self.e.gifts.jobs.qsize(), 1)
-        self.assertEqual([(g["name"], g["coins"]) for g in self.e.gifts.catalog()], [("Corgi", 299)])
+        self.assertIn(("Corgi", 299), [(g["name"], g["coins"]) for g in self.e.gifts.catalog()]); self.assertIn("Rose", [g["name"] for g in self.e.gifts.catalog()])
         self.e.update_settings({"gift_pictures": False}); self.e.on_event("gift", event | {"giftName": "Rose", "msgId": "3"}); self.assertEqual(self.e.gifts.jobs.qsize(), 1)
 
     def test_points(self):

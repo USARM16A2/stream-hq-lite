@@ -1,8 +1,8 @@
 {
- "version": "1.9.5",
+ "version": "1.9.6",
  "notes": [
-  "Setup tab, problem report: the button opens the Discord program itself, or your default browser without it",
-  "Links in the app: they open in your default browser instead of always in Edge"
+  "Actions tab, Gift icons: the app now gets TikTok's gift pictures by itself, over 1,300 of them",
+  "Actions tab, Gifts and follows: pick a gift by name from the full list, with its picture"
  ],
  "support": "https://discord.gg/VunnxB3PjN",
  "address": "https://raw.githubusercontent.com/USARM16A2/stream-hq-lite/main/updates/latest.json"

@@ -951,7 +951,7 @@ class Engine:
                         readable=colors.contrast(self.settings["colors"]["face"], self.settings["colors"]["text"]) >= 4.5,
                         zombies=sum(q["amount"] for q in waiting if q["action"].startswith("spawn:")),
                         kind=self.row()["kind"], has_seven=self.has_seven(), held={p["id"]: sum(q["profile"] == p["id"] for q in self.queue + self.saved) for p in self.settings["profiles"]}, friends=friends.state(self.folder, self.settings) if self.takes_friends() else None, actions=self.actions(), rules=self.shown_rules(), commands=self.commands(), game_rewards=kind is not None,
-                        wallets=len(self.wallets), gift_icons=dict(stamp=self.gifts.stamp, count=len(self.gifts.icons)), addons=addons.found(self.folder),
+                        wallets=len(self.wallets), gift_icons=self.gifts.state(), addons=addons.found(self.folder),
                         saved=dict(count=len(self.saved_here()), rows=[dict(id=q["id"], text=self.label(q, q["amount"]), sender=q["sender"], why=q["why"], maybe=q["maybe"]) for q in self.saved_here()[:100]]),
                         elsewhere=len(self.queue) - len(waiting), gifts=[[n, c, self.gifts.find(n)] for n, c in self.gift_list()[:40]],
                         launch=game7d.launch_options(self.settings["game"]), events=list(self.events),
@@ -990,6 +990,11 @@ class Engine:
             self.chat_out.clear()
             self.game_status = dict(state="waiting", text="Connecting to the game.") if on else dict(state="off", text="Rewards are off.")
             self.log("system", "Rewards turned on." if on else "Rewards turned off. Anything waiting is kept.")
+
+    def wants_gift_pictures(self):
+        """Only for people on TikTok, once they said so, and never during a live, when the connection is needed."""
+        s = self.settings
+        return bool(s["welcomed"] and s["platforms"]["tiktok"] and s["gift_pictures"] and not self.live)
 
     def step(self, name):
         """Ticks off one of the first steps on the Live tab."""
