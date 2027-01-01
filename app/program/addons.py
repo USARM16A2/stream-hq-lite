@@ -132,7 +132,54 @@ def found(folder):
                 rows.append(dict(id=path.name, name=load(folder, path.name).name, problem=""))
             except (OSError, ValueError, KeyError, TypeError) as error:
                 rows.append(dict(id=path.name, name=path.name, problem=str(error)[:200]))
-    return rows
+    return rows + [dict(id=path.name, name=path.name if path != place else "Files in the add-ons folder", problem="Not added yet. Press Check the folder again.")
+                   for path in strays(folder)]
+
+
+def strays(folder):
+    """What someone put in the add-ons folder by hand that isn't an add-on's own folder yet: a zip, one unpacked under
+    another name, or loose files."""
+    place, rows = folder / "addons", []
+    for path in sorted(place.iterdir()) if place.is_dir() else []:
+        if path.is_file() and path.suffix.lower() == ".zip":
+            rows.append(path)
+        elif path.is_dir() and not path.name.startswith(("Before ", "New-")):
+            own = (path / "addon.json").is_file()
+            if not (own and re.fullmatch(r"[a-z0-9_-]{1,40}", path.name)) and (own or any(path.glob("*/addon.json"))):
+                rows.append(path)
+    return rows + ([place] if (place / "addon.json").is_file() else [])
+
+
+def loose(folder):
+    """The parts of an add-on that was unpacked straight into the add-ons folder."""
+    place, taken = folder / "addons", {p.name for p in strays(folder)}
+    return [p for p in sorted(place.iterdir()) if p.name not in taken and not p.name.startswith(("Before ", "New-"))
+            and not (p / "addon.json").is_file()]
+
+
+def zipped(folder, path):
+    """A stray as zip data, and the files to put away once it has been added."""
+    if path.is_file():
+        if path.stat().st_size > LIMIT:
+            raise ValueError("That file is too big to be an add-on.")
+        return path.read_bytes(), [path]
+    parts = loose(folder) if path == folder / "addons" else [path]
+    files = [f for part in parts for f in ([part] if part.is_file() else sorted(part.rglob("*"))) if f.is_file()]
+    if len(files) > 2000 or sum(f.stat().st_size for f in files) > LIMIT * 2:
+        raise ValueError("That folder is too big to be an add-on.")
+    out, top = io.BytesIO(), path if path.is_dir() else path.parent
+    with zipfile.ZipFile(out, "w", strict_timestamps=False) as bundle:
+        for file in files:
+            bundle.write(file, file.relative_to(top).as_posix())
+    return out.getvalue(), parts
+
+
+def put_away(folder, parts):
+    """Out of the add-ons folder, but kept."""
+    place = folder / "added add-ons" / f"{time.strftime('%Y-%m-%d %H%M%S')} {uuid.uuid4().hex[:4]}"
+    place.mkdir(parents=True)
+    for path in parts:
+        shutil.move(str(path), str(place / path.name))
 
 
 def install(folder, data):

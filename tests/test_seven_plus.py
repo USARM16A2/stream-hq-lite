@@ -56,7 +56,7 @@ class Plus(Base):
         folder = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, folder, True); new = engine.Engine(folder)
         addons.install(folder, bundle()); new.act("profile_add", dict(name="x", kind="addon:seven-days-plus"))
         self.assertEqual([p["name"] for p in new.settings["profiles"]], ["General", "7 Days to Die"]); self.assertEqual(new.settings["profile"], "seven")
-        self.assertEqual(len(new.shown_rules()), 11); self.assertEqual(len(new.starters()), 3); self.assertTrue(new.overlay_state()["gift_menu"]); self.assertEqual(new.state()["kind"], "seven")
+        self.assertEqual(len(new.shown_rules()), 11); self.assertEqual(len(new.starters()), 1); self.assertTrue(new.overlay_state()["gift_menu"]); self.assertEqual(new.state()["kind"], "seven")
         new.act("rules", dict(rows=[store.rule("gift", "Rose", "xp", 5)])); new.act("profile_remove", dict(id="seven")); new.act("profile_add", dict(name="x", kind="addon:seven-days-plus"))
         self.assertEqual([r["amount"] for r in new.rules()], [5]); self.assertEqual(engine.Engine(folder).settings["profile"], "seven")
 

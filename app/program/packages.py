@@ -105,3 +105,43 @@ def add(engine, info, design=None, addon=None):
                 engine.update_settings({"profile": was})
             raise ValueError(str(error) if isinstance(error, ValueError) else WRONG) from None
         return engine.row()["name"]
+
+
+def bring_in(engine, identity):
+    """Open the profile an installed add-on works in, and make it if it isn't there. Returns its name."""
+    addon = addons.load(engine.folder, identity)
+    with engine.lock:
+        kind = "seven" if addon.extends == "seven" else "addon:" + identity
+        known = next((p for p in engine.settings["profiles"] if p["kind"] == kind), None)
+        if known:
+            engine.update_settings({"profile": known["id"]})
+        else:
+            engine.add_profile(engine.free_name(addon.name), "addon:" + identity)
+        return engine.row()["name"]
+
+
+def check_folder(engine):
+    """Add what someone put in the add-ons folder by hand, and bring back profiles of add-ons that have none."""
+    if engine.rewards_on:
+        raise ValueError("Turn rewards off first.")
+    added, problems = [], []
+    for path in addons.strays(engine.folder):
+        name = path.name if path != engine.folder / "addons" else "The files there"
+        try:
+            data, parts = addons.zipped(engine.folder, path)
+            info, design, addon = read(data)
+            added.append(bring_in(engine, addons.install(engine.folder, addon)) if info is None else add(engine, info, design, addon))
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            problems.append(f"{name}: {error}")
+            continue
+        try:
+            addons.put_away(engine.folder, parts)
+        except OSError as error:  # open in another program; it is added all the same
+            problems.append(f"{name} was added, but couldn't be moved out of the folder: {error}")
+    kinds = {p["kind"] for p in engine.settings["profiles"]}
+    for row in addons.found(engine.folder):
+        if not row["problem"] and not {"addon:" + row["id"], "seven" if addons.load(engine.folder, row["id"]).extends == "seven" else ""} & kinds:
+            added.append(bring_in(engine, row["id"]))
+    there = [r["name"] for r in addons.found(engine.folder) if not r["problem"]]
+    text = f"Added: {', '.join(dict.fromkeys(added))}." if added else "" if problems else f"Nothing new. You have: {', '.join(there)}." if there else "There is no add-on in the folder. Put its zip there, then press this again."
+    return " ".join([text, *problems]).strip()

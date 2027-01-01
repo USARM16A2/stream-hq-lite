@@ -3,12 +3,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stream HQ Lite</title>
-<link rel="icon" type="image/png" href="icon.png">
+<link rel="icon" id="app-icon" href="app.ico">
 <link rel="stylesheet" href="style.css">
 <header>
   <img src="icon.png" alt="" width="54" height="54">
   <h1 id="title">Stream HQ Lite</h1>
-  <div class="profile-bar"><div class="switch" id="profiles" role="group" aria-label="Profile"></div><button id="profile-edit" title="Add, rename or remove profiles">Edit profiles</button></div>
+  <div class="profile-bar"><div class="switch" id="profiles" role="group" aria-label="Profile"></div><button id="profile-edit" title="Add, rename or remove profiles">Add or remove profiles</button></div>
   <div id="links" role="status"></div>
 </header>
 <nav id="tabs">
@@ -264,15 +264,29 @@
       <p class="after">Anyone on your network with this link can press these buttons, so don't show it on stream. It isn't encrypted, so only use it on a network you trust. People outside your network can't open it.</p>
       <button id="phone-key">Make a new link</button>
     </div></div>
-  <div class="panel"><h2>Packages and add-ons</h2>
+  <div class="panel"><h2>Games and add-ons</h2>
+    <p>Games are add-ons, so you only see the ones you add.</p>
+    <p>1. <a href="https://github.com/USARM16A2/stream-hq-lite/tree/main/addons" target="_blank" rel="noopener">Download an add-on</a>. Leave the zip as it is, in your Downloads folder.<br>2. Press Add a downloaded add-on and choose that zip.</p>
+    <button id="addon-file" class="main">Add a downloaded add-on</button>
+    <h3>Your add-ons</h3>
+    <ul id="addons" class="queue plain"></ul>
+    <p>Did you put the zip in the add-ons folder yourself? Press Check the folder again. Add-ons run on this computer like any other program, so only use ones you made or that come from someone you trust.</p>
+    <div class="row"><button id="addon-check">Check the folder again</button><button id="addon-folder">Open the add-ons folder</button></div>
+    <input type="file" id="addon-pick" accept=".zip" hidden></div>
+  <div class="panel"><h2>Profiles</h2>
+    <p>These are the buttons at the top. Remove the ones you don't need.</p>
+    <ul id="profile-rows" class="plain"></ul>
+    <h3>Ready-made profiles</h3>
     <p>A package is a ready profile: rewards, commands, overlay choices and a design. Adding one makes a new profile and changes nothing you already have.</p>
     <ul id="starters" class="plain"></ul>
-    <p>Games are add-ons, so you only see the ones you add. <a href="https://github.com/USARM16A2/stream-hq-lite/tree/main/addons" target="_blank" rel="noopener">See the add-ons you can get</a></p>
-    <div class="row"><button id="addon-file">Add a package or add-on file</button><button id="package-save">Save this profile as a package</button></div>
-    <p>Your saved package leaves out your game key, passwords, player name, viewers and points, so you can share it. Add-ons connect another game or an older gift tool. They run on this computer like any other program, so only use ones you made or that come from someone you trust.</p>
-    <ul id="addons" class="queue plain"></ul>
-    <button id="addon-folder">Open the add-ons folder</button>
-    <input type="file" id="addon-pick" accept=".zip" hidden></div>
+    <div class="row"><button id="package-file">Add a package someone sent you</button><button id="package-save">Save this profile as a package</button></div>
+    <p>Your saved package leaves out your game key, passwords, player name, viewers and points, so you can share it.</p></div>
+  <div class="panel"><h2>Shortcut and icon</h2>
+    <p>This is the picture on your shortcuts, the window and the taskbar. It never shows on your stream.</p>
+    <div class="row"><img id="app-icon-now" src="app.ico" alt="The app's icon" width="54" height="54"><button id="app-icon-pick">Choose another icon</button><button id="app-icon-reset" hidden>Use the original icon</button></div>
+    <div class="row shortcut-only"><button id="shortcut-desktop">Add to desktop</button><button id="shortcut-start">Add to Start menu</button></div>
+    <p class="shortcut-only">To keep it on your taskbar, right-click the shortcut and choose Pin to taskbar.</p>
+    <input type="file" id="app-icon-file" accept="image/*" hidden></div>
   <div class="panel"><h2>Updates <span id="version" class="small"></span></h2>
     <p id="update-note" role="status"></p>
     <div class="row"><button id="update-now" class="main" hidden>Update now</button><button id="update-check">Check for updates</button><button id="update-file">Install an update file</button><button id="update-back">Go back to the version before</button></div>
@@ -306,6 +320,7 @@
   <label>Stream name or brand<input id="welcome-name" maxlength="40"></label>
   <p>Colors</p><div class="templates" id="welcome-templates"></div>
   <div class="row"><img class="own-icon" src="icon.png" alt="Your logo" width="54" height="54"><button class="icon-pick">Choose a logo</button></div>
+  <label class="check" id="welcome-shortcut-row" hidden><input type="checkbox" id="welcome-shortcut" checked> Add Stream HQ Lite to my desktop and Start menu</label>
   <p id="welcome-next" hidden></p>
   <button id="welcome-done" class="main">Start</button>
 </dialog>

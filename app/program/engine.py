@@ -948,7 +948,7 @@ class Engine:
                         game=self.game_status, creatures=self.creatures, alive=self.alive, colors=colors.page(self.settings), template=colors.template(self.settings),
                         readable=colors.contrast(self.settings["colors"]["face"], self.settings["colors"]["text"]) >= 4.5,
                         zombies=sum(q["amount"] for q in waiting if q["action"].startswith("spawn:")),
-                        kind=self.row()["kind"], has_seven=self.has_seven(), friends=friends.state(self.folder, self.settings) if self.takes_friends() else None, actions=self.actions(), rules=self.shown_rules(), commands=self.commands(), game_rewards=kind is not None,
+                        kind=self.row()["kind"], has_seven=self.has_seven(), held={p["id"]: sum(q["profile"] == p["id"] for q in self.queue + self.saved) for p in self.settings["profiles"]}, friends=friends.state(self.folder, self.settings) if self.takes_friends() else None, actions=self.actions(), rules=self.shown_rules(), commands=self.commands(), game_rewards=kind is not None,
                         wallets=len(self.wallets), gift_icons=dict(stamp=self.gifts.stamp, count=len(self.gifts.icons)), addons=addons.found(self.folder),
                         saved=dict(count=len(self.saved_here()), rows=[dict(id=q["id"], text=self.label(q, q["amount"]), sender=q["sender"], why=q["why"], maybe=q["maybe"]) for q in self.saved_here()[:100]]),
                         elsewhere=len(self.queue) - len(waiting), gifts=[[n, c, self.gifts.find(n)] for n, c in self.gift_list()[:40]],
@@ -1096,9 +1096,9 @@ class Engine:
                 raise ValueError("Unknown button.")
             self.dirty = True
 
-    def starters(self):
-        rows = json.loads((Path(__file__).resolve().parent / "starters.json").read_text(encoding="utf-8"))
-        return [r for r in rows if r["kind"] != "seven" or self.has_seven()]
+    @staticmethod
+    def starters():
+        return json.loads((Path(__file__).resolve().parent / "starters.json").read_text(encoding="utf-8"))
 
     def housekeeping(self):
         while not self.stopping.wait(2):

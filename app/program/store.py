@@ -181,5 +181,7 @@ def back_up(folder, name):
             shutil.copytree(folder / part, target / part)
         elif (folder / part).exists():
             shutil.copy2(folder / part, target / part)
+    for own in folder.glob("shortcut-*.ico"):
+        shutil.copy2(own, target)
     for old in sorted((p for p in place.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)[:-5]:
         shutil.rmtree(old, ignore_errors=True)

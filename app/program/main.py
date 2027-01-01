@@ -19,6 +19,7 @@ import addons  # noqa: E402
 import colors
 import gifts  # noqa: E402
 import packages  # noqa: E402
+import shortcuts  # noqa: E402
 import platforms  # noqa: E402
 import store  # noqa: E402
 from engine import Engine  # noqa: E402
@@ -85,6 +86,9 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, store.icon(self.engine.folder), "image/png")
         elif path == "/api/report" and self.headers.get("X-Stream-HQ") == "1":
             self.reply(200, problem_report(self.engine).encode(), "text/plain")
+        elif path == "/app.ico":
+            picture = shortcuts.icon(self.engine.folder)
+            self.reply(200, picture.read_bytes(), "image/x-icon") if picture.exists() else self.reply(200, store.icon(self.engine.folder), "image/png")
         elif path == "/gift-icon":
             found = self.engine.gifts.picture(urllib.parse.parse_qs(self.path.partition("?")[2]).get("id", [""])[0])
             self.reply(200, *found) if found else self.reply(404, {"error": "Not found"})
@@ -107,7 +111,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, self.engine.overlay_state())
         elif path == "/api/state" and self.headers.get("X-Stream-HQ") == "1":
             self.reply(200, self.engine.state() | {"updates": self.engine.updates.state(), "phone": self.engine.phone.state(), "sources": {name: source.state() for name, source in self.engine.sources.items()}, "address": ADDRESS,
-                             "starters": [dict(name=x["name"], about=x["about"]) for x in self.engine.starters()], "templates": colors.TEMPLATES, "own_icon": (self.engine.folder / "icon.png").exists(), "has_logo": store.has_logo(self.engine.folder)})
+                             "starters": [dict(name=x["name"], about=x["about"]) for x in self.engine.starters()], "templates": colors.TEMPLATES, "shortcuts": shortcuts.available(), "app_icon": shortcuts.stamp(self.engine.folder), "own_icon": (self.engine.folder / "icon.png").exists(), "has_logo": store.has_logo(self.engine.folder)})
         else:
             self.reply(404, {"error": "Not found"})
 
@@ -125,6 +129,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not 0 <= size <= 4_000_000:
                     raise ValueError("That picture is too big.")
                 store.set_icon(self.engine.folder, self.rfile.read(size), self.path[5:])
+                return self.reply(200, {"ok": True})
+            if self.path == "/api/shortcut/icon":
+                if not 0 <= size <= 2_000_000:
+                    raise ValueError("That picture is too big.")
+                shortcuts.set_icon(self.engine.folder, self.rfile.read(size))
                 return self.reply(200, {"ok": True})
             if self.path.split("?")[0] == "/api/gifts/add":
                 if not 0 < size <= gifts.LIMIT:
@@ -147,8 +156,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.engine.sources["twitch"].connect()
             elif self.path == "/api/twitch/disconnect":
                 self.engine.sources["twitch"].disconnect()
+            elif self.path == "/api/shortcut":
+                shortcuts.make(self.engine.folder, body.get("places") or [])
             elif self.path == "/api/phone":
                 self.engine.phone.set(bool(body.get("on")), bool(body.get("new_key")))
+            elif self.path == "/api/addon/check":
+                return self.reply(200, {"text": packages.check_folder(self.engine)})
             elif self.path == "/api/addon/folder":
                 place = self.engine.folder / "addons"
                 place.mkdir(parents=True, exist_ok=True)
@@ -183,15 +196,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {"ask": f"{str(info.get('name'))[:40]} includes an add-on, which is a small program that runs on this computer. "
                                            "If you already have that add-on, this version replaces it. Only continue if you trust the person it came from."})
         if info is None:
-            identity = addons.install(engine.folder, addon)
-            name = addons.load(engine.folder, identity).name
-            with engine.lock:
-                known = next((p for p in engine.settings["profiles"] if p["kind"] == "addon:" + identity), None)
-                if known:
-                    engine.update_settings({"profile": known["id"]})
-                else:
-                    engine.add_profile(engine.free_name(name), "addon:" + identity)
-                return self.reply(200, {"ok": True, "name": engine.row()["name"]})
+            return self.reply(200, {"ok": True, "name": packages.bring_in(engine, addons.install(engine.folder, addon))})
         self.reply(200, {"ok": True, "name": packages.add(engine, info, design, addon)})
 
     def update(self, change):
@@ -320,6 +325,8 @@ def main():
     if engine.settings["phone"]["on"]:
         engine.phone.start()
     open_window()
+    if not os.environ.get("STREAMHQ_LITE_NO_WINDOW"):
+        threading.Thread(target=shortcuts.beside_the_app, args=(folder,), daemon=True).start()
     try:
         server.serve_forever(0.2)
     except KeyboardInterrupt:

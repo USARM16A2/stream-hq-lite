@@ -147,13 +147,23 @@ function drawProfiles() {
     $("#profile-list").replaceChildren(...s.profiles.map(p => {
       const line = el("div", "", "row"), name = Object.assign(el("input"), {value: p.name, maxLength: 30}); name.setAttribute("aria-label", "Name of " + p.name);
       name.onchange = () => press("profile_rename", {id: p.id, name: name.value}); line.append(name);
-      if (p.id !== "general") { const b = el("button", "Remove"); b.setAttribute("aria-label", "Remove " + p.name); confirmPress(b, "Press again to remove", () => press("profile_remove", {id: p.id})); line.append(b); }
+      if (p.id !== "general") { const b = el("button", "Remove"); b.setAttribute("aria-label", "Remove " + p.name); b.onclick = () => removeProfile(p); line.append(b); }
+      return line;
+    }));
+    $("#profile-rows").replaceChildren(...s.profiles.map(p => {
+      const line = el("li", "", "starter"); line.append(el("b", p.name));
+      if (p.id === "general") line.append(el("span", "Always there")); else { const b = el("button", "Remove"); b.setAttribute("aria-label", "Remove " + p.name); b.onclick = () => removeProfile(p); line.append(b); }
       return line;
     }));
     options($("#profile-kind"), [["general", "Overlay, chat and alerts only"], ...(state.has_seven ? [["seven", "7 Days to Die with its own reward list"]] : []), ...state.addons.filter(a => !a.problem).map(a => ["addon:" + a.id, "Add-on: " + a.name])], "general");
     $("#addons").replaceChildren(...state.addons.map(a => el("li", a.problem ? `${a.name}: ${a.problem}` : a.name, a.problem ? "warn" : "")));
   }
   $$("#profiles button").forEach(b => { b.classList.toggle("on", b.dataset.profile === s.profile); b.setAttribute("aria-pressed", b.dataset.profile === s.profile); });
+}
+function removeProfile(p) {
+  if (unsaved()) return $("#profile-dialog").close();
+  const n = state.held[p.id] ?? 0;
+  ask(`Remove ${p.name}?`, `Its reward list, commands and overlay choices are deleted.${n ? ` So ${n === 1 ? "is 1 reward" : `are ${n} rewards`} waiting or saved there.` : ""} Other profiles and your add-ons stay. This can't be undone.`, "Remove", "Keep it", () => press("profile_remove", {id: p.id}));
 }
 $("#profile-edit").onclick = () => $("#profile-dialog").showModal();
 $("#profile-close").onclick = () => $("#profile-dialog").close();
@@ -187,7 +197,7 @@ $("#style-look").onclick = () => { showTab("overlay"); scrollTo(0, 0); };
 $("#look-copy").onclick = () => copyPrompt(lookPrompt, $("#look-wish").value);
 $("#look-more").onclick = () => { showTab("prompts"); scrollTo(0, 0); };
 const NEXT = {look: ["When you have the answer, paste it in the Overlay tab and check the preview.", "Go to the Overlay tab", () => { showTab("overlay"); $("#look-code").scrollIntoView({block: "center"}); $("#look-code").focus({preventScroll: true}); }],
-  addon: ["When you have the zip, add it in Setup under Packages and add-ons.", "Go to Packages and add-ons", () => { showTab("setup"); $("#addon-file").scrollIntoView({block: "center"}); }]};
+  addon: ["When you have the zip, add it in Setup under Games and add-ons.", "Go to Games and add-ons", () => { showTab("setup"); $("#addon-file").scrollIntoView({block: "center"}); }]};
 for (const group of [...new Set(PROMPTS.map(p => p.group))]) {
   const panel = el("div", "", "panel"); panel.append(el("h2", group));
   for (const p of PROMPTS.filter(p => p.group === group)) {
@@ -227,7 +237,8 @@ function drawPhone(again) {
   path.setAttribute("d", shown.code.flatMap((r, y) => [...r].map((c, x) => c === "1" ? `M${x} ${y}h1v1h-1z` : "")).join("")); $("#phone-code").replaceChildren(path);
 }
 $("#addon-folder").onclick = () => press("addon/folder");
-$("#addon-file").onclick = () => $("#addon-pick").click();
+$("#addon-check").onclick = () => { if (!unsaved()) call("/api/addon/check", {}).then(d => { toast(d.text); refresh(); }, () => {}); };
+$("#addon-file").onclick = $("#package-file").onclick = () => $("#addon-pick").click();
 async function addFile(file, ok) {
   try {
     const r = await fetch("/api/addon/file" + (ok ? "?ok=1" : ""), {method: "POST", headers: {"X-Stream-HQ": "1"}, body: file}), d = await r.json();
@@ -328,10 +339,34 @@ $("#icon-file").onchange = async e => {
   } catch { toast("That picture could not be used. Try a PNG or JPG."); }
 };
 $("#icon-reset").onclick = async () => { await fetch("/api/icon", {method: "POST", headers: {"X-Stream-HQ": "1"}}); newIcon(); refresh(); };
+/* ---------- shortcuts and the app's own icon ---------- */
+async function toIco(file) {  // one file with every size Windows asks for, each a PNG
+  const bitmap = await createImageBitmap(file), pictures = [];
+  for (const side of [256, 64, 48, 32, 16]) {
+    const k = side / Math.max(bitmap.width, bitmap.height), canvas = Object.assign(el("canvas"), {width: side, height: side}), pen = canvas.getContext("2d");
+    pen.imageSmoothingQuality = "high"; pen.drawImage(bitmap, (side - bitmap.width * k) / 2, (side - bitmap.height * k) / 2, bitmap.width * k, bitmap.height * k);
+    pictures.push([side, await (await new Promise(done => canvas.toBlob(done, "image/png"))).arrayBuffer()]);
+  }
+  const head = new DataView(new ArrayBuffer(6 + 16 * pictures.length)); head.setUint16(2, 1, true); head.setUint16(4, pictures.length, true);
+  let at = head.byteLength;
+  pictures.forEach(([side, data], i) => { const o = 6 + 16 * i; head.setUint8(o, side % 256); head.setUint8(o + 1, side % 256); head.setUint16(o + 4, 1, true); head.setUint16(o + 6, 32, true); head.setUint32(o + 8, data.byteLength, true); head.setUint32(o + 12, at, true); at += data.byteLength; });
+  return new Blob([head, ...pictures.map(p => p[1])]);
+}
+async function appIcon(body) {
+  const r = await fetch("/api/shortcut/icon", {method: "POST", headers: {"X-Stream-HQ": "1"}, body}), d = await r.json();
+  toast(r.ok ? "Icon changed. Shortcuts you already have change too." : d.error); refresh();
+}
+$("#app-icon-pick").onclick = () => $("#app-icon-file").click();
+$("#app-icon-file").onchange = async e => { const file = e.target.files[0]; e.target.value = ""; if (file) try { await appIcon(await toIco(file)); } catch { toast("That picture could not be used. Try a PNG or JPG."); } };
+$("#app-icon-reset").onclick = () => appIcon("").catch(() => toast("Stream HQ Lite isn't answering."));
+const shortcut = (places, text) => call("/api/shortcut", {places}).then(() => toast(text), () => {});
+$("#shortcut-desktop").onclick = () => shortcut(["desktop"], "Stream HQ Lite is on your desktop.");
+$("#shortcut-start").onclick = () => shortcut(["start"], "Stream HQ Lite is in your Start menu.");
 $("#welcome-done").onclick = async () => {
   try {
     const platforms = welcomePicks(), handle = platforms.tiktok ? $("#welcome-handle").value.trim() : "", channel = platforms.youtube ? $("#welcome-channel").value.trim() : "", t = state.sources.twitch, twitch = platforms.twitch && t.login || "";
     await call("/api/settings", {welcomed: true, platforms, handle, youtube: {channel}, stream_name: $("#welcome-name").value.trim() || handle || twitch || channel || "My Stream"});
+    if (state.shortcuts && $("#welcome-shortcut").checked) shortcut(["desktop", "start"], "Stream HQ Lite is on your desktop and in your Start menu.");
     $("#welcome").close(); if (platforms.youtube || platforms.twitch && !t.signed_in) { showTab("setup"); scrollTo(0, 0); } refresh();
   } catch {}
 };
@@ -416,6 +451,8 @@ function draw() {
   if ($("#design") !== document.activeElement) $("#design").value = state.look.current;
   $("#design-old").hidden = !state.look.old; $("#design-remove").hidden = $("#design-name-row").hidden = !state.look.own; if ($("#design-name") !== document.activeElement) $("#design-name").value = state.look.designs.find(d => d.id === state.look.current)?.name ?? "";
   if (state.look.preview !== previewKey) { previewKey = state.look.preview; sizePreview(); }
+  if (appIconKey !== state.app_icon) { appIconKey = state.app_icon; $("#app-icon").href = $("#app-icon-now").src = "app.ico?" + appIconKey; }
+  $("#app-icon-reset").hidden = !state.app_icon; $$(".shortcut-only").forEach(x => x.hidden = !state.shortcuts); $("#welcome-shortcut-row").hidden = !state.shortcuts;
   $("#icon-reset").hidden = !state.own_icon; $("#wallets").textContent = state.wallets ? `${state.wallets.toLocaleString()} viewers have points` : ""; $$(".points").forEach(x => x.hidden = !s.points.on);
   if (startersKey !== (startersKey = state.starters.map(x => x.name).join("|"))) $("#starters").replaceChildren(...state.starters.map((x, number) => { const line = el("li", "", "starter"), text = el("div"), b = el("button", "Add"); b.setAttribute("aria-label", "Add " + x.name); text.append(el("b", x.name), el("span", x.about)); b.onclick = () => unsaved() || call("/api/starter", {number}).then(() => { toast(`Added. It's the profile you're in now.`); refresh(); }, () => {}); line.append(text, b); return line; }));
   if ($("#welcome").open) welcomeDraw();
@@ -458,7 +495,7 @@ function drawFriends() {
     box.onchange = () => press("settings", {friends: {allow: box.checked ? [...s.allow, kind] : s.allow.filter(k => k !== kind)}}); line.append(box, text); return line;
   }));
 }
-let giftCountKey = "", designKey = "", previewKey = "", welcomed = false, actionKey = "", later = "", version = "";
+let appIconKey = "", giftCountKey = "", designKey = "", previewKey = "", welcomed = false, actionKey = "", later = "", version = "";
 function drawUpdates() {
   const u = state.updates; if (version && version !== u.version) return location.reload(); version = u.version;
   $("#version").textContent = "Version " + u.version;

@@ -63,7 +63,7 @@ How we'll do it
    Wait for my OK on that list.
 3. Build the add-on for the game I play most. Reuse the tracker's own working code for talking to that game, and leave out its TikTok part. Follow the add-on guide below exactly. Give it to me as one zip I can download, with addon.json and addon.py at the top.
 4. Give me the lists to fill in on the Gifts, Likes and Commands tabs, as tables with the same columns: When, Which, What happens, Amount, and for commands also points and waiting times. Copy the values from my tracker, don't invent new ones.
-5. Give me a short test with no real gifts: install the zip in Setup > Packages and add-ons, turn rewards on, and use Try a reward for each reward once, in a save I don't mind losing.
+5. Give me a short test with no real gifts: install the zip in Setup > Games and add-ons, turn rewards on, and use Try a reward for each reward once, in a save I don't mind losing.
 6. Only when that game works, go on to the next one.
 7. For the look, tell me what to type into the design prompts in this app, so the tracker's style carries over and matches the rest of the overlay.
 
@@ -89,7 +89,7 @@ Work in this order
 1. Find out how another program can safely control this game: a built-in console or remote link first, then a well-known mod that accepts commands. Check current information, and tell me what you found and how sure you are. If the game is online or has anti-cheat that could ban me, stop and tell me.
 2. Suggest up to 12 rewards, from small and helpful to big and chaotic. Wait for my OK.
 3. Build the add-on following the guide below exactly. Give it to me as one zip I can download, with addon.json and addon.py at the top.
-4. Tell me how to set up the game side, how to install the zip in Setup > Packages and add-ons, and how to test each reward with Try a reward in a save I don't mind losing.
+4. Tell me how to set up the game side, how to install the zip in Setup > Games and add-ons, and how to test each reward with Try a reward in a save I don't mind losing.
 
 Tell me what you couldn't test. ${TALK}
 
@@ -137,7 +137,7 @@ How it works
 Steps
 1. If I press Play in Steam and have one copy of the game, skip to step 2. Otherwise find the Mods folder my game really loads from. The game loads mods from two places: Mods inside the game's folder, and Mods inside its data folder (normally %APPDATA%\\7DaysToDie\\Mods). If I use a startup file, read it first: it may start a separate copy of the game, use its own data folder (-UserDataFolder=), or swap folders. If you find more than one, ask me which I use.
 2. Check that my friend and I match: the three main numbers of the game version at the bottom left of the main menu, and the same versions of any mods that add things to the game. If neither of us uses other mods, there's nothing more to match. Don't suggest mods we don't already use, and don't update anything for me.
-3. If Setup > Packages and add-ons doesn't list 7 Days to Die Plus 1.2.0 or newer, I download it from https://github.com/USARM16A2/stream-hq-lite/raw/main/download/7-Days-to-Die-Plus.zip and add the zip there without unzipping it. Rewards have to be off. In Setup, "I play" stays on "In my own world on this computer".
+3. If Setup > Games and add-ons doesn't list 7 Days to Die Plus 1.2.0 or newer, I download it from https://github.com/USARM16A2/stream-hq-lite/raw/main/download/7-Days-to-Die-Plus.zip and add the zip there without unzipping it. Rewards have to be off. In Setup, "I play" stays on "In my own world on this computer".
 4. Close the game. If I press Play in Steam, I press Open the add-ons folder in Setup, open seven-days-plus and run "Install the game mod". If I start the game another way, copy the whole folder StreamHQ_SevenDaysPlus from %LOCALAPPDATA%\\Stream HQ Lite\\addons\\seven-days-plus into the Mods folder from step 1, replace an older copy, and run Unblock-File on the copied files. Keep only one copy between the two Mods places. "Install the game mod" only finds the Steam copy.
 5. Make sure my game starts with the line from Setup > 7 Days to Die > Copy line: in Steam's Launch Options, or in my startup file or shortcut after 7DaysToDie.exe and a space. If you can edit the file, take the line straight from the clipboard without showing it. Keep what is already there. Each part may appear only once, because the game closes at startup if one is there twice. It must start 7DaysToDie.exe, not 7DaysToDie_EAC.exe: Easy Anti-Cheat has to be off, or the mod won't load.
 6. Test in a throwaway world of my own. With rewards on, the Live tab should say "Connected" and "Game mod 1.2.0" or newer.

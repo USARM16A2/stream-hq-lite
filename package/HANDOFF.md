@@ -75,6 +75,7 @@ Settings, session and `log.txt` are in `%LOCALAPPDATA%\Stream HQ Lite`. Run the 
 - Gift pictures are TikTok's artwork. Never put them in the app, an update or the repository. They live in `gift-icons` in the settings folder: from a pack the user adds, or fetched once from TikTok's picture servers when a gift arrives without one (`gift_pictures`, only `*.tiktokcdn*.com`). The place of the address in TikFinity's gift event is searched for, not checked with a real gift yet.
 - Color templates are the list at the top of `colors.py`. It also works out every other shade. Overlay pages get `colors` in `/overlay/state`, the app and phone pages get CSS variables.
 - `logo.png` in the settings folder is the user's logo in its own shape, `icon.png` the same picture made square. A general copy without either shows no logo on stream.
+- `shortcuts.py` makes the desktop and Start menu shortcuts. The user's own shortcut icon is `shortcut-<id>.ico` in the settings folder, otherwise `app/icon.ico`. It is separate from their logo.
 - A gift finds its picture by name (`gifts.key`). `icon` in a rule is the user's own choice and wins.
 - `gift-strip.js` is added to every overlay page, so it works with the user's own designs, and fills `/gifts` for a separate source. Its list is `gift_menu` in `/overlay/state`; `on` is false for game rewards while rewards are off.
 

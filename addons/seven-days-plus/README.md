@@ -15,7 +15,7 @@ The 7 Days to Die add-on for Stream HQ Lite. People who don't add it see nothing
 
 ## Install
 For everything, you need a world you host yourself on Windows. On a dedicated server only the rewards in the first line above work.
-1. In Stream HQ Lite, turn rewards off. In **Setup**, press **Add a package or add-on file** and choose `7-Days-to-Die-Plus.zip`.
+1. In Stream HQ Lite, turn rewards off. In **Setup**, press **Add a downloaded add-on** and choose `7-Days-to-Die-Plus.zip`.
 2. Follow **7 Days to Die** in Setup to connect the game. It takes one line in Steam.
 3. Press **Open the add-ons folder**, open `seven-days-plus`, and run **Install the game mod** with the game closed.
 4. Start the game **without Easy Anti-Cheat**. The game doesn't load mods like this one with it on.
@@ -25,7 +25,7 @@ In Stream HQ Lite 1.7.3 and older, the add-on gets its own profile with its own 
 7 Days to Die profile, or adds to the one you already have.
 
 To take it out: run **Remove the game mod**, then delete the `seven-days-plus` folder. The profile and
-its basic rewards keep working until you remove the profile in Edit profiles.
+its basic rewards keep working until you remove the profile in Setup under Profiles.
 
 ## Friends' rewards in your world
 Needs a Stream HQ Lite with **Friends in my world** on the Live tab, and a world you host and play in yourself.

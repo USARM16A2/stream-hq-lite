@@ -4,7 +4,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "app" / "program")]
 from unittest import mock
 import io, urllib.error, urllib.request, zipfile
-import addons, colors, engine, fakes, game7d, gifts, packages, phone, store, tikfinity
+import addons, colors, engine, fakes, game7d, gifts, packages, phone, shortcuts, store, tikfinity
 
 
 def with_seven(e):
@@ -304,6 +304,7 @@ class Counting(Base):
         with self.assertRaises(ValueError): packages.read(b"nope")
 
     def test_every_starter_works(self):
+        self.assertFalse([s for s in self.e.starters() if "7 Days" in s["name"]])  # one 7 Days to Die profile is enough
         for number, starter in enumerate(self.e.starters()):
             self.e.act("starter", {"number": number}); self.assertEqual(self.e.row()["name"], starter["name"]); self.assertEqual(len(self.e.rules()), len(starter["rules"]))
 
@@ -469,6 +470,40 @@ class AddOns(Base):
         self.assertEqual([p.name for p in (self.folder / "addons").iterdir()], ["playrooms"])
         addons.install(self.folder, addon(code=ADDON + "#2")); self.assertEqual(len(list((self.folder / "addons").iterdir())), 2)
         self.assertEqual(len(addons.found(self.folder)), 1)
+
+    def test_add_ons_put_in_the_folder_by_hand(self):
+        place, check, profiles = self.folder / "addons", lambda: packages.check_folder(self.e), lambda: [p["name"] for p in self.e.settings["profiles"]]
+        ids = lambda: [a["id"] for a in addons.found(self.folder) if not a["problem"]]
+        self.assertIn("no add-on", check()); place.mkdir(exist_ok=True)
+        def unpack(where):
+            with zipfile.ZipFile(io.BytesIO(addon())) as z: z.extractall(where)
+        for way in ("zip", "capitals", "nested", "loose", "right"):
+            with self.subTest(way):
+                if way == "zip": (place / "Playrooms (1).zip").write_bytes(addon())
+                else: unpack(place / dict(capitals="Play-Rooms", nested="Play-Rooms/Play-Rooms", loose=".", right="playrooms")[way])
+                if way != "right": self.assertEqual(ids(), []); self.assertIn("Check the folder", addons.found(self.folder)[0]["problem"])
+                self.assertIn("Added: Playrooms", check()); self.assertEqual(ids(), ["playrooms"]); self.assertIn("Playrooms", profiles())
+                self.assertEqual([p.name for p in place.iterdir()], ["playrooms"]); self.assertIn("Nothing new", check()); self.assertEqual(profiles().count("Playrooms"), 1)
+                self.e.act("profile_remove", dict(id=self.e.settings["profile"])); shutil.rmtree(place / "playrooms")
+        self.assertEqual(len(list((self.folder / "added add-ons").iterdir())), 4)
+        (place / "broken.zip").write_bytes(b"x"); self.assertIn("broken.zip: That isn't", check()); self.assertTrue((place / "broken.zip").exists())
+        addons.install(self.folder, addon()); self.assertIn("Added: Playrooms", check())  # a good one still gets its profile
+        self.e.rewards_on = True; self.assertRaises(ValueError, check)
+
+    def test_shortcut_icon(self):
+        ico = lambda n: b"\0\0\1\0\1\0" + bytes([n]) * 40
+        with mock.patch.object(shortcuts, "available", return_value=True), mock.patch.object(shortcuts.subprocess, "run") as run:
+            run.return_value = mock.Mock(returncode=0, stderr=b"")
+            shortcuts.make(self.folder, ["desktop", "start", "C:/x"]); env = run.call_args.kwargs["env"]
+            self.assertEqual((env["HQ_PLACES"], env["HQ_ONLY_EXISTING"]), ("desktop,start", "")); self.assertTrue(env["HQ_ICON"].endswith("icon.ico"))
+            shortcuts.set_icon(self.folder, ico(1)); first = shortcuts.icon(self.folder); env = run.call_args.kwargs["env"]
+            self.assertEqual((env["HQ_ICON"], env["HQ_ONLY_EXISTING"]), (str(first), "1"))
+            shortcuts.set_icon(self.folder, ico(2)); self.assertFalse(first.exists()); self.assertNotEqual(shortcuts.icon(self.folder), first)
+            with self.assertRaises(ValueError): shortcuts.set_icon(self.folder, b"<svg>")
+            shortcuts.set_icon(self.folder, b""); self.assertEqual(shortcuts.stamp(self.folder), "")
+            run.return_value = mock.Mock(returncode=1, stderr=b"no")
+            with self.assertRaises(ValueError): shortcuts.make(self.folder, ["desktop"])
+            with self.assertRaises(ValueError): shortcuts.make(self.folder, ["elsewhere"])
 
 
 class Profiles(Base):
