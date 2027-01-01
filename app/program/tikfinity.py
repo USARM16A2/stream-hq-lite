@@ -3,9 +3,10 @@ import base64
 import json
 import os
 import socket
-import ssl
 import struct
 import threading
+
+import certs
 
 HOST, PORT = "127.0.0.1", 21213
 MAX_MESSAGE = 4_000_000
@@ -23,7 +24,7 @@ class WebSocket:
         self.buffer = b""
         try:
             if tls:
-                self.sock = ssl.create_default_context().wrap_socket(self.sock, server_hostname=host)
+                self.sock = certs.context().wrap_socket(self.sock, server_hostname=host)
             key = base64.b64encode(os.urandom(16)).decode()
             self.sock.sendall((f"GET {path} HTTP/1.1\r\nHost: {host}{"" if tls else f":{port}"}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                                f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())

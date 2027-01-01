@@ -16,6 +16,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import certs  # noqa: E402
+certs.install()  # before anything connects
+
 import addons  # noqa: E402
 import colors
 import gifts  # noqa: E402

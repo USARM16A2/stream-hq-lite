@@ -77,6 +77,7 @@ Settings, session and `log.txt` are in `%LOCALAPPDATA%\Stream HQ Lite`. Run the 
 - `logo.png` in the settings folder is the user's logo in its own shape, `icon.png` the same picture made square. A general copy without either shows no logo on stream.
 - `support` in `version.json` is the https address the problem report button opens, such as a Discord invite. Empty: people are told to send it to whoever gave them the app. Never put a webhook there: anyone could misuse it.
 - `reports` in `version.json` is the address of the relay (`relay/` in the repository) that passes reports on to a private Discord channel. The app shows the whole report first and sends exactly that (`reports.py`, `/api/report/send`). Empty: people copy or save it, as before. The channel's webhook is a secret of the relay only.
+- `certs.py` decides which certificates https connections are checked against: `cacert.pem` (take a newer one from the certifi package now and then) plus Windows' ROOT store, never the CA store. An expired leftover there broke connections on a real PC.
 - Outside links go through `links.py` (`/api/link`), which opens Discord or the default browser. A new site has to be added to `HOSTS` there.
 - `shortcuts.py` makes the desktop and Start menu shortcuts. The user's own shortcut icon is `shortcut-<id>.ico` in the settings folder, otherwise `app/icon.ico`. It is separate from their logo.
 - A gift finds its picture by name (`gifts.key`). `icon` in a rule is the user's own choice and wins.

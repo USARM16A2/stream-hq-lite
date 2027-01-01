@@ -3,8 +3,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "app" / "program")]
 from unittest import mock
-import http.server, io, urllib.error, urllib.request, zipfile
-import addons, colors, engine, fakes, game7d, gifts, packages, phone, reports, shortcuts, store, tikfinity
+import http.server, io, ssl, urllib.error, urllib.request, zipfile
+import addons, certs, colors, engine, fakes, game7d, gifts, packages, phone, reports, shortcuts, store, tikfinity
 
 
 def with_seven(e):
@@ -636,6 +636,19 @@ class Style(Base):
             store.set_icon(e.folder, png + b"square"); self.assertEqual(store.logo(e.folder), png + b"square"); store.set_icon(e.folder, png + b"wide", "logo")
             self.assertTrue(e.overlay_state()["show"]["icon"]); self.assertEqual((store.icon(e.folder), store.logo(e.folder)), (png + b"square", png + b"wide"))
             store.set_icon(e.folder, b""); self.assertFalse(e.overlay_state()["show"]["icon"]); self.assertEqual(store.logo(e.folder), png + b"app")
+
+
+class Certificates(unittest.TestCase):
+    def test_context(self):
+        pem = ssl.PEM_cert_to_DER_cert("-----BEGIN CERTIFICATE-----" + certs.LIST.read_text(encoding="utf-8").split("-----BEGIN CERTIFICATE-----")[1].split("-----END")[0] + "-----END CERTIFICATE-----")
+        asked = []
+        def stores(name):
+            asked.append(name); return [(pem, "x509_asn", True), (pem, "x509_asn", {"1.3.6.1.5.5.7.3.1"}), (b"junk", "x509_asn", True), (b"junk", "x509_asn", {"1.2"}), (b"junk", "pkcs_7_asn", True)]
+        with mock.patch.object(ssl, "enum_certificates", stores, create=True): made = certs.context()
+        self.assertEqual(asked, ["ROOT"]); self.assertEqual((made.verify_mode, made.check_hostname), (ssl.CERT_REQUIRED, True))
+        names = str([c["subject"] for c in made.get_ca_certs()])
+        for name in ("ISRG Root X2", "GTS Root R4", "DigiCert Global Root G2"): self.assertIn(name, names)
+        with mock.patch.object(ssl, "_create_default_https_context", None): certs.install(); self.assertIs(ssl._create_default_https_context, certs.context)
 
 
 class Reports(unittest.TestCase):
