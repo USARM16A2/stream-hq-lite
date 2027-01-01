@@ -53,24 +53,24 @@ public static class PlusClaims
     {
         if (!PlusOptions.On("claim_protection"))
             return worldBase.GetLandProtectionHardnessModifier(position, attacker, attackerData);
-        var world = worldBase as World;
+        return InsideAnyClaim(worldBase as World, position) ? float.PositiveInfinity
+            : worldBase.GetLandProtectionHardnessModifier(position, attacker, attackerData);
+    }
+
+    // A working land claim of anyone in this world.
+    public static bool InsideAnyClaim(World world, Vector3i position)
+    {
         var manager = GameManager.Instance;
-        if (world != null && manager != null)
-        {
-            var players = manager.GetPersistentPlayerList();
-            int claimSize = GameStats.GetInt(EnumGameStats.LandClaimSize);
-            if (claimSize > 0)
-            {
-                int radius = (claimSize - 1) / 2;
-                if (players != null)
-                    foreach (var player in players.Players.Values)
-                        if (ClaimContains(world, player, position, radius))
-                            return float.PositiveInfinity;
-                if (ClaimContains(world, manager.GetPersistentLocalPlayer(), position, radius))
-                    return float.PositiveInfinity;
-            }
-        }
-        return worldBase.GetLandProtectionHardnessModifier(position, attacker, attackerData);
+        int claimSize = GameStats.GetInt(EnumGameStats.LandClaimSize);
+        if (world == null || manager == null || claimSize <= 0)
+            return false;
+        int radius = (claimSize - 1) / 2;
+        var players = manager.GetPersistentPlayerList();
+        if (players != null)
+            foreach (var player in players.Players.Values)
+                if (ClaimContains(world, player, position, radius))
+                    return true;
+        return ClaimContains(world, manager.GetPersistentLocalPlayer(), position, radius);
     }
 
     private static bool ClaimContains(World world, PersistentPlayerData player, Vector3i position, int radius)

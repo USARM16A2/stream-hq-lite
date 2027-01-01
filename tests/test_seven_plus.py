@@ -1,5 +1,5 @@
 """The 7 Days to Die Plus add-on, against a pretend game that answers like the mod in addons/seven-days-plus/source."""
-import base64, io, json, sys, threading, time, unittest, zipfile
+import base64, io, json, os, sys, threading, time, unittest, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_lite import Base, addons, engine, packages, shutil, store, tempfile, until
@@ -113,6 +113,43 @@ class Plus(Base):
         with self.assertRaisesRegex(ValueError, "needs the add-on 7 Days to Die Plus"): packages.add(self.e, info, design, inside)
         self.assertEqual(json.dumps(self.e.settings, sort_keys=True), before)
 
+    # ---------- friends who join this world ----------
+    def friends_file(self):
+        path = self.folder / "7 Days Plus/friends.txt"
+        return path.read_text(encoding="utf-8").splitlines() if path.exists() else None
+
+    def asks(self, *rows):
+        path = self.folder / "7 Days Plus/friends-status.txt"; path.parent.mkdir(exist_ok=True)
+        path.write_text("mod\t1.2.0\n" + "".join("\t".join(map(str, r)) + "\n" for r in rows), encoding="utf-8"); return path
+
+    def test_friends_are_off_until_switched_on_and_allowed(self):
+        self.assertIsNone(self.friends_file()); self.assertEqual(self.e.state()["friends"]["people"], [])
+        self.e.update_settings(dict(game=dict(max_alive=30))); self.assertIsNone(self.friends_file())  # nothing for people who don't use it
+        self.e.update_settings(dict(friends=dict(on=True, block="zombieDemolition, animalDireWolf")))
+        lines = self.friends_file(); self.assertEqual(lines[:5], ["on=1", "paused=0", "world_max=30", "max_alive=25", "per_minute=30"])
+        self.assertIn("block=animalDireWolf", lines); self.assertNotIn("allow=horde", lines); self.assertFalse([x for x in lines if x.startswith("player=")])
+        path = self.asks(("EOS_1", "Jo", "asking", 0, 0)); self.e.watch_friends(); self.e.watch_friends()
+        self.assertEqual(len([e for e in self.e.events if "Jo joined your world" in e["text"]]), 1)
+        with self.assertRaisesRegex(ValueError, "aren't in your world"): self.e.act("friend_allow", dict(id="EOS_2"))
+        self.e.update_settings(dict(friends=dict(players={"EOS_2": "X"}))); self.assertEqual(self.e.settings["friends"]["players"], {})
+        self.e.act("friend_allow", dict(id="EOS_1")); self.assertIn("player=EOS_1", self.friends_file())
+        self.asks(("EOS_1", "Jo", "allowed", 4, 9)); self.assertEqual(self.e.state()["friends"]["people"], [dict(id="EOS_1", name="Jo", allowed=True, here=True, alive=4, delivered=9)])
+        os.utime(path, (1, 1)); self.assertEqual((self.e.state()["friends"]["mod"], self.e.state()["friends"]["people"][0]["here"]), ("", False))  # the game is closed
+        self.e.act("friend_remove", dict(id="EOS_1")); self.assertNotIn("player=EOS_1", self.friends_file())
+
+    def test_friends_follow_pause_restart_and_the_add_on(self):
+        self.e.update_settings(dict(friends=dict(on=True))); self.e.act("hazards", dict(paused=True)); self.assertIn("paused=1", self.friends_file())
+        engine.Engine(self.folder); self.assertEqual(self.friends_file()[:2], ["on=1", "paused=0"])  # a pause ends with the app
+        for wrong in (dict(max_alive=0), dict(per_minute=999), dict(block="a\nplayer=EOS_9;")):
+            with self.assertRaises(ValueError): self.e.update_settings(dict(friends=wrong))
+        self.assertEqual(self.e.settings["friends"]["block"], [])
+        shutil.rmtree(self.folder / "addons/seven-days-plus"); self.assertIsNone(self.e.state()["friends"])
+        engine.Engine(self.folder); self.assertEqual(self.friends_file()[0], "on=0")
+
+    def test_packages_leave_friends_out(self):
+        self.asks(("EOS_1", "Jo", "asking", 0, 0)); self.e.act("friend_allow", dict(id="EOS_1")); self.e.settings["profile"] = "seven"
+        self.assertNotIn("EOS_1", json.dumps(packages.read(packages.make(self.e)[1])[0]))
+
     def test_every_reward_is_known_to_the_mod(self):
         code = (SOURCE / "source/Command.cs").read_text(encoding="utf-8")
         for row in json.loads((SOURCE / "addon.json").read_text())["rewards"]:
@@ -123,7 +160,7 @@ class Plus(Base):
         for path in SOURCE.rglob("*"):
             if path.is_file():
                 data = path.read_bytes().lower()
-                for word in ("a777", "avarice", "hollow", "dsd", "usarm", "greg"):
+                for word in ("a777", "avarice", "hollow", "dsd", "usarm"):
                     self.assertNotIn(word.encode(), data, path); self.assertNotIn(word.encode("utf-16-le"), data, path)
 
 

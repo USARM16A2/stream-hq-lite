@@ -7,6 +7,7 @@ import uuid
 from pathlib import Path
 
 import colors
+import friends
 
 # The installed app folder: icon, name and color. Updates never touch it.
 BASE = Path(os.environ.get("STREAMHQ_LITE_BASE") or Path(__file__).resolve().parent.parent)
@@ -69,6 +70,7 @@ def default_settings():
             "max_alive": 40, "wave": 10, "gap": 4, "show_gifts": True, "show_chat": False, "backpack": True,
             "max_waiting": 500,
         },
+        "friends": friends.defaults(),  # rewards from friends who join the user's own world
         "gift_strip": {"title": "Gift effects", "style": "one", "seconds": 6, "wide": 92, "tall": 66},  # wide, tall: how far down, in percent
         "gift_pictures": True,  # fetch missing pictures from TikTok when a gift arrives
         "socials": {"seconds": 8, "rest": 30, "list": []},

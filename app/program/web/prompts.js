@@ -132,7 +132,7 @@ Keep safe
 
 How it works
 - The 7 Days to Die Plus add-on contains a game mod, StreamHQ_SevenDaysPlus. When I join a friend's world, it answers Stream HQ Lite on my PC and passes each reward to the friend's game over the normal game connection. No ports need opening.
-- My friend's game decides. It needs a mod that accepts rewards from friends (it answers the console command hqguest), and my friend has to allow me and sets the limits. Ask me to check this with my friend first. Without it my rewards only wait, so stop there and tell me.
+- My friend's game decides. My friend needs Stream HQ Lite with the 7 Days to Die Plus add-on, version 1.2.0 or newer, and its game mod in the game they host from. On their Live tab, under Friends in my world, they switch it on, press Allow next to my name once I have joined, and set the limits. Another mod that answers the console command hqguest works too. Ask me to check this with my friend first. Without it my rewards only wait, so stop there and tell me.
 
 Steps
 1. Find the Mods folder my game really loads from. The game loads mods from two places: Mods inside the game's folder, and Mods inside its data folder (normally %APPDATA%\\7DaysToDie\\Mods). If I use a startup file, read it first: it may start a separate copy of the game, use its own data folder (-UserDataFolder=), or swap folders. If you find more than one, ask me which I use.

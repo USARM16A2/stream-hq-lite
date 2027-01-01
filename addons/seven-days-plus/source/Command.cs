@@ -6,7 +6,7 @@ using UnityEngine;
 
 public sealed class StreamHqSevenDaysPlus : IModApi
 {
-    public const string Version = "1.1.0";
+    public const string Version = "1.2.0";
 
     public void InitMod(Mod mod)
     {
@@ -41,7 +41,7 @@ public sealed class StreamHqSevenDaysPlus : IModApi
 // spawn answers in the words of the game's own spawnentity, so the app treats both the same.
 public sealed class ConsoleCmdStreamHqPlus : ConsoleCmdAbstract
 {
-    private static readonly Regex HostileClass = new Regex(@"^(?:zombie|animalZombie|animalDireWolf)",
+    public static readonly Regex HostileClass = new Regex(@"^(?:zombie|animalZombie|animalDireWolf)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     // Timed effects: the game's own Twitch restrictions and boosts, plus two from Config\buffs.xml.
@@ -285,18 +285,27 @@ public sealed class ConsoleCmdStreamHqPlus : ConsoleCmdAbstract
         return Tell(viewer, row[1]);
     }
 
+    private static string ClassName(Entity entity)
+    {
+        return EntityClass.list.ContainsKey(entity.entityClass) ? EntityClass.list[entity.entityClass].entityClassName ?? "" : "";
+    }
+
+    public static bool IsLivingHostile(Entity entity)
+    {
+        var alive = entity as EntityAlive;
+        return alive != null && !(alive is EntityPlayer) && !alive.IsDead() && (alive is EntityEnemy || HostileClass.IsMatch(ClassName(alive)));
+    }
+
     private static string Clear(World world, EntityPlayerLocal player)
     {
         var keep = PlusOptions.List("keep_alive");
         var targets = new List<int>();
         foreach (var entity in world.Entities.list)
         {
-            var alive = entity as EntityAlive;
-            if (alive == null || alive is EntityPlayer || alive.IsDead() || (alive.position - player.position).sqrMagnitude > 10000f)
+            if (!IsLivingHostile(entity) || (entity.position - player.position).sqrMagnitude > 10000f)
                 continue;
-            string name = EntityClass.list.ContainsKey(alive.entityClass) ? EntityClass.list[alive.entityClass].entityClassName ?? "" : "";
-            if ((alive is EntityEnemy || HostileClass.IsMatch(name)) && !keep.Contains(name))
-                targets.Add(alive.entityId);
+            if (!keep.Contains(ClassName(entity)))
+                targets.Add(entity.entityId);
         }
         foreach (int id in targets)
         {

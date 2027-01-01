@@ -398,7 +398,7 @@ function draw() {
   $("#rewards-toggle").textContent = state.rewards_on ? "Turn rewards off" : "Turn rewards on"; $("#rewards-toggle").classList.toggle("main", !state.rewards_on);
   $("#hazards").textContent = (state.hazards_paused ? "Resume " : "Pause ") + (seven ? "zombies" : "chaos");
   $("#queue-count").textContent = state.queue.length ? `(${state.queue.length.toLocaleString()}${state.zombies ? `, ${state.zombies.toLocaleString()} zombies` : ""})` : ""; $("#clear-queue").disabled = !state.queue.length;
-  drawQueue();
+  drawQueue(); drawFriends();
   $("#elsewhere").hidden = !state.elsewhere; $("#elsewhere").textContent = `${state.elsewhere} more waiting in your other profiles.`;
   const giftCounts = JSON.stringify(state.gifts); if (giftCounts !== giftCountKey) { giftCountKey = giftCounts; $("#gift-counts").replaceChildren(...state.gifts.map(([name, count, icon]) => { const line = el("li", "", "gift-line"); if (icon) line.append(giftImage(icon)); line.append(`${count.toLocaleString()} x ${name}`); return line; })); }
   $("#top").replaceChildren(...state.top.map(t => el("li", `${t.name}: ${t.text}`)));
@@ -429,6 +429,21 @@ function draw() {
   if (state.creatures.length !== creatureList.children.length) creatureList.replaceChildren(...state.creatures.map(c => Object.assign(el("option"), {value: c})));
   const missing = seven && state.creatures.length ? [...new Set(state.rules.map(r => r.action).filter(a => a.startsWith("spawn:") && a !== "spawn:random" && !state.creatures.includes(a.slice(6))))] : [];
   $("#unknown").hidden = !missing.length; $("#unknown").textContent = "Your game doesn't have: " + missing.map(m => m.slice(6)).join(", ") + ". Pick something else for those rows.";
+}
+let friendsKey = "";
+function drawFriends() {
+  const f = state.friends, s = state.settings.friends; $("#friends").hidden = !f; if (!f) return;
+  $("#friends-status").textContent = !s.on ? "" : f.mod ? "Your world is ready for friends." : "Waiting for your game. Load your world with this add-on's game mod, version 1.2.0 or newer.";
+  const key = JSON.stringify([f.people, s.allow]); if (key === friendsKey) return; friendsKey = key;
+  $("#friends-list").replaceChildren(...f.people.map(p => {
+    const line = el("li", "", "starter"), text = el("div"), b = el("button", p.allowed ? "Remove" : "Allow", p.allowed ? "" : "main"); b.setAttribute("aria-label", `${b.textContent} ${p.name}`);
+    text.append(el("b", p.name), el("span", !p.allowed ? "wants to send rewards" : p.here ? `in your world, ${p.alive} alive, ${p.delivered} delivered` : "allowed, not here now"));
+    b.onclick = () => press(p.allowed ? "friend_remove" : "friend_allow", {id: p.id}); line.append(text, b); return line;
+  }), ...(f.people.length ? [] : [el("li", "No friends yet. When one joins your world with this add-on and turns rewards on, they show up here.")]));
+  $("#friends-kinds").replaceChildren(...Object.entries(f.kinds).map(([kind, text]) => {
+    const line = el("label", "", "check"), box = Object.assign(el("input"), {type: "checkbox", checked: s.allow.includes(kind)});
+    box.onchange = () => press("settings", {friends: {allow: box.checked ? [...s.allow, kind] : s.allow.filter(k => k !== kind)}}); line.append(box, text); return line;
+  }));
 }
 let giftCountKey = "", designKey = "", previewKey = "", welcomed = false, actionKey = "", later = "", version = "";
 function drawUpdates() {

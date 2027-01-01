@@ -22,6 +22,8 @@ public sealed class PlusScreen : MonoBehaviour
             PlusTeleport.Tick(world, world == null ? null : world.GetPrimaryPlayer());
         }
         catch (System.Exception error) { Debug.Log("[Stream HQ Plus] Teleport finish failed: " + error.Message); }
+        try { PlusFriends.Tick(GameManager.Instance == null ? null : GameManager.Instance.World); }
+        catch (System.Exception error) { Debug.Log("[Stream HQ Plus] Friends' status failed: " + error.Message); }
     }
 
     public void OnGUI()

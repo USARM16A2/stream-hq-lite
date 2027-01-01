@@ -10,6 +10,7 @@ The 7 Days to Die add-on for Stream HQ Lite. People who don't add it see nothing
 - Supply drops with a random crate, heals, and a full heal that also clears injuries and illnesses.
 - Repair the ground around you after explosions, with undo.
 - Spawns that find open ground near you, and wait while you are in your own land claim or at a trader.
+- Friends who join your world can bring their own viewers' rewards, within limits you set. Off until you switch it on.
 - Off until you switch them on: explosion-proof land claims, and `/home`, `/set home`, `/trader`, `/back` in the game's chat.
 
 ## Install
@@ -18,13 +19,25 @@ For everything, you need a world you host yourself on Windows. On a dedicated se
 2. Follow **7 Days to Die** in Setup to connect the game. It takes one line in Steam.
 3. Press **Open the add-ons folder**, open `seven-days-plus`, and run **Install the game mod** with the game closed.
 4. Start the game **without Easy Anti-Cheat**. The game doesn't load mods like this one with it on.
-5. Turn rewards on. The Live tab should say "Game mod 1.1.0". Try a reward from Setup before you go live.
+5. Turn rewards on. The Live tab should say "Game mod 1.2.0". Try a reward from Setup before you go live.
 
 In Stream HQ Lite 1.7.3 and older, the add-on gets its own profile with its own reward list. In newer versions it brings in the
 7 Days to Die profile, or adds to the one you already have.
 
 To take it out: run **Remove the game mod**, then delete the `seven-days-plus` folder. The profile and
 its basic rewards keep working until you remove the profile in Edit profiles.
+
+## Friends' rewards in your world
+Needs a Stream HQ Lite with **Friends in my world** on the Live tab, and a world you host and play in yourself.
+1. You and your friend both add this add-on and install its game mod. Play the same game version and mod pack.
+2. On your Live tab, under **Friends in my world**, switch it on. Your own rewards can stay off.
+3. Your friend joins your world and turns rewards on in their own Stream HQ Lite. Their name shows up on your Live tab. Press **Allow**.
+
+Your friend's app decides what a gift does, and it lands on them. You set how many of their zombies can be alive (25 to start with),
+how many can come in a minute (30), which kinds are allowed, and creatures they can't send. **Zombies at once** counts everyone's
+together. What doesn't fit waits in your friend's app. Zombies also wait while they're inside a land claim or at a trader. Wandering hordes are off to
+start with, because the game decides how big they are. Hordes and air drops are only held to the limit for each minute.
+One-off events and ground repair don't work in a friend's world.
 
 ## Options
 `%LOCALAPPDATA%\Stream HQ Lite\7 Days Plus\options.txt` appears the first time the game starts with the mod. Each line says what it
@@ -39,7 +52,8 @@ does. Save it and the game uses it within a few seconds. Updates never replace i
 | `source/Screen.cs` | Names above creatures, and on-screen messages. |
 | `source/Options.cs` | `options.txt` and its defaults. |
 | `source/Heal.cs`, `Ground.cs`, `GodMode.cs`, `KillCredit.cs`, `Claims.cs`, `Teleport.cs` | One feature each. |
-| `source/FriendLink.cs` | Rewards while you play in a friend's world. The host needs a mod that answers `hqguest`, and has to allow you. |
+| `source/FriendLink.cs` | Rewards while you play in a friend's world. The host has to allow you. |
+| `source/FriendHost.cs` | The host's side of that: answers `hqguest`, checks who is allowed and every limit. Stream HQ Lite writes its rules. |
 | `source/build.cmd` | Rebuilds the DLL with the compiler that comes with Windows. |
 | `StreamHQ_SevenDaysPlus` | What goes into the game's `Mods` folder. |
 

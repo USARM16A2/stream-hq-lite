@@ -17,9 +17,9 @@ using UnityEngine;
 // someone else's world this answers the same address, port and key (POST http://127.0.0.1:<port>/api/command) and
 // passes each reward to the host over the game's own connection, as the console command "hqguest". The host's game
 // decides: nothing happens until the host allows you, and the host sets the limits. The host needs a mod that answers
-// "hqguest"; without one, rewards simply wait. When you host your own world this does nothing at all.
+// "hqguest", such as this one (FriendHost.cs); without one, rewards simply wait. When you host your own world this does nothing at all.
 //
-// Use: call FriendLink.Install() once from IModApi.InitMod. Protocol: see GuestRewards.cs in the host's mod.
+// Use: call FriendLink.Install() once from IModApi.InitMod. Protocol: see FriendHost.cs.
 public static class FriendLink
 {
     // Heals and timed effects from the mod this file is built into: gets the words after "hqplus" and returns its answer.

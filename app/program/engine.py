@@ -11,6 +11,7 @@ from pathlib import Path
 
 import addons
 import colors
+import friends
 import game7d
 import gifts
 import packages
@@ -146,6 +147,11 @@ class Engine:
         self.creatures = []
         self.alive = None  # zombies near the player, when the game can tell
         self.dirty = False
+        self.asked = set()  # friends the user has been told about
+        try:  # the limits may have changed while the app was closed, and a pause never outlives it
+            self.tell_friends(self.settings)
+        except (ValueError, TypeError, KeyError) as error:
+            logging.warning("Friends' rewards: %s", error)
         self.look = Look(self)
         self.gifts = gifts.Gifts(self.folder)
         self.wallets = store.read_json(self.folder / "points.json") or {}  # viewer: [name, points]
@@ -193,6 +199,21 @@ class Engine:
     def has_seven(self):
         """Whether anything about 7 Days to Die is shown: only with its add-on, or for people who already had the profile."""
         return any(p["kind"] == "seven" for p in self.settings["profiles"]) or addons.extending(self.folder, "seven") is not None
+
+    # ---------- rewards from friends who join this world ----------
+    def takes_friends(self):
+        extra = addons.extending(self.folder, "seven")
+        return extra is not None and extra.friends
+
+    def tell_friends(self, settings, paused=None):
+        friends.write(self.folder, settings, self.hazards_paused if paused is None else paused, self.takes_friends())
+
+    def watch_friends(self):
+        if self.takes_friends():
+            for person in friends.status(self.folder)[1]:
+                if person["id"] not in self.settings["friends"]["players"] and person["id"] not in self.asked:
+                    self.asked.add(person["id"])
+                    self.log("system", f"{person['name']} joined your world and wants to send rewards. Allow them under Friends in my world.")
 
     def actions(self):
         kind = self.kind()
@@ -865,7 +886,7 @@ class Engine:
                         game=self.game_status, creatures=self.creatures, alive=self.alive, colors=colors.page(self.settings), template=colors.template(self.settings),
                         readable=colors.contrast(self.settings["colors"]["face"], self.settings["colors"]["text"]) >= 4.5,
                         zombies=sum(q["amount"] for q in waiting if q["action"].startswith("spawn:")),
-                        kind=self.row()["kind"], has_seven=self.has_seven(), actions=self.actions(), rules=self.shown_rules(), commands=self.commands(), game_rewards=kind is not None,
+                        kind=self.row()["kind"], has_seven=self.has_seven(), friends=friends.state(self.folder, self.settings) if self.takes_friends() else None, actions=self.actions(), rules=self.shown_rules(), commands=self.commands(), game_rewards=kind is not None,
                         wallets=len(self.wallets), gift_icons=dict(stamp=self.gifts.stamp, count=len(self.gifts.icons)), addons=addons.found(self.folder),
                         elsewhere=len(self.queue) - len(waiting), gifts=[[n, c, self.gifts.find(n)] for n, c in self.gift_list()[:40]],
                         launch=game7d.launch_options(self.settings["game"]), events=list(self.events),
@@ -876,7 +897,10 @@ class Engine:
     def update_settings(self, changes):
         with self.lock:
             merged = store.merge(self.settings, changes)
+            merged["friends"] = {**merged["friends"], "players": self.settings["friends"]["players"]}  # only the Allow button adds people
             validate(merged)
+            if merged["friends"] != self.settings["friends"] or merged["game"]["max_alive"] != self.settings["game"]["max_alive"]:
+                self.tell_friends(merged)
             if merged["platforms"] != self.settings["platforms"]:
                 platforms.fit(merged)
                 if changes.get("welcomed") and not platforms.fits(platforms.SHOWS, "likes", merged):  # a fuller bar to start with
@@ -907,7 +931,11 @@ class Engine:
             if name == "rewards":
                 self.set_rewards(bool(body.get("on")))
             elif name == "hazards":
-                self.hazards_paused = bool(body.get("paused"))
+                paused = bool(body.get("paused"))
+                try:
+                    self.tell_friends(self.settings, paused)
+                finally:  # the user's own zombies stop in any case
+                    self.hazards_paused = paused
             elif name == "clear_queue":
                 gone = self.waiting()
                 self.queue = [q for q in self.queue if q not in gone]
@@ -966,6 +994,20 @@ class Engine:
             elif name == "prompt_remove":
                 self.settings["prompts"] = [p for p in self.settings["prompts"] if p["title"] != body.get("title")]
                 self.save_settings()
+            elif name in ("friend_allow", "friend_remove"):
+                identity, players = str(body.get("id")), dict(self.settings["friends"]["players"])
+                if name == "friend_allow":
+                    person = next((p for p in friends.status(self.folder)[1] if p["id"] == identity), None)
+                    if not person:
+                        raise ValueError("They aren't in your world right now. Try again when they have joined.")
+                    players[identity] = person["name"]
+                else:
+                    players.pop(identity, None)
+                    self.asked.add(identity)  # they know, so no message about it
+                changed = {**self.settings, "friends": {**self.settings["friends"], "players": players}}
+                self.tell_friends(changed)
+                self.settings = changed
+                self.save_settings()
             elif name == "timer":
                 total = self.elapsed()
                 if body.get("do") == "reset":
@@ -996,6 +1038,10 @@ class Engine:
     def housekeeping(self):
         while not self.stopping.wait(2):
             self.check_live()
+            try:
+                self.watch_friends()
+            except (OSError, ValueError, KeyError) as error:
+                logging.warning("Friends' rewards: %s", error)
             if self.dirty:
                 try:
                     self.save_session()
@@ -1050,6 +1096,7 @@ def validate(s):
         game[key] = "".join(c for c in str(game[key]) if c.isprintable())[:120].strip()
     if not re.fullmatch(r"[0-9A-Za-z_]{16,64}", str(game["token"])):
         raise ValueError("The game link key is not valid.")
+    friends.tidy(s["friends"], whole)
     strip = s["gift_strip"]
     strip["title"] = clean(strip["title"], 30) or "Gift effects"
     strip["style"] = "scroll" if strip["style"] == "scroll" else "one"
