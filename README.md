@@ -4,13 +4,15 @@
 
 ### [⬇ Download for Windows](https://github.com/USARM16A2/stream-hq-lite/raw/main/download/Stream-HQ-Lite.zip)
 
-Unzip it, open **Start Stream HQ Lite**, and fill in your TikTok username and name, add your logo, and pick your colors. It starts plain, with nobody's branding. Nothing to install. `Start here.txt` in the folder has the rest.
+Unzip it, open **Start Stream HQ Lite**, pick where you stream, fill in your name, add your logo, and pick your colors. It starts plain, with nobody's branding. Nothing to install. `Start here.txt` in the folder has the rest.
 
-A lightweight Windows control panel for TikTok LIVE streamers.
+A lightweight Windows control panel for streamers on TikTok, Twitch and YouTube.
 
-- **One window** for chat, gifts, follows, shares, likes and viewers.
+- **Only your platforms:** pick one or any mix. Everything about the others stays hidden, and with a mix it all comes together in one chat, one overlay and one list. Twitch connects with one button. TikTok comes in through TikFinity Desktop and YouTube through Streamer.bot, both free.
+
+- **One window** for chat, viewers and everything viewers do: gifts, subs, Bits, Super Chats, raids, follows, likes.
 - **One overlay** for OBS or TikTok LIVE Studio, with a link for each: viewers, likes, stream time, goal bar, alerts and an on-screen notice. Each can be switched on or off while live, and the look can be changed with an AI assistant.
-- **Gifts, Likes and Commands tabs:** each gift, like count, follow or chat command can show a message on stream or start a game reward. Viewer points are optional.
+- **Gifts, Likes and Commands tabs:** each gift, sub, Bits amount, raid, channel point reward, Super Chat, like count, follow or chat command can show a message on stream or start a game reward. Viewer points are optional.
 - **Gift effects strip:** shows viewers each gift with its icon and what it does, straight from your list. Gift pictures aren't included; add your own pack, or let the app fetch them as gifts arrive.
 - **Your style without an AI:** a Style tab with your name, your logo and ready color templates, or your own four colors.
 - **Waiting list:** set how many rewards can wait. Waiting rewards are kept when the stream ends.
@@ -22,11 +24,11 @@ A lightweight Windows control panel for TikTok LIVE streamers.
 - **Games are add-ons:** the app has no games in it until you add one, so you never see the ones you don't play. The first is [7 Days to Die Plus](addons/seven-days-plus): zombies, items, XP and air drops from gifts, the viewer's name above every creature they spawn, timed effects, supply drops and heals. [Download the add-on](https://github.com/USARM16A2/stream-hq-lite/raw/main/download/7-Days-to-Die-Plus.zip).
 - **Updates** show up in the app. It installs them only when you press the button, keeps everything you made (settings, designs, profiles, add-ons), makes a backup first, and goes back by itself if a new version doesn't start.
 
-It needs Windows and TikFinity Desktop. Everything runs on your own computer.
+It needs Windows, and TikFinity Desktop for TikTok or Streamer.bot for YouTube. Twitch needs nothing extra. Everything runs on your own computer.
 
-Early version: most of it is tested against stand-ins for TikFinity and the game, so try it off stream first.
+Early version: most of it is tested against stand-ins for TikFinity, Twitch, Streamer.bot and the game, so try it off stream first.
 
-This page holds the shared program and its updates. It isn't affiliated with TikTok, TikFinity, OBS or The Fun Pimps. No license is granted for reuse.
+This page holds the shared program and its updates. It isn't affiliated with TikTok, Twitch, YouTube, TikFinity, Streamer.bot, OBS or The Fun Pimps. No license is granted for reuse.
 
 ## For developers
 - `app/program` is the program, and all an update replaces. Keep personal details out of it.

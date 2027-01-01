@@ -1,4 +1,4 @@
-"""Stream state: what TikTok sends in, what the overlay shows, and what is waiting for the game."""
+"""Stream state: what the streaming platforms send in, what the overlay shows, and what is waiting for the game."""
 import json
 import logging
 import os
@@ -14,6 +14,7 @@ import colors
 import game7d
 import gifts
 import packages
+import platforms
 import store
 from looks import Look
 
@@ -101,7 +102,8 @@ def gift_details(data):
 
 def new_session():
     return dict(id=uuid.uuid4().hex, viewers=0, likes=0, likes_seen=False, start_likes=0, followers=0, shares=0,
-                gifts=0, coins=0, viewer_likes={}, supporters={}, followed=[], gift_counts={}, heard=0, ended=False)
+                gifts=0, coins=0, viewer_likes={}, supporters={}, followed=[], gift_counts={}, heard=0, ended=False,
+                subs=0, bits=0, superchats=0, yt_likes=0, yt_broadcast=None)
 
 
 class Engine:
@@ -116,6 +118,7 @@ class Engine:
         self.settings = store.merge(settings, before)
         saved = store.read_json(self.folder / "session.json") or {}
         self.session = store.merge(new_session(), saved.get("session"))
+        self.viewers = {}  # platform: viewers now
         self.session["viewers"] = 0
         if saved and "heard" not in (saved.get("session") or {}):  # from before 1.7.2: the file's own time is close enough
             try:
@@ -133,9 +136,10 @@ class Engine:
         self.seen, self.seen_order = set(), deque()
         self.events, self.alerts, self.chat_out = deque(maxlen=150), deque(maxlen=30), deque(maxlen=20)
         self.counter = 0
-        self.connected = False
-        self.live = None
+        self.links = {}   # platform: whether its events can come in
+        self.lives = {}   # platform: live or not. Missing while it isn't known
         self.heard = self.not_live_until = 0  # when TikTok last sent something, and until when viewer counts don't mean live
+        self.heard_from = {}  # the same for the other platforms
         self.rewards_on = False   # always starts off: nothing reaches the game until he presses the button
         self.hazards_paused = False
         self.game_status = dict(state="off", text="Rewards are off.")
@@ -147,6 +151,7 @@ class Engine:
         self.wallets = store.read_json(self.folder / "points.json") or {}  # viewer: [name, points]
         self.earned, self.used = {}, {}  # when viewers last earned points, and when commands were last used
         self.stopping = threading.Event()
+        self.sources = {}  # the Twitch and YouTube links, set by main
         self.reset_if_old()  # a restart in the middle of a live keeps its counts
 
     # ---------- saving ----------
@@ -163,10 +168,10 @@ class Engine:
             if self.wallets:
                 store.write_json(self.folder / "points.json", self.wallets)
 
-    def log(self, kind, text, who="", safe=None):
+    def log(self, kind, text, who="", safe=None, platform=""):
         with self.lock:
             self.counter += 1
-            self.events.append(dict(id=self.counter, at=time.time(), kind=kind, text=clean(text, 240), who=who, safe=clean(safe or text, 240)))
+            self.events.append(dict(id=self.counter, at=time.time(), kind=kind, text=clean(text, 240), who=who, tag=self.tag(platform) if platform else "", safe=clean(safe or text, 240)))
 
     # ---------- profiles ----------
     def row(self, identity=None):
@@ -195,11 +200,19 @@ class Engine:
 
     def rules(self):
         name = self.settings["profile"]
-        return (self.settings["rules"] if name == "seven" else []) + self.settings["profile_rules"].get(name, [])
+        return (self.settings["rules"] if name == "seven" else []) + self.settings["profile_rules"].get(name, []) + self.settings["platform_rules"].get(name, [])
 
-    def set_rules(self, rows):
+    def shown_rules(self):
+        """Without the rows that only work on a platform the user didn't choose. Those are kept for when they do."""
+        return [r for r in self.rules() if platforms.fits(platforms.TRIGGERS, r["trigger"], self.settings)]
+
+    def set_rules(self, rows, everything=False):
         name = self.settings["profile"]
         rows = check_rules(rows, self.kind(), self.kept())
+        if not everything:
+            rows += [r for r in self.rules() if not platforms.fits(platforms.TRIGGERS, r["trigger"], self.settings) and r["id"] not in [x["id"] for x in rows]]
+        self.settings["platform_rules"][name] = [r for r in rows if r["trigger"] not in platforms.FIRST]
+        rows = [r for r in rows if r["trigger"] in platforms.FIRST]
         if name == "seven":  # older versions read "rules" and refuse messages and add-on rewards in it
             self.settings["rules"] = [r for r in rows if game7d.valid_action(r["action"])]
             rows = [r for r in rows if not game7d.valid_action(r["action"])]
@@ -258,6 +271,7 @@ class Engine:
         if kind == "seven":
             self.settings["profile_rules"][identity] = [
                 dict(r, id=uuid.uuid4().hex[:8]) for r in self.settings["rules"] + self.settings["profile_rules"].get("seven", [])]
+            self.settings["platform_rules"][identity] = [dict(r, id=uuid.uuid4().hex[:8]) for r in self.settings["platform_rules"].get("seven", [])]
         profiles.append(dict(id=identity, name=name, kind=kind))
         self.update_settings({"profile": identity})
 
@@ -269,19 +283,164 @@ class Engine:
         self.settings["profiles"] = [p for p in self.settings["profiles"] if p["id"] != identity]
         self.settings["overlay"].pop(identity, None)
         self.settings["profile_rules"].pop(identity, None)
+        self.settings["platform_rules"].pop(identity, None)
         self.settings["looks"].pop(identity, None)
         self.settings["commands"] = [c for c in self.settings["commands"] if c["profile"] != identity]
         self.queue = [q for q in self.queue if q["profile"] != identity]
         self.save_settings()
 
+    # ---------- platforms ----------
+    def uses(self, platform):
+        return bool(self.settings["platforms"].get(platform))
+
+    @property
+    def connected(self):
+        return bool(self.links.get("tiktok"))
+
+    @property
+    def live(self):
+        """True while live anywhere, None while nobody knows."""
+        return any(self.lives.values()) if self.lives else None
+
+    def on_link(self, platform, connected):
+        with self.lock:
+            name = platforms.NAMES[platform]
+            if connected != self.links.get(platform, False) and self.uses(platform):
+                self.log("system", f"Connected to {name}." if connected else f"{name} disconnected. Trying again.")
+            self.links[platform] = connected
+
+    def link_list(self):
+        """One line for each chosen platform, as the pages show it."""
+        closed = {"tiktok": "Open TikFinity to connect", "twitch": "Connect Twitch in Setup", "youtube": "Open Streamer.bot for YouTube"}
+        source = self.sources
+        if "twitch" in source and source["twitch"].saved:
+            closed["twitch"] = "Connecting to Twitch"
+        if "youtube" in source and source["youtube"].text:
+            closed["youtube"] = "YouTube needs you, see Setup"
+        return [dict(platform=p, ok=bool(self.links.get(p)), text=closed[p] if not self.links.get(p) else f"{platforms.NAMES[p]} is live" if self.lives.get(p)
+                     else "TikFinity connected" if p == "tiktok" else f"{platforms.NAMES[p]} connected") for p in platforms.chosen(self.settings)]
+
+    def tag(self, platform):
+        """The platform's name next to an event, when there is more than one to tell apart."""
+        return platforms.NAMES[platform] if len(platforms.chosen(self.settings)) > 1 else ""
+
+    def set_viewers(self, platform, count):
+        self.viewers[platform] = number(count)
+        self.session["viewers"] = sum(self.viewers.values())
+
+    def go_live(self, platform):
+        if not self.live and self.settings["auto_timer"] and not self.timer["running"]:
+            self.timer.update(running=True, since=time.time())
+        self.lives[platform] = True
+
+    def on_platform(self, platform, kind, key="", user="", name="", handle="", **data):
+        """Everything from Twitch and YouTube. Viewers' ids get the platform in front, so nobody is mixed up with someone elsewhere."""
+        with self.lock:
+            if not self.uses(platform):
+                return
+            if key and not self.first_time(f"{platform}:{key}"):
+                return
+            self.heard_from[platform] = time.monotonic()
+            if kind in ("live", "viewers"):
+                if not self.lives.get(platform):
+                    self.reset_if_old()
+                    if not self.session["heard"]:  # people also chat and follow between streams, which doesn't count for this one
+                        self.fresh_counts()
+                self.go_live(platform)
+            if self.lives.get(platform):  # chat goes on between streams, so only a live keeps the counts
+                self.reset_if_old()
+                self.session["heard"] = time.time()
+            who = dict(user=f"{platform}:{clean(user, 60)}" if user else "", name=clean(name, 40) or "Someone")
+            if kind == "offline":
+                if self.lives.get(platform):
+                    self.live_over(platform, f"{platforms.NAMES[platform]} says the live has ended.")
+                self.lives[platform] = False
+            elif kind == "viewers":
+                self.set_viewers(platform, data.get("count"))
+            elif kind == "likes":
+                self.youtube_likes(number(data.get("count")), data.get("broadcast"))
+            elif kind == "chat":
+                text = clean(data.get("text"), 200)
+                if text:
+                    handles = [clean(handle, 60).casefold().lstrip("@")] if handle else []
+                    self.said(who["user"], who["name"], text, handles + [f"{platform}:{h}" for h in handles], platform, data.get("home", True))
+            elif kind == "follow":
+                self.followed(who["user"], who["name"], platform)
+            elif kind != "live":
+                self.support(platform, kind, **who, **data)
+            self.dirty = True
+
+    def support(self, platform, kind, user, name, count=1, tier="", level=1, amount="", reward="", text="", months=0):
+        """Everything viewers give on Twitch and YouTube, and raids and channel point rewards."""
+        count, level, reward = max(1, number(count, 1)), min(11, max(1, number(level, 1))), clean(reward, 60)
+        amount, sub = clean(amount, 30) or "a Super Chat", platforms.SUB_WORTH.get(str(tier), 500)
+        many = lambda word: f"{count:,} {word}{'' if count == 1 else 's'}"
+        # what the activity list says, which count goes up and by how much, what it's worth, and what the rules look at
+        line, counter, more, worth, value, times = {
+            "sub": ("subscribed" + (f" for {number(months)} months" if number(months) > 1 else ""), "subs", 1, sub, None, 1),
+            "giftsub": ("gifted " + many("sub"), "subs", count, sub * count, None, count),
+            "bits": ("cheered " + many("Bit"), "bits", count, count, count, 1),
+            "raid": ("raided with " + many("viewer"), "", 0, 0, count, 1),
+            "redeem": (f"used {reward or 'a reward'}", "", 0, 0, None, 1),
+            "superchat": (f"sent {amount}", "superchats", 1, platforms.LEVEL_WORTH[min(level, 7)], level, 1),
+            "jewels": (f"sent a gift worth {many('Jewel')}", "", 0, count, count, 1),
+            "member": ("is a member", "subs", 1, 500, None, 1),
+            "giftmember": ("gifted " + many("membership"), "subs", count, 500 * count, None, count),
+        }[kind]
+        if counter:
+            self.session[counter] += more
+        text = clean(text, 160)
+        self.log("gift", line + (f": {text}" if text else ""), name, platform=platform)
+        if worth:
+            unit = {"bits": "Bits", "superchat": "Super Chats", "jewels": "Jewels", "member": "memberships", "giftmember": "memberships"}.get(kind, "subs")
+            self.supporter(user or name, name, worth, unit, more or count)
+            points = self.settings["points"]
+            self.earn(user, name, count * (points["bit"] if kind in ("bits", "jewels") else points["support"]))
+        values = dict(count=count, amount=amount, reward=reward, coins=worth)
+        if kind in self.settings["alerts"] and not (kind == "bits" and count < self.settings["alerts"]["min_bits"]):
+            self.alert(kind, name=name, **values)
+        if self.rewards_on and self.settings["game"]["show_gifts"] and kind != "redeem":
+            self.chat_out.append((time.time(), f"{name} {line}"))
+        rows = [r for r in self.rules() if r["enabled"] and r["trigger"] == kind]
+        if value is not None:
+            self.best(rows, value, name, times, **values)
+        else:
+            for row in rows:
+                if kind != "redeem" or str(row["value"]).casefold() == reward.casefold():
+                    self.give(row, name, times, **values)
+
+    def best(self, rows, value, name, times, own=(), **values):
+        """The highest row an amount reaches, or the rows made for exactly this. A message and a game reward don't push each other aside."""
+        tiers = sorted((r for r in rows if 0 < number(r["value"]) <= value), key=lambda r: -number(r["value"]))
+        for message in (False, True):
+            exact, worth = ([r for r in some if (r["action"] == MESSAGE) == message] for some in (own, tiers))
+            for chosen in exact or worth[:1]:
+                self.give(chosen, name, times, **values)
+
+    def supporter(self, key, name, worth, unit, count):
+        row = self.session["supporters"].setdefault(key, dict(name=name, coins=0))
+        parts = row.get("parts") or ({"coins": row["coins"]} if row["coins"] else {})
+        parts[unit] = parts.get(unit, 0) + count
+        row.update(name=name, coins=row["coins"] + worth, parts=parts)
+
+    def youtube_likes(self, total, broadcast):
+        """YouTube gives the total of the broadcast. What was there before the app looked never pays."""
+        s = self.session
+        before = s["yt_likes"] if s["yt_broadcast"] == broadcast else total
+        s.update(yt_broadcast=broadcast, yt_likes=max(before, total))
+        self.milestones("likes", s["likes"] + before, s["likes"] + s["yt_likes"], "Everyone")
+
+    def likes(self):
+        return (self.session["likes"] if self.uses("tiktok") else 0) + (self.session["yt_likes"] if self.uses("youtube") else 0)
+
     # ---------- TikTok ----------
     def on_status(self, connected):
         with self.lock:
-            if connected != self.connected:
+            if connected != self.connected and self.uses("tiktok"):
                 self.log("system", "Connected to TikFinity." if connected else "TikFinity disconnected. Trying again.")
-            self.connected = connected
+            self.links["tiktok"] = connected
             if not connected:
-                self.live = None
+                self.lives.pop("tiktok", None)
 
     def first_time(self, key):
         if not key:
@@ -297,7 +456,7 @@ class Engine:
     def on_event(self, kind, data):
         handler = getattr(self, "event_" + kind, None) if kind in (
             "chat", "gift", "like", "follow", "share", "roomUser", "streamEnd") else None
-        if handler:
+        if handler and self.uses("tiktok"):
             try:
                 with self.lock:
                     self.heard = time.monotonic()
@@ -314,20 +473,18 @@ class Engine:
             return
         if self.session["ended"]:  # live again soon after the end: TikTok counts likes from zero, the rest carries on
             self.session.update(ended=False, likes=0, likes_seen=False, viewer_likes={})
-        if not self.live and self.settings["auto_timer"] and not self.timer["running"]:
-            self.timer.update(running=True, since=time.time())
-        self.live = True
-        self.session["viewers"] = number(data.get("viewerCount"))
+        self.go_live("tiktok")
+        self.set_viewers("tiktok", data.get("viewerCount"))
 
     def event_streamEnd(self, _data):
         self.session["ended"] = True
-        self.live_over("TikTok says the live has ended.", ignore=30)  # a last viewer count can still arrive after the end
+        self.not_live_until = time.monotonic() + 30  # a last viewer count can still arrive after the end
+        self.live_over("tiktok", "TikTok says the live has ended.")
 
-    def live_over(self, text, silent=0, ignore=0):
-        self.live = False
-        self.not_live_until = time.monotonic() + ignore
-        self.session["viewers"] = 0
-        if self.settings["auto_timer"] and self.timer["running"]:
+    def live_over(self, platform, text, silent=0):
+        self.lives[platform] = False
+        self.set_viewers(platform, 0)
+        if not self.live and self.settings["auto_timer"] and self.timer["running"]:
             self.timer = dict(running=False, since=0, total=max(int(self.timer["total"]), self.elapsed() - int(silent)))
         self.dirty = True
         self.log("system", text)
@@ -350,8 +507,12 @@ class Engine:
         """TikFinity doesn't always say that a live ended. A real one keeps sending viewer counts, so a long silence means it's over."""
         with self.lock:
             silent = time.monotonic() - self.heard
-            if self.live and silent > SILENT:
-                self.live_over("Nothing came from TikTok for 5 minutes, so the app takes it that the live has ended.", silent)
+            if self.lives.get("tiktok") and silent > SILENT:
+                self.live_over("tiktok", "Nothing came from TikTok for 5 minutes, so the app takes it that the live has ended.", silent)
+            for platform in ("twitch", "youtube"):  # these say when a live ends, unless the connection is gone
+                silent = time.monotonic() - self.heard_from.get(platform, 0)
+                if self.lives.get(platform) and not self.links.get(platform) and silent > SILENT:
+                    self.live_over(platform, f"Nothing came from {platforms.NAMES[platform]} for 5 minutes, so the app takes it that the live has ended.", silent)
             if self.live is False:
                 self.reset_if_old()
 
@@ -359,14 +520,20 @@ class Engine:
         user, name = person(data)
         text = clean(data.get("comment"), 200)
         if text and self.first_time("chat:" + clean(data.get("msgId"), 80) if data.get("msgId") else ""):
-            self.log("chat", text, name)
-            if self.rewards_on and self.settings["game"]["show_chat"]:
-                self.chat_out.append((time.time(), f"{name}: {text}"))
-            if text.startswith("!"):
-                self.command(data, user, name, text.split()[0].casefold())
-            elif user and time.time() - self.earned.get(user, 0) >= self.settings["points"]["wait"]:
-                self.earned[user] = time.time()
-                self.earn(user, name, self.settings["points"]["chat"])
+            handle = clean(data.get("uniqueId") or (data.get("user") or {}).get("uniqueId"), 60).casefold()
+            self.said(user, name, text, [handle, "tiktok:" + handle] if handle else [], "tiktok")
+
+    def said(self, user, name, text, handles, platform, home=True):
+        self.log("chat", text, name, platform=platform)
+        if self.rewards_on and self.settings["game"]["show_chat"]:
+            self.chat_out.append((time.time(), f"{name}: {text}"))
+        if not home:
+            return
+        if text.startswith("!"):
+            self.command(handles, user, name, text.split()[0].casefold())
+        elif user and time.time() - self.earned.get(user, 0) >= self.settings["points"]["wait"]:
+            self.earned[user] = time.time()
+            self.earn(user, name, self.settings["points"]["chat"])
 
     # ---------- chat commands and points ----------
     def earn(self, user, name, points):
@@ -377,9 +544,8 @@ class Engine:
         row = self.wallets.get(user)
         return number(row[1]) if isinstance(row, list) and len(row) == 2 else 0
 
-    def command(self, data, user, name, word):
-        handle = clean(data.get("uniqueId") or (data.get("user") or {}).get("uniqueId"), 60).casefold()
-        rows = [c for c in self.commands() if c["enabled"] and c["command"] == word and c["viewer"] in ("", handle)]
+    def command(self, handles, user, name, word):
+        rows = [c for c in self.commands() if c["enabled"] and c["command"] == word and (not c["viewer"] or c["viewer"] in handles)]
         row = next(iter(sorted(rows, key=lambda c: (not c["viewer"], not c["profile"]))), None)
         if not row or "{points}" in row.get("text", "") and not self.settings["points"]["on"]:
             return
@@ -410,13 +576,15 @@ class Engine:
         return self.enqueue(row["action"], number(row["amount"], 1) * times, name)
 
     def event_follow(self, data):
-        user, name = person(data)
+        self.followed(*person(data), "tiktok")
+
+    def followed(self, user, name, platform):
         if user and user in self.session["followed"]:
             return
         if user:
             self.session["followed"].append(user)
         self.session["followers"] += 1
-        self.log("follow", "followed", name)
+        self.log("follow", "subscribed" if platform == "youtube" else "followed", name, platform=platform)
         if user not in self.known_followers:
             self.earn(user, name, self.settings["points"]["follow"])
         self.alert("follow", name=name)
@@ -430,7 +598,7 @@ class Engine:
         if not self.first_time(f"share:{user}:{int(time.time() // 300)}"):
             return
         self.session["shares"] += 1
-        self.log("share", "shared the stream", name)
+        self.log("share", "shared the stream", name, platform="tiktok")
         self.earn(user, name, self.settings["points"]["share"])
         self.alert("share", name=name)
         self.match("share", name)
@@ -447,23 +615,16 @@ class Engine:
         counts = self.session["gift_counts"]
         if gift["name"] in counts or len(counts) < 500:
             counts[gift["name"]] = counts.get(gift["name"], 0) + gift["count"]
-        row = self.session["supporters"].setdefault(user or name, dict(name=name, coins=0))
-        row.update(name=name, coins=row["coins"] + coins)
+        self.supporter(user or name, name, coins, "coins", coins)
         self.earn(user, name, coins * self.settings["points"]["coin"])
-        self.log("gift", f"sent {gift['count']} x {gift['name']} ({coins} coin{"" if coins == 1 else "s"})", name)
+        self.log("gift", f"sent {gift['count']} x {gift['name']} ({coins} coin{"" if coins == 1 else "s"})", name, platform="tiktok")
         if gift["coins"] >= number(self.settings["alerts"]["min_coins"]):
             self.alert("gift", name=name, gift=gift["name"], count=gift["count"], coins=coins)
         if self.rewards_on and self.settings["game"]["show_gifts"]:
             self.chat_out.append((time.time(), f"{name} sent {gift['count']} x {gift['name']}"))
         rules = [r for r in self.rules() if r["enabled"]]
-        # A message and a game reward for the same gift don't push each other aside.
         exact = [r for r in rules if r["trigger"] == "gift" and str(r["value"]).casefold() == gift["name"].casefold()]
-        tiers = sorted((r for r in rules if r["trigger"] == "coins" and 0 < number(r["value"]) <= gift["coins"]),
-                       key=lambda r: -number(r["value"]))
-        for message in (False, True):
-            own, worth = ([r for r in rows if (r["action"] == MESSAGE) == message] for rows in (exact, tiers))
-            for chosen in own or worth[:1]:
-                self.give(chosen, name, gift["count"], gift=gift["name"], count=gift["count"], coins=coins)
+        self.best([r for r in rules if r["trigger"] == "coins"], gift["coins"], name, gift["count"], exact, gift=gift["name"], count=gift["count"], coins=coins)
 
     def event_like(self, data):
         user, name = person(data)
@@ -478,7 +639,8 @@ class Engine:
             self.session.update(likes_seen=True, start_likes=before, likes=before, viewer_likes={})
         after = max(before, total) if total else before + count
         self.session["likes"] = after
-        self.milestones("likes", before, after, "Everyone")
+        more = self.session["yt_likes"]
+        self.milestones("likes", before + more, after + more, "Everyone")
         if user and count:
             had = number(self.session["viewer_likes"].get(user))
             self.session["viewer_likes"][user] = had + count
@@ -501,13 +663,15 @@ class Engine:
         if not options["on"] and not test:
             return
         text = options["text"]
-        for key in ("name", "gift", "count", "coins"):
+        for key in ("name", "gift", "count", "coins", "amount", "reward"):
             text = text.replace("{" + key + "}", str(values.get(key, "")))
         self.show(kind, text, number(values.get("coins")), self.gifts.find(values.get("gift", "")))
 
     def show(self, kind, text, coins=0, icon=""):
         self.counter += 1
-        self.alerts.append(dict(id=self.counter, kind=kind, text=clean(text, 160), coins=coins, icon=icon, at=time.time()))
+        # Designs made before 1.9 know follow, gift, share and message. `type` says it exactly.
+        known = "gift" if kind in ("sub", "giftsub", "bits", "superchat", "jewels", "member", "giftmember") else "share" if kind == "raid" else kind
+        self.alerts.append(dict(id=self.counter, kind=known, type=kind, text=clean(text, 160), coins=coins, icon=icon, at=time.time()))
 
     # ---------- rewards ----------
     def enqueue(self, action, amount, sender, test=False):
@@ -669,27 +833,26 @@ class Engine:
         with self.lock:
             s, session = self.settings, self.session
             goal = s["goal"]
-            value = session["followers"] if goal["kind"] == "followers" else session["coins"] if goal["kind"] == "coins" else session["likes"]
-            titles = {"follow": lambda v: "Follow", "share": lambda v: "Share", "gift": str,
-                      "coins": lambda v: f"Any {number(v)}+ coin gift", "likes": lambda v: f"Every {number(v):,} likes",
-                      "viewer_likes": lambda v: f"Your {number(v):,} likes"}
+            value = session["followers"] if goal["kind"] == "followers" else session["coins"] if goal["kind"] == "coins" else session[goal["kind"]] if goal["kind"] in ("subs", "bits") else self.likes()
             kind, show = self.kind(), dict(s["overlay"][s["profile"]])
-            menu = [dict(when=titles[r["trigger"]](r["value"]), game=r["action"] != MESSAGE, on=r["action"] == MESSAGE or self.rewards_on, symbol=gifts.SYMBOLS[r["trigger"]],
+            menu = [dict(when=platforms.title(r["trigger"], r["value"], s), game=r["action"] != MESSAGE, on=r["action"] == MESSAGE or self.rewards_on, symbol=gifts.SYMBOLS[r["trigger"]],
                          what="A message on stream" if r["action"] == MESSAGE else kind.label(r["action"], number(r["amount"], 1)),
                          icon=self.gifts.find(r["value"] if r["trigger"] == "gift" else "", r.get("icon", "")))
-                    for r in self.rules() if r["enabled"] and (r["action"] == MESSAGE or kind and kind.valid(r["action"]))]
+                    for r in self.shown_rules() if r["enabled"] and (r["action"] == MESSAGE or kind and kind.valid(r["action"]))]
             rewards = [[m["when"], m["what"]] for m in menu if m["game"] and self.rewards_on]
             if show["gift_strip"]:  # the strip says the same, better
                 show["reward_list"] = False
+            show.update({key: False for key in platforms.SHOWS if not platforms.fits(platforms.SHOWS, key, s)})
             show["icon"] = show["icon"] and store.has_logo(self.folder)
             return dict(accent=s["accent"], colors=colors.overlay(s), has_logo=store.has_logo(self.folder), name=s["stream_name"], handle=s["handle"], profile=self.row()["name"], show=show, gift_strip=s["gift_strip"], gift_menu=menu, revision=self.look.revision, viewers=session["viewers"],
-                        likes=session["likes"], followers=session["followers"], elapsed=self.elapsed(),
+                        likes=self.likes(), followers=session["followers"], subs=session["subs"], bits=session["bits"], platforms=platforms.chosen(s), elapsed=self.elapsed(),
                         goal=dict(label=goal["label"], target=max(1, number(goal["target"], 1)), value=value),
                         notice=s["notice"], socials=s["socials"], top=self.top(), gifts=self.gift_list()[:10], alert_seconds=s["alerts"]["seconds"], rewards=rewards,
                         alerts=[a for a in self.alerts if time.time() - a["at"] < 30], reward_icons={m["when"]: m["icon"] for m in menu if m["icon"]})
 
     def top(self):
-        return sorted(self.session["supporters"].values(), key=lambda r: -r["coins"])[:5]
+        rows = sorted(self.session["supporters"].values(), key=lambda r: -r["coins"])[:5]
+        return [dict(name=r["name"], coins=r["coins"], text=", ".join(f"{n:,} {unit[:-1] if n == 1 else unit}" for unit, n in (r.get("parts") or {"coins": r["coins"]}).items())) for r in rows]
 
     def gift_list(self):
         return sorted(([name, count] for name, count in self.session["gift_counts"].items()), key=lambda r: -r[1])
@@ -697,23 +860,32 @@ class Engine:
     def state(self):
         with self.lock:
             kind, waiting = self.kind(), self.waiting()
-            return dict(settings=self.settings, look=self.look.state(), connected=self.connected, live=self.live, elapsed=self.elapsed(),
+            return dict(settings=self.settings, look=self.look.state(), connected=self.connected, links=self.link_list(), available=platforms.available(self.settings), live=self.live, elapsed=self.elapsed(),
                         timer=self.timer["running"], rewards_on=self.rewards_on, hazards_paused=self.hazards_paused,
                         game=self.game_status, creatures=self.creatures, alive=self.alive, colors=colors.page(self.settings), template=colors.template(self.settings),
                         readable=colors.contrast(self.settings["colors"]["face"], self.settings["colors"]["text"]) >= 4.5,
                         zombies=sum(q["amount"] for q in waiting if q["action"].startswith("spawn:")),
-                        kind=self.row()["kind"], has_seven=self.has_seven(), actions=self.actions(), rules=self.rules(), commands=self.commands(), game_rewards=kind is not None,
+                        kind=self.row()["kind"], has_seven=self.has_seven(), actions=self.actions(), rules=self.shown_rules(), commands=self.commands(), game_rewards=kind is not None,
                         wallets=len(self.wallets), gift_icons=dict(stamp=self.gifts.stamp, count=len(self.gifts.icons)), addons=addons.found(self.folder),
                         elsewhere=len(self.queue) - len(waiting), gifts=[[n, c, self.gifts.find(n)] for n, c in self.gift_list()[:40]],
                         launch=game7d.launch_options(self.settings["game"]), events=list(self.events),
                         queue=[dict(id=q["id"], text=self.label(q, q["amount"]), sender=q["sender"]) for q in waiting],
-                        stats={k: self.session[k] for k in ("viewers", "likes", "followers", "shares", "gifts", "coins")}, top=self.top())
+                        stats={k: self.likes() if k == "likes" else self.session[k] for k in platforms.STATS if platforms.fits(platforms.STATS, k, self.settings)}, top=self.top())
 
     # ---------- buttons ----------
     def update_settings(self, changes):
         with self.lock:
             merged = store.merge(self.settings, changes)
             validate(merged)
+            if merged["platforms"] != self.settings["platforms"]:
+                platforms.fit(merged)
+                if changes.get("welcomed") and not platforms.fits(platforms.SHOWS, "likes", merged):  # a fuller bar to start with
+                    for shown in merged["overlay"].values():
+                        shown["followers"] = True
+                for name in platforms.NAMES:
+                    if not merged["platforms"][name]:
+                        self.lives.pop(name, None)
+                        self.set_viewers(name, 0)
             if merged["profile"] != self.settings["profile"] and self.rewards_on:
                 self.set_rewards(False)
             self.settings = merged
@@ -810,8 +982,9 @@ class Engine:
             elif name == "look":
                 self.look.act(str(body.get("do", "")), body)
             elif name == "test_alert":
-                kind = body.get("kind") if body.get("kind") in ("follow", "gift", "share") else "gift"
-                self.alert(kind, test=True, name="Test Viewer", gift="Rose", count=5, coins=5)
+                kind = body.get("kind") if body.get("kind") in platforms.ALERTS else "gift"
+                count = {"bits": 500, "raid": 25, "jewels": 100}.get(kind, 5)
+                self.alert(kind, test=True, name="Test Viewer", gift="Rose", count=count, coins=count, amount="$5.00")
             else:
                 raise ValueError("Unknown button.")
             self.dirty = True
@@ -829,8 +1002,6 @@ class Engine:
                 except OSError:
                     self.dirty = True
 
-
-TRIGGERS = ("gift", "coins", "follow", "share", "likes", "viewer_likes")
 
 
 def whole(value, low, high, what):
@@ -854,11 +1025,16 @@ def validate(s):
     if not re.fullmatch(r"[A-Za-z0-9._]{0,30}", handle):
         raise ValueError("A TikTok username has only letters, numbers, dots and underscores.")
     s["handle"] = "@" + handle if handle else ""
+    s["platforms"] = {name: bool(s["platforms"].get(name)) for name in platforms.NAMES}
+    if not any(s["platforms"].values()):
+        raise ValueError("Choose at least one place where you stream.")
+    s["youtube"] = dict(port=whole(s["youtube"]["port"], 1, 65535, "Streamer.bot's port"), password=str(s["youtube"]["password"])[:200])
     goal, alerts, game = s["goal"], s["alerts"], s["game"]
     goal["target"] = whole(goal["target"], 1, 100_000_000, "The goal")
     alerts["min_coins"] = whole(alerts["min_coins"], 0, 1_000_000, "Smallest gift to show")
     alerts["seconds"] = whole(alerts["seconds"], 2, 30, "Alert length")
-    for kind in ("follow", "gift", "share"):
+    alerts["min_bits"] = whole(alerts["min_bits"], 0, 1_000_000, "Fewest Bits to show")
+    for kind in platforms.ALERTS:
         alerts[kind]["text"] = str(alerts[kind]["text"])[:120]
     if game["mode"] not in ("local", "server"):
         raise ValueError("Choose how the game runs.")
@@ -878,7 +1054,8 @@ def validate(s):
     s["gift_pictures"] = bool(s["gift_pictures"])
     points, socials = s["points"], s["socials"]
     points["on"] = bool(points["on"])
-    for key, what in (("chat", "Points per message"), ("coin", "Points per coin"), ("follow", "Points for a follow"), ("share", "Points for a share")):
+    for key, what in (("chat", "Points per message"), ("coin", "Points per coin"), ("follow", "Points for a follow"), ("share", "Points for a share"), ("bit", "Points per Bit"),
+                      ("support", "Points for a sub, membership or Super Chat")):
         points[key] = whole(points[key], 0, 10_000, what)
     points["wait"] = whole(points["wait"], 0, 86_400, "Seconds between messages that earn points")
     socials["seconds"] = whole(socials["seconds"], 3, 60, "Seconds for each social")
@@ -896,14 +1073,14 @@ def check_rules(rows, kind, kept=()):
     rules = []
     for row in rows:
         trigger, value = row.get("trigger"), row.get("value", "")
-        if trigger not in TRIGGERS:
+        if trigger not in platforms.TRIGGERS:
             raise ValueError("Choose what triggers each reward.")
-        if trigger == "gift":
+        if trigger in platforms.NAMED:
             value = clean(value, 60)
             if not value:
-                raise ValueError("Type the gift's name, such as Rose.")
-        elif trigger in ("coins", "likes", "viewer_likes"):
-            value = whole(value, 1, 10_000_000, "Coins and likes")
+                raise ValueError("Type the gift's name, such as Rose." if trigger == "gift" else "Type the channel point reward's name, as it is on Twitch.")
+        elif trigger in platforms.AMOUNTS:
+            value = whole(value, 1, platforms.AMOUNTS[trigger], "Coins and likes" if trigger in platforms.FIRST else "How many")
         else:
             value = ""
         rules.append(dict(id=clean(row.get("id"), 20) or uuid.uuid4().hex[:8], enabled=bool(row.get("enabled")), trigger=trigger,

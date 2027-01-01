@@ -1,16 +1,19 @@
 STREAM HQ LITE
 
 What it does
-- Shows your TikTok chat, gifts, follows, likes and viewers in one window.
+- Shows your chat, viewers and what viewers do in one window: TikTok, Twitch, YouTube, or a mix. You only see what you pick.
 - Gives you one overlay link for OBS or TikTok LIVE Studio: counts, goal bar, alerts, notice.
-- With a game add-on, turns gifts, follows and likes into things that happen in your game.
+- With a game add-on, turns gifts, subs, follows and the like into things that happen in your game.
 
 First start
 1. Right-click the zip and choose Extract All. Put the folder somewhere it can stay.
 2. Double-click "Start Stream HQ Lite". If Windows shows a blue warning, choose More info, then Run anyway.
    (It appears because the file came from the internet.) There is nothing to install.
 3. Optional: double-click "Add desktop shortcut".
-4. Open TikFinity Desktop. The top right of the app turns to "TikFinity connected".
+4. The app asks where you stream. Then:
+   TikTok: open TikFinity Desktop. The top right of the app turns to "TikFinity connected".
+   Twitch: press Connect Twitch in the Setup tab and approve it. No other program is needed.
+   YouTube: the Setup tab has the steps. It needs Streamer.bot, a free program.
 5. Open the Setup tab for the overlay.
 6. Playing a game that has an add-on? Get it at https://github.com/USARM16A2/stream-hq-lite/tree/main/addons and add the zip
    in Setup under "Packages and add-ons". Games you don't add never show up in the app.

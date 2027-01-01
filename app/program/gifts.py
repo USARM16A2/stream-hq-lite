@@ -17,7 +17,8 @@ import store
 LIMIT = 120_000_000
 ONE = 2_000_000
 KINDS = {".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif"}
-SYMBOLS = {"gift": "🎁", "coins": "💰", "follow": "👤", "share": "📣", "likes": "❤️", "viewer_likes": "💙"}
+SYMBOLS = {"gift": "🎁", "coins": "💰", "follow": "👤", "share": "📣", "likes": "❤️", "viewer_likes": "💙",
+           "bits": "💎", "sub": "⭐", "giftsub": "🎁", "raid": "🚀", "redeem": "✨", "superchat": "💬", "jewels": "💎", "member": "⭐", "giftmember": "🎁"}
 
 
 def key(name):

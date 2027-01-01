@@ -1,9 +1,9 @@
-You are helping me set up and extend Stream HQ Lite, a small Windows app I use for my TikTok live streams. The app folder is attached or open in front of you. Read HANDOFF.md first, then the code in app\program\. It is Python (standard library only) with a plain HTML and JavaScript page.
+You are helping me set up and extend Stream HQ Lite, a small Windows app I use for my live streams. The app folder is attached or open in front of you. Read HANDOFF.md first, then the code in app\program\. It is Python (standard library only) with a plain HTML and JavaScript page.
 
 About me
 {about}
 - Use my icon as it is; don't redraw or alter it.
-- I use TikFinity Desktop for TikTok events. Ask me if that is not right.
+- The app works with TikTok (through TikFinity Desktop), Twitch (built in) and YouTube (through Streamer.bot). Ask me where I stream, and leave the others out.
 
 What I need from you, in this order
 1. Ask me these, all at once: which games I want viewers to affect, if any, which gift integration I use today, and whether I stream with OBS or TikTok LIVE Studio.

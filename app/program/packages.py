@@ -10,6 +10,7 @@ import zipfile
 import addons
 import game7d
 import looks
+import platforms
 
 LIMIT = addons.LIMIT
 WRONG = "That isn't a Stream HQ Lite package or add-on. Nothing was changed."
@@ -21,9 +22,11 @@ def make(engine):
         own_commands = [{k: v for k, v in c.items() if k not in ("id", "profile", "viewer")}
                         for c in engine.commands() if not c["viewer"]]
         info = dict(format=1, name=row["name"], kind=row["kind"], overlay=s["overlay"][row["id"]],
-                    rules=[{k: v for k, v in r.items() if k != "id"} for r in engine.rules()], commands=own_commands,
+                    rules=[], platform_rules=[], commands=own_commands,
                     design=s["designs"].get(look, look))
-        used = [r["action"] for r in info["rules"] + info["commands"] if r["action"] != "@message"]
+        for r in engine.shown_rules():  # apart, so that versions before 1.9 can still add the package
+            info["rules" if r["trigger"] in platforms.FIRST else "platform_rules"].append({k: v for k, v in r.items() if k != "id"})
+        used = [r["action"] for r in info["rules"] + info["platform_rules"] + info["commands"] if r["action"] != "@message"]
         if row["kind"] == "seven" and not all(map(game7d.valid_action, used)):
             extra = addons.extending(engine.folder, "seven")
             info["needs"] = extra.name if extra else "an add-on for 7 Days to Die"
@@ -90,7 +93,7 @@ def add(engine, info, design=None, addon=None):
             identity = engine.settings["profile"]
             shown = info.get("overlay") if isinstance(info.get("overlay"), dict) else {}
             engine.settings["overlay"][identity].update({k: bool(v) for k, v in shown.items() if k in engine.settings["overlay"][identity]})
-            engine.set_rules(info.get("rules", []))
+            engine.set_rules(info.get("rules", []) + info.get("platform_rules", []), everything=True)
             engine.set_commands(info.get("commands", []), adding=True)
             look = str(info.get("design", ""))
             engine.look.choose(engine.look.add(look, design) if design else look if look in looks.BUILT_IN else "")

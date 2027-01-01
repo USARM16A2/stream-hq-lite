@@ -11,6 +11,9 @@
 | `app/program/main.py` | The app. Web server on `127.0.0.1:18770` only, opens the window (Edge or Chrome app mode). |
 | `app/program/engine.py` | Counts, alerts, reward rules, waiting list, delivery loop, settings checks. |
 | `app/program/tikfinity.py` | WebSocket client for TikFinity Desktop, `ws://127.0.0.1:21213/`. |
+| `app/program/platforms.py` | What each platform can do. Decides what is shown or hidden. |
+| `app/program/twitch.py` | The Twitch link: sign-in, EventSub WebSocket, viewer count. |
+| `app/program/youtube.py` | The YouTube link, through Streamer.bot on `ws://127.0.0.1:8080/`. |
 | `app/program/game7d.py` | The 7 Days to Die link and the list of rewards. |
 | `app/program/gifts.py`, `web/gift-strip.js` | Gift pictures, and the Gift effects strip. |
 | `app/program/looks.py`, `web/design-*.css` | Overlay designs: built-in ones and the user's own. |
@@ -22,7 +25,7 @@
 | `tests/` | Tests, plus a stand-in TikFinity and game in `fakes.py`. |
 | `runtime/` | Unmodified Python 3.13 for Windows from python.org's NuGet package, with unused parts removed. License inside. |
 
-Settings, session and `log.txt` are in `%LOCALAPPDATA%\Stream HQ Lite`. Run the tests with `runtime\python.exe -B tests\test_lite.py` and the same for `tests\test_updates.py`.
+Settings, session and `log.txt` are in `%LOCALAPPDATA%\Stream HQ Lite`. Run the tests with `runtime\python.exe -B tests\test_lite.py` and the same for `tests\test_platforms.py` and `tests\test_updates.py`.
 
 ## Rules the code keeps
 - Rewards start off every time. A profile without a game only shows messages (`@message`), which work with rewards off.
@@ -32,6 +35,17 @@ Settings, session and `log.txt` are in `%LOCALAPPDATA%\Stream HQ Lite`. Run the 
 - Spawns wait for the zombie limit, for open ground and for respawn. Items and XP pass them.
 - Viewer text goes to the pages with `textContent` only, and to the game with quotes, brackets and line breaks removed.
 - POST calls need the `X-Stream-HQ: 1` header and a local Host, so websites can't press buttons.
+
+## Platforms
+- `settings.platforms` says which are chosen. `platforms.py` has the tables; `state.available` passes them to the page, and `data-for` in `index.html` hides the rest (`wanted()` in `app.js`). A TikTok-only setup has to keep looking as it did before 1.9.
+- `Engine.on_platform` takes everything from Twitch and YouTube. TikTok still has its own `event_...` functions. Viewer ids get the platform in front.
+- Rows with triggers that versions before 1.9 don't know are in `settings.platform_rules`, because those versions refuse them in the other lists. Rows for a platform that isn't chosen are kept and not shown.
+- Viewers are added up. Likes are TikTok's plus YouTube's. The stream is over when it is over everywhere. Chat between streams doesn't keep old counts alive.
+- Alerts keep the `kind` that older designs know. `type` has the exact one.
+- Twitch: device code sign-in with a public client id and no secret, read-only permissions. The pass is in `twitch.json`, apart from the settings, so it isn't in packages, backups, pages or reports. Each refresh code works once, so it is saved at once. Never send Twitch's event server anything but a pong. Twitch's stream list lags a few minutes behind its start and end events.
+- Subs, Bits and channel points only exist for Twitch Affiliates and Partners. What Twitch refuses is listed in Setup and doesn't stop the rest.
+- YouTube directly would need Google's review, and all users would share one daily quota. That is why it goes through Streamer.bot.
+- Super Chat rows use YouTube's color levels, which mean the same in every currency.
 
 ## Updates
 - An update is a zip with `update.json` and `program/`. It is unpacked to `versions\<version>` in the settings folder. The program that came with the download stays untouched as the last fallback.
@@ -96,6 +110,7 @@ Limits found in the game's code:
 
 ## Not tested yet
 - The real game link works (first user, December 2026), but not every command, creature and item was checked, and names can differ in a modded game. The app compares creature names with the game once connected; it can't do that for items.
+- Real Twitch and YouTube events. The Twitch part follows its documentation. The YouTube field names follow Streamer.bot's documentation and a larger app that uses them.
 - Real TikFinity events. The field names match those a larger app already uses with TikFinity.
 - OBS and TikTok LIVE Studio with this overlay.
 

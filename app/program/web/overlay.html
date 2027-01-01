@@ -47,7 +47,7 @@ async function tick() {
     const s = await (await fetch("/overlay/state")).json(); misses = 0; document.body.style.visibility = "visible";
     const look = document.documentElement.style; look.setProperty("--accent", s.accent);
     ["second", "label", "face", "text"].forEach(k => look.setProperty("--" + k, s.colors[k])); look.setProperty("--face-soft", s.colors.face + "d9");
-    const docks = [["viewers", "Viewers", s.viewers.toLocaleString()], ["likes", "Likes", s.likes.toLocaleString()], ["followers", "New followers", s.followers.toLocaleString()], ["timer", "Stream time", clock(s.elapsed)]].filter(d => s.show[d[0]]);
+    const docks = [["viewers", "Viewers", s.viewers.toLocaleString()], ["likes", "Likes", s.likes.toLocaleString()], ["followers", s.platforms && s.platforms.join() === "youtube" ? "New subscribers" : "New followers", s.followers.toLocaleString()], ["subs", "New subs", (s.subs || 0).toLocaleString()], ["bits", "Bits", (s.bits || 0).toLocaleString()], ["timer", "Stream time", clock(s.elapsed)]].filter(d => s.show[d[0]]);
     // The icon rests, then each social takes its place once, then the icon is back.
     const socials = s.show.socials ? s.socials.list : [];
     if (performance.now() - since > (at ? s.socials.seconds : s.socials.rest) * 1000) { at = (at + 1) % (socials.length + 1); since = performance.now(); }

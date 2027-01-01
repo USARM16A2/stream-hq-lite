@@ -1,9 +1,10 @@
 {
- "version": "1.8",
+ "version": "1.9",
  "notes": [
-  "Setup tab: add 7 Days to Die Plus for viewer names over their zombies and many more effects",
-  "Profiles: 7 Days to Die now comes as an add-on. If you already have the profile, you keep it",
-  "Gifts, Likes and Commands: a reward stays in your list if its add-on is missing"
+  "Setup tab: choose where you stream. Twitch and YouTube are new, and only what you pick is shown",
+  "Twitch: connect with one button. Chat, follows, subs, Bits, raids and channel points can start rewards",
+  "YouTube: chat, likes, Super Chats and memberships, through the free program Streamer.bot",
+  "TikTok only: nothing changes, and there is nothing to do"
  ],
  "address": "https://raw.githubusercontent.com/USARM16A2/stream-hq-lite/main/updates/latest.json"
 }

@@ -19,11 +19,14 @@ import addons  # noqa: E402
 import colors
 import gifts  # noqa: E402
 import packages  # noqa: E402
+import platforms  # noqa: E402
 import store  # noqa: E402
 from engine import Engine  # noqa: E402
 from phone import Phone  # noqa: E402
 from tikfinity import Listener  # noqa: E402
+from twitch import Twitch  # noqa: E402
 from updates import LIMIT, Updates, number  # noqa: E402
+from youtube import YouTube  # noqa: E402
 
 PORT = int(os.environ.get("STREAMHQ_LITE_PORT", "18770"))
 ADDRESS = f"http://127.0.0.1:{PORT}/"
@@ -103,7 +106,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/overlay/state":
             self.reply(200, self.engine.overlay_state())
         elif path == "/api/state" and self.headers.get("X-Stream-HQ") == "1":
-            self.reply(200, self.engine.state() | {"updates": self.engine.updates.state(), "phone": self.engine.phone.state(), "address": ADDRESS,
+            self.reply(200, self.engine.state() | {"updates": self.engine.updates.state(), "phone": self.engine.phone.state(), "sources": {name: source.state() for name, source in self.engine.sources.items()}, "address": ADDRESS,
                              "starters": [dict(name=x["name"], about=x["about"]) for x in self.engine.starters()], "templates": colors.TEMPLATES, "own_icon": (self.engine.folder / "icon.png").exists(), "has_logo": store.has_logo(self.engine.folder)})
         else:
             self.reply(404, {"error": "Not found"})
@@ -140,6 +143,10 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Unexpected request")
             if self.path == "/api/settings":
                 self.engine.update_settings(body)
+            elif self.path == "/api/twitch/connect":
+                self.engine.sources["twitch"].connect()
+            elif self.path == "/api/twitch/disconnect":
+                self.engine.sources["twitch"].disconnect()
             elif self.path == "/api/phone":
                 self.engine.phone.set(bool(body.get("on")), bool(body.get("new_key")))
             elif self.path == "/api/addon/folder":
@@ -191,8 +198,8 @@ class Handler(BaseHTTPRequestHandler):
         """The app can be wrong about a live, so it asks and never refuses."""
         why = []
         if self.engine.live:
-            why.append("The app sees a TikTok live. If you're not live, go ahead. If you are, your overlay stops for a few seconds "
-                       "while the app restarts, and gifts sent in that moment are missed.")
+            why.append(f"The app sees a {'TikTok ' if platforms.chosen(self.engine.settings) == ['tiktok'] else ''}live. If you're not live, go ahead. If you are, your overlay stops for a few seconds "
+                       "while the app restarts, and anything viewers send in that moment is missed.")
         if self.engine.rewards_on:
             why.append("Game rewards are on. They're off after the restart, so turn them on again. Waiting rewards are kept.")
         if why and "now=1" not in self.path:
@@ -253,6 +260,7 @@ def problem_report(engine):
     game = {k: v for k, v in state["settings"]["game"].items() if k not in ("token", "server_password", "server_host", "player")}
     lines = [f"Stream HQ Lite {engine.updates.version} problem report", f"Windows: {platform.platform()}, Python {platform.python_version()}",
              f"Profile: {state['settings']['profile']}, TikFinity connected: {state['connected']}, live: {state['live']}",
+             "Platforms: " + ", ".join(f"{x['platform']} ({x['text']})" for x in state["links"]) + (f", Twitch refused: {', '.join(engine.sources['twitch'].missing)}" if engine.sources["twitch"].missing else ""),
              f"Rewards on: {state['rewards_on']}, game: {state['game']['text']}, waiting: {len(state['queue'])}",
              f"Game settings: {json.dumps(game)}", f"Own overlay design: {state['look']['own']}, failed update: {engine.updates.saved().get('failed') or 'none'}",
              f"Profiles: {', '.join(p['kind'] for p in state['settings']['profiles'])}, phone control on: {engine.phone.server is not None}",
@@ -268,7 +276,8 @@ def problem_report(engine):
     except OSError:
         log = []
     text = "\n".join([*lines, "", "Log:", *log])
-    for private in (state["settings"]["game"]["token"], state["settings"]["game"]["server_password"], engine.phone.key):
+    for private in (state["settings"]["game"]["token"], state["settings"]["game"]["server_password"], state["settings"]["youtube"]["password"], engine.phone.key,
+                    *map(str, filter(None, (engine.sources["twitch"].saved.get(k) for k in ("access", "refresh", "login"))))):
         if private:
             text = text.replace(private, "(hidden)")
     return text.replace(str(Path.home()), "~")
@@ -295,7 +304,10 @@ def main():
     engine.updates = Updates(folder)
     engine.phone = Phone(engine)
     engine.save_settings()  # keeps the game link key the same from the first start on
-    listener = Listener(engine.on_event, engine.on_status)
+    engine.sources = {"twitch": Twitch(engine), "youtube": YouTube(engine)}
+    for source in engine.sources.values():
+        source.start()
+    listener = Listener(engine.on_event, engine.on_status, enabled=lambda: engine.uses("tiktok"))
     listener.start()
     link = threading.Thread(target=engine.run_game, daemon=True)
     link.start()

@@ -1,7 +1,7 @@
 HOW TO WRITE A STREAM HQ LITE ADD-ON
 
-An add-on connects another game, or an older gift tool, to Stream HQ Lite. The app does the TikTok side: it listens to
-TikFinity, counts gifts, follows and likes, applies the reward list, keeps a waiting list and shows the overlay. The add-on
+An add-on connects another game, or an older gift tool, to Stream HQ Lite. The app does the streaming side: it listens to
+TikTok, Twitch and YouTube, counts gifts, subs, follows and likes, applies the reward list, keeps a waiting list and shows the overlay. The add-on
 only does two things: say whether the game is reachable, and carry out one reward.
 
 It is a zip with two files at the top: addon.json and addon.py. Other files may sit beside them.
@@ -52,7 +52,7 @@ Anything else that goes wrong counts as Uncertain, so nobody gets a reward twice
 
 Rules
 - Python 3.13, standard library only. No pip packages. Windows.
-- Never connect to TikFinity or TikTok from an add-on, and never count gifts in it. The app does that. Two programs reacting
+- Never connect to TikFinity, TikTok, Twitch or YouTube from an add-on, and never count gifts in it. The app does that. Two programs reacting
   to one gift would pay it out twice.
 - Every call should finish within a few seconds. Give each network call or wait a timeout. Never loop forever.
 - Calls come from one background thread, one at a time. No windows, no input().

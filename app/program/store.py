@@ -24,7 +24,7 @@ def rule(trigger, value, action, amount, enabled=True):
 
 
 def overlay_choices():
-    return {"icon": True, "name": False, "socials": True, "viewers": True, "likes": True, "followers": False, "timer": True, "goal": False,
+    return {"icon": True, "name": False, "socials": True, "viewers": True, "likes": True, "followers": False, "subs": False, "bits": False, "timer": True, "goal": False,
             "alerts": True, "reward_list": True, "gift_strip": False}
 
 
@@ -40,6 +40,8 @@ def default_settings():
         "profiles": [dict(id="general", name="General", kind="general")],  # games come with their add-on, see SEVEN
         "stream_name": brand.get("stream_name", "My Stream"),
         "handle": brand.get("handle", ""),  # the TikTok username, with @
+        "platforms": {"tiktok": True, "twitch": False, "youtube": False},  # everything about the others stays hidden, see platforms.py
+        "youtube": {"port": 8080, "password": ""},  # Streamer.bot on this computer
         "accent": look["accent"],
         "colors": {k: look[k] for k in ("second", "face", "text")},
         # Each profile remembers its own choice of what is on screen.
@@ -48,7 +50,15 @@ def default_settings():
             "follow": {"on": True, "text": "{name} just followed!"},
             "gift": {"on": True, "text": "{name} sent {count} x {gift}!"},
             "share": {"on": True, "text": "{name} shared the stream!"},
-            "min_coins": 1, "seconds": 5,
+            "sub": {"on": True, "text": "{name} just subscribed!"},
+            "giftsub": {"on": True, "text": "{name} gifted {count} x a sub!"},
+            "bits": {"on": True, "text": "{name} cheered {count} Bits!"},
+            "raid": {"on": True, "text": "{name} is raiding with {count} viewers!"},
+            "superchat": {"on": True, "text": "{name} sent {amount}!"},
+            "jewels": {"on": True, "text": "{name} sent a gift worth {count} Jewels!"},
+            "member": {"on": True, "text": "{name} is a member!"},
+            "giftmember": {"on": True, "text": "{name} gifted {count} x a membership!"},
+            "min_coins": 1, "min_bits": 1, "seconds": 5,
         },
         "goal": {"kind": "likes", "target": 10000, "label": "Like goal"},
         "auto_timer": True,
@@ -62,7 +72,7 @@ def default_settings():
         "gift_strip": {"title": "Gift effects", "style": "one", "seconds": 6, "wide": 92, "tall": 66},  # wide, tall: how far down, in percent
         "gift_pictures": True,  # fetch missing pictures from TikTok when a gift arrives
         "socials": {"seconds": 8, "rest": 30, "list": []},
-        "points": {"on": False, "chat": 5, "wait": 60, "coin": 1, "follow": 25, "share": 25},
+        "points": {"on": False, "chat": 5, "wait": 60, "coin": 1, "follow": 25, "share": 25, "bit": 1, "support": 250},
         "commands": [
             dict(id="points", enabled=True, command="!points", action="@message", text="{name} has {points} points", amount=1, cost=0,
                  all_wait=5, each_wait=60, viewer="", profile=""),
@@ -71,6 +81,15 @@ def default_settings():
         "welcomed": not brand.get("generic", False),
         "prompts": [],  # the user's own saved prompts
         "profile_rules": {},  # rewards of every profile except 7 Days to Die, which uses "rules" below
+        # Rows for Twitch and YouTube, for every profile. Apart from the others, because versions before 1.9 refuse them.
+        "platform_rules": {"seven": [
+            rule("bits", 100, "spawn:random", 3),
+            rule("sub", "", "weapon", 1),
+            rule("giftsub", "", "spawn:random", 3),
+            rule("raid", 5, "horde", 1),
+            rule("superchat", 1, "spawn:random", 5),
+            rule("member", "", "weapon", 1),
+        ]},
         "rules": [
             rule("gift", "Rose", "item:medicalFirstAidBandage", 1),
             rule("gift", "Finger Heart", "weapon", 1),

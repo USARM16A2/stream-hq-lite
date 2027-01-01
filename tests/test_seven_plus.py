@@ -56,7 +56,7 @@ class Plus(Base):
         folder = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, folder, True); new = engine.Engine(folder)
         addons.install(folder, bundle()); new.act("profile_add", dict(name="x", kind="addon:seven-days-plus"))
         self.assertEqual([p["name"] for p in new.settings["profiles"]], ["General", "7 Days to Die"]); self.assertEqual(new.settings["profile"], "seven")
-        self.assertEqual(len(new.rules()), 11); self.assertEqual(len(new.starters()), 3); self.assertTrue(new.overlay_state()["gift_menu"]); self.assertEqual(new.state()["kind"], "seven")
+        self.assertEqual(len(new.shown_rules()), 11); self.assertEqual(len(new.starters()), 3); self.assertTrue(new.overlay_state()["gift_menu"]); self.assertEqual(new.state()["kind"], "seven")
         new.act("rules", dict(rows=[store.rule("gift", "Rose", "xp", 5)])); new.act("profile_remove", dict(id="seven")); new.act("profile_add", dict(name="x", kind="addon:seven-days-plus"))
         self.assertEqual([r["amount"] for r in new.rules()], [5]); self.assertEqual(engine.Engine(folder).settings["profile"], "seven")
 
@@ -70,9 +70,9 @@ class Plus(Base):
         self.e.settings["profile"] = "seven"; self.e.act("rules", dict(rows=[store.rule("gift", "Rose", "effect:slow", 1), store.rule("coins", 5, "spawn:random", 1)]))
         self.e.set_rewards(True); self.gift(); self.assertEqual(len(self.e.queue), 1); self.e.set_rewards(False); self.e.save_session()
         (self.folder / "addons/seven-days-plus/addon.json").rename(self.folder / "gone.json")
-        self.assertEqual([r["action"] for r in self.e.rules()], ["spawn:random", "effect:slow"])
-        self.e.act("rules", dict(rows=self.e.rules()))  # saving something else keeps it
-        self.assertEqual(len(self.e.rules()), 2)
+        self.assertEqual([r["action"] for r in self.e.shown_rules()], ["spawn:random", "effect:slow"])
+        self.e.act("rules", dict(rows=self.e.shown_rules()))  # saving something else keeps it
+        self.assertEqual(len(self.e.shown_rules()), 2)
         with self.assertRaises(ValueError): self.e.act("rules", dict(rows=[store.rule("gift", "Rose", "effect:fast", 1)]))
         self.assertEqual([m["what"] for m in self.e.overlay_state()["gift_menu"]], ["Random zombies"])
         self.go(); self.gift(coins=1); self.e.act("send", dict(action="spawn:zombieSteve", amount=1))

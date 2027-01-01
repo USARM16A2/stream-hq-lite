@@ -104,7 +104,7 @@ class Phone:
             return dict(name=settings["stream_name"], colors=colors.page(settings), max_alive=settings["game"]["max_alive"], alive=s["alive"], profile=settings["profile"], kind=s["kind"], game_rewards=s["game_rewards"],
                         profiles=[dict(id=p["id"], name=p["name"]) for p in settings["profiles"]], notice=settings["notice"],
                         show=settings["overlay"][settings["profile"]], actions={k: v for k, v in s["actions"].items() if not k.startswith("@")}, events=s["events"][-60:], queue=s["queue"][:10],
-                        waiting=len(s["queue"]), **{k: s[k] for k in ("stats", "connected", "live", "elapsed", "timer", "rewards_on",
+                        waiting=len(s["queue"]), **{k: s[k] for k in ("stats", "connected", "links", "available", "live", "elapsed", "timer", "rewards_on",
                                                                        "hazards_paused", "game", "top")})
 
     def press(self, name, body):

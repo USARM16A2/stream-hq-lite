@@ -11,7 +11,7 @@ info = json.loads((person / "person.json").read_text(encoding="utf-8"))
 assert re.fullmatch(r"#[0-9a-fA-F]{6}", info["accent"])
 version = json.loads((root / "app/program/version.json").read_text(encoding="utf-8"))["version"]
 about = (f"- My name is {info['person']}. My TikTok username is {info['handle']} and my brand is {info['stream_name']}. My color is {info['color']}.\n- {info['games']}"
-         if info["person"] else "- Ask me my name, my TikTok username, my stream name, my color and which games I play.")
+         if info["person"] else "- Ask me my name, where I stream and my username there, my stream name, my color and which games I play.")
 with tempfile.TemporaryDirectory() as work:
     top = Path(work) / "Stream HQ Lite"
     skip = shutil.ignore_patterns("__pycache__")

@@ -1,13 +1,14 @@
 "use strict";
 // The prompt library. Each entry makes one complete prompt that works in any AI assistant.
 // Who the user is. The username and the brand are different things, so say which is which.
-const meLine = s => { const brand = s.stream_name && s.stream_name !== "My Stream" && s.stream_name !== s.handle ? s.stream_name : "";
-  return (s.handle ? `My TikTok username is ${s.handle}.` : "I stream live on TikTok.") + (brand ? ` My stream name or brand is ${brand}${s.handle ? ". Use my username, not the brand, when you write my handle" : ""}.` : "") + ` My color is ${s.accent}.`; };
-const LOOK_RULES = `Below is the complete current overlay page for my TikTok live stream. Make the change I ask for and reply with the complete new page in one code block, from <!doctype html> to </html>, with nothing left out.
+const meLine = (s, on = ["tiktok"], twitch = "") => { const brand = s.stream_name && s.stream_name !== "My Stream" && s.stream_name !== s.handle ? s.stream_name : "";
+  const others = on.filter(p => p !== "tiktok").map(p => p === "twitch" ? `Twitch${twitch ? ` as ${twitch}` : ""}` : "YouTube").join(" and ");
+  return (!on.includes("tiktok") ? `I stream live on ${others}.` : (s.handle ? `My TikTok username is ${s.handle}.` : "I stream live on TikTok.") + (others ? ` I also stream on ${others}.` : "")) + (brand ? ` My stream name or brand is ${brand}${s.handle && on.includes("tiktok") ? ". Use my username, not the brand, when you write my handle" : ""}.` : "") + ` My color is ${s.accent}.`; };
+const LOOK_RULES = `Below is the complete current overlay page for my live stream. Make the change I ask for and reply with the complete new page in one code block, from <!doctype html> to </html>, with nothing left out.
 
 Keep these working:
 - It is one HTML file with everything inside it. No outside links, fonts, scripts or images. The only pictures are the gift pictures below and logo.png, my logo in its own shape (icon.png is the same picture made square): size and place it as you like, but don't redraw or recolor it.
-- It reads fetch("/overlay/state") about once a second. That returns: accent (my color), colors {second, face, text, label} (my second color, the background of plates, the text color, and a color that is always readable for small labels; follow these, because I can switch color templates in the app), name (my brand), handle (my TikTok username with @, can be empty), profile (the name of the profile I'm using, such as General), viewers, likes, followers, elapsed (stream time in seconds), goal {label, target, value}, notice {on, text}, alerts [{id, kind, text, coins, icon}] (kind is follow, gift, share or message; icon can be empty, and otherwise the gift's picture is at "gift-icon?id=" + encodeURIComponent(icon)), alert_seconds, rewards [[when, what]], top [{name, coins}] (top gifters), gifts [[gift name, count]], socials {seconds, rest, list [{site, name}]} (each one takes the icon's place for that many seconds, then the icon rests for that long), and show {icon, name, socials, viewers, likes, followers, timer, goal, alerts, reward_list}, each true or false.
+- It reads fetch("/overlay/state") about once a second. That returns: accent (my color), colors {second, face, text, label} (my second color, the background of plates, the text color, and a color that is always readable for small labels; follow these, because I can switch color templates in the app), name (my brand), handle (my TikTok username with @, can be empty), profile (the name of the profile I'm using, such as General), platforms (where I stream: tiktok, twitch, youtube), viewers, likes, followers, subs (new subs and memberships), bits (Twitch), elapsed (stream time in seconds), goal {label, target, value}, notice {on, text}, alerts [{id, kind, type, text, coins, icon}] (kind is follow, gift, share or message, and type says it exactly: also sub, giftsub, bits, raid, superchat, jewels, member or giftmember; icon can be empty, and otherwise the gift's picture is at "gift-icon?id=" + encodeURIComponent(icon)), alert_seconds, rewards [[when, what]], top [{name, coins}] (top gifters), gifts [[gift name, count]], socials {seconds, rest, list [{site, name}]} (each one takes the icon's place for that many seconds, then the icon rests for that long), and show {icon, name, socials, viewers, likes, followers, subs, bits, timer, goal, alerts, reward_list}, each true or false.
 - Anything whose show value is false stays hidden, so my on and off switches keep working. A count of 0 still shows.
 - TikTok LIVE Studio may use an older browser: no ?? or ?. in the script, no replaceChildren, and margins instead of gap in flex rows.
 - The app itself adds the Gift effects strip on top of the page when it is switched on. Don't build one, unless I ask for it.
@@ -25,7 +26,7 @@ Current page:
 ${c.page}`;
 const ABOUT = c => `About my setup
 - ${c.me}
-- I use Stream HQ Lite ${c.version}, a small Windows app that I was given. It gets TikTok events from TikFinity Desktop, shows chat and gifts, runs one overlay page, and sends rewards to games.
+- I use Stream HQ Lite ${c.version}, a small Windows app that I was given. It gets what viewers do on ${c.where}${c.tiktok ? " (TikTok through TikFinity Desktop)" : ""}, shows chat and gifts, runs one overlay page, and sends rewards to games.
 - It has profiles, and I switch between them at the top of the app. Mine are: ${c.profiles}. Each profile keeps its own reward list and its own choice of what shows on stream.`;
 const TALK = "Explain things in plain steps. I'm not a programmer. Ask me everything you need to know in one go before you start.";
 
@@ -78,7 +79,7 @@ THE ADD-ON GUIDE
 
 ${c.guide}`},
   {group: "Games and gifts", title: "Connect a new game", about: "Lets gifts do things in another game.", ask: "Which game, and what should gifts do in it?", hint: "Minecraft Java, my own world: spawn mobs and give items", after: "addon",
-    make: (w, c) => `Help me connect a game to Stream HQ Lite with an add-on, so TikTok gifts can do things in it.
+    make: (w, c) => `Help me connect a game to Stream HQ Lite with an add-on, so what viewers do on ${c.where} can do things in it.
 
 ${ABOUT(c)}
 
@@ -96,7 +97,7 @@ THE ADD-ON GUIDE
 
 ${c.guide}`},
   {group: "Games and gifts", title: "Plan my reward list", about: "Which gift, like count or command should do what.", ask: "What kind of stream is it?", hint: "A survival game, small chat, I want cheap gifts to help me and big ones to cause trouble",
-    make: (w, c) => `Help me plan which TikTok gifts, follows and likes trigger what in my game.
+    make: (w, c) => `Help me plan what viewers on ${c.where} can trigger in my game.
 
 ${ABOUT(c)}
 
@@ -110,9 +111,9 @@ ${c.commands}
 
 Everything this profile can do: ${c.actions}
 
-How the list works: a gift with its own row uses that row. Any other gift uses the highest "any gift worth" row it reaches. A streak of 5 gifts counts 5 times. There are also rows for a first follow, a share, every so many likes from one viewer, and every so many likes in total.
+How the list works: ${c.tiktok ? `a gift with its own row uses that row. Any other gift uses the highest "any gift worth" row it reaches. A streak of 5 gifts counts 5 times. There are also rows for a first follow, a share, every so many likes from one viewer, and every so many likes in total.` : "there are rows for a first follow, and for these where my platforms have them: a sub or membership, each gifted one, Bits, a raid, a channel point reward by name, and a Super Chat. For amounts, only the highest row that is reached counts."}
 
-Suggest a balanced list as a table with the same columns as the app: When, Which, What happens, Amount. Add a few chat commands too, with a waiting time for each. Use only rewards from the list above. Check current TikTok coin prices for any gift you name, and tell me if you can't. Say which rows could get out of hand if someone sends 50 at once. Don't promise viewers anything for money that the game might not deliver.`},
+Suggest a balanced list as a table with the same columns as the app: When, Which, What happens, Amount. Add a few chat commands too, with a waiting time for each. Use only rewards from the list above. ${c.tiktok ? "Check current TikTok coin prices for any gift you name, and tell me if you can't." : "Say what each thing costs a viewer, and tell me if you can't check it."} Say which rows could get out of hand if someone sends 50 at once. Don't promise viewers anything for money that the game might not deliver.`},
   {group: "Games and gifts", seven: true, title: "A 7 Days to Die mod for more control", about: "For things the app can't do by itself, such as timed effects or the viewer's name on a zombie.", ask: "What should it be able to do?", hint: "Show the viewer's name above the zombie they sent, and give me slow motion for 10 seconds", after: "addon",
     make: (w, c) => `Help me add a small 7 Days to Die mod that gives my stream more control over the game than Stream HQ Lite has by itself.
 

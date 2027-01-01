@@ -18,7 +18,7 @@ button.on,button.main{background:var(--accent);color:var(--on-accent);border-col
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stats div,.panel{background:var(--panel);border-radius:10px;padding:10px 12px}.stats b{display:block;font-size:22px;font-variant-numeric:tabular-nums;line-height:1.2}.stats span{font-size:13px;color:var(--soft)}
 .panel{margin-top:10px}.row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1;min-width:0}.row .small{flex:0 0 84px}
 .status{margin:0;color:var(--soft)}.status.ready{color:var(--label)}.status.waiting,.status.problem{color:var(--warn)}
-#feed{height:46vh;min-height:220px;overflow:auto;overflow-wrap:anywhere}#feed p{margin:0;padding:7px 0;border-bottom:1px solid var(--line)}#feed b{margin-right:6px}#feed .gift b,#feed .reward b{color:var(--label)}#feed .system{color:var(--soft)}#feed .problem{color:var(--warn)}
+#feed{height:46vh;min-height:220px;overflow:auto;overflow-wrap:anywhere}#feed p{margin:0;padding:7px 0;border-bottom:1px solid var(--line)}#feed b{margin-right:6px}.tag{font-style:normal;font-size:12px;color:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-right:6px}#feed .gift b,#feed .reward b{color:var(--label)}#feed .system{color:var(--soft)}#feed .problem{color:var(--warn)}
 #shows{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}ol{margin:8px 0 0;padding-left:22px;color:var(--soft);overflow-wrap:anywhere}
 #lost{background:var(--warn);color:#231a00;padding:10px 12px;border-radius:8px;margin-top:10px}
 #toast{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));background:var(--text);color:var(--ink);padding:12px 14px;border-radius:8px}
@@ -32,7 +32,7 @@ button.on,button.main{background:var(--accent);color:var(--on-accent);border-col
   <div class="row"><select id="action" aria-label="Reward to send"></select><input id="amount" class="small" type="number" min="1" value="1" inputmode="numeric" aria-label="Amount"><button id="send" class="small">Send</button></div>
   <div class="row" id="limit"><button id="fewer" aria-label="5 fewer zombies at once">−5</button><output id="alive" style="flex:3;text-align:center;align-self:center"></output><button id="more" aria-label="5 more zombies at once">+5</button></div>
   <ol id="queue"></ol><button id="clear" style="margin-top:8px">Clear waiting rewards</button></div>
-<div class="panel"><h2>Chat and gifts</h2><div class="row" id="filter" style="margin:0 0 8px"><button data-f="all">All</button><button data-f="chat">Chat</button><button data-f="gift">Gifts</button></div><div id="feed" tabindex="0" aria-label="Chat and gifts"></div></div>
+<div class="panel"><h2 id="feed-title">Chat and gifts</h2><div class="row" id="filter" style="margin:0 0 8px"><button data-f="all">All</button><button data-f="chat">Chat</button><button data-f="gift">Gifts</button></div><div id="feed" tabindex="0" aria-label="Chat and gifts"></div></div>
 <div class="panel"><h2>On-screen notice</h2><input id="notice" maxlength="80" aria-label="Notice text" style="width:100%"><div class="row"><button id="notice-toggle"></button></div></div>
 <div class="panel"><h2>Show on stream</h2><div id="shows"></div></div>
 <div class="panel"><h2>Stream timer <output id="timer"></output></h2><div class="row"><button id="timer-toggle"></button><button id="timer-reset">Reset</button></div><div class="row"><button id="new">Start a new stream</button></div></div>
@@ -43,7 +43,7 @@ const $ = id => document.getElementById(id), key = new URLSearchParams(location.
 const el = (tag, text = "", cls = "") => Object.assign(document.createElement(tag), {textContent: text, className: cls});
 const clock = s => [s / 3600, s / 60 % 60, s % 60].map(n => String(Math.floor(n)).padStart(2, "0")).join(":");
 let s = null, filter = "all", feedKey = "", actionKey = "", misses = 0, timer;
-const SHOWS = {icon: "Icon", name: "Name", gift_strip: "Gift effects", socials: "Socials", viewers: "Viewers", likes: "Likes", followers: "New followers", timer: "Stream time", goal: "Goal bar", alerts: "Alerts", reward_list: "Reward list"};
+const SHOWS = {icon: "Icon", name: "Name", gift_strip: "Gift effects", socials: "Socials", viewers: "Viewers", likes: "Likes", followers: "New followers", subs: "New subs", bits: "Bits", timer: "Stream time", goal: "Goal bar", alerts: "Alerts", reward_list: "Reward list"};
 $("icon").src = "/icon.png?key=" + encodeURIComponent(key);
 function toast(text) { $("toast").textContent = text; $("toast").hidden = false; clearTimeout(timer); timer = setTimeout(() => $("toast").hidden = true, 4000); }
 async function press(name, body = {}) {
@@ -67,11 +67,11 @@ function draw() {
   const root = document.documentElement.style; for (const [name, value] of Object.entries(s.colors)) root.setProperty("--" + name, value);
   root.colorScheme = s.colors.scheme; document.querySelector("meta[name=theme-color]").content = s.colors.ink;
   $("limit").hidden = s.kind !== "seven"; $("alive").textContent = `${s.alive ?? "–"} alive, ${s.max_alive} at most`;
-  $("name").textContent = s.name || "Stream HQ Lite"; $("link").textContent = !s.connected ? "TikFinity is closed" : s.live ? "TikTok is live" : "TikFinity connected"; $("link").classList.toggle("ok", s.connected);
+  $("name").textContent = s.name || "Stream HQ Lite"; $("link").textContent = s.links.map(l => l.platform === "tiktok" && !l.ok ? "TikFinity is closed" : l.text).join(" · "); $("link").classList.toggle("ok", s.links.every(l => l.ok));
   const ids = s.profiles.map(p => p.id + p.name).join();
   if ($("profiles").dataset.ids !== ids) { $("profiles").dataset.ids = ids; $("profiles").replaceChildren(...s.profiles.map(p => { const b = el("button", p.name); b.dataset.id = p.id; b.onclick = () => press("profile", {id: p.id}); return b; })); }
   for (const b of $("profiles").children) { b.classList.toggle("on", b.dataset.id === s.profile); b.setAttribute("aria-pressed", b.dataset.id === s.profile); }
-  $("stats").replaceChildren(...[["viewers", "Viewers"], ["likes", "Likes"], ["coins", "Coins"], ["followers", "New followers"], ["shares", "Shares"], ["gifts", "Gifts"]].map(([k, t]) => { const d = el("div"); d.append(el("b", s.stats[k].toLocaleString()), el("span", t)); return d; }));
+  $("stats").replaceChildren(...[["viewers", "Viewers"], ["likes", "Likes"], ["coins", "Coins"], ["followers", s.links.every(l => l.platform === "youtube") ? "New subscribers" : "New followers"], ["shares", "Shares"], ["gifts", "Gifts"], ["subs", "Subs"], ["bits", "Bits"], ["superchats", "Super Chats"]].filter(([k]) => k in s.stats).map(([k, t]) => { const d = el("div"); d.append(el("b", s.stats[k].toLocaleString()), el("span", t)); return d; }));
   $("game").hidden = !game; $("status").textContent = s.game.text; $("status").className = "status " + s.game.state;
   $("rewards").textContent = s.rewards_on ? "Turn rewards off" : "Turn rewards on"; $("rewards").classList.toggle("main", !s.rewards_on);
   $("hazards").textContent = (s.hazards_paused ? "Resume " : "Pause ") + (s.kind === "seven" ? "zombies" : "chaos"); $("hazards").classList.toggle("on", s.hazards_paused);
@@ -80,10 +80,11 @@ function draw() {
   const can = JSON.stringify(s.actions); if (can !== actionKey) { actionKey = can; $("action").replaceChildren(...Object.entries(s.actions).map(([v, t]) => Object.assign(el("option", t), {value: v}))); }
   for (const b of $("filter").children) b.classList.toggle("on", b.dataset.f === filter);
   const shown = s.events.filter(e => filter === "all" || (filter === "chat" ? e.kind === "chat" : ["gift", "reward"].includes(e.kind))), last = filter + (shown.at(-1)?.id ?? "") + shown.length;
-  if (last !== feedKey) { feedKey = last; const top = $("feed").scrollTop; $("feed").replaceChildren(...shown.reverse().map(e => { const p = el("p", "", e.kind); if (e.who) p.append(el("b", e.who)); p.append(e.text); return p; })); if (!shown.length) $("feed").append(el("p", "Nothing yet.", "system")); $("feed").scrollTop = top; }
+  if (last !== feedKey) { feedKey = last; const top = $("feed").scrollTop; $("feed").replaceChildren(...shown.reverse().map(e => { const p = el("p", "", e.kind); if (e.tag) p.append(el("i", e.tag, "tag")); if (e.who) p.append(el("b", e.who)); p.append(e.text); return p; })); if (!shown.length) $("feed").append(el("p", "Nothing yet.", "system")); $("feed").scrollTop = top; }
   if (document.activeElement !== $("notice")) $("notice").value = s.notice.text;
   $("notice-toggle").textContent = s.notice.on ? "Hide notice" : "Show notice"; $("notice-toggle").classList.toggle("on", s.notice.on);
-  for (const b of $("shows").children) { const on = s.show[b.dataset.what]; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.hidden = b.dataset.what === "reward_list" && !game; }
+  const tiktok = s.links.some(l => l.platform === "tiktok"); $("feed-title").textContent = tiktok ? "Chat and gifts" : "Chat and events"; $("filter").lastElementChild.textContent = tiktok ? "Gifts" : "Events"; document.querySelector("[data-what=gift_strip]").textContent = tiktok ? "Gift effects" : "What viewers can do";
+  for (const b of $("shows").children) { const on = s.show[b.dataset.what]; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.hidden = b.dataset.what === "reward_list" && !game || s.available.hidden_shows.includes(b.dataset.what); }
   $("timer").textContent = clock(s.elapsed); $("timer-toggle").textContent = s.timer ? "Pause" : "Start";
 }
 async function load() {

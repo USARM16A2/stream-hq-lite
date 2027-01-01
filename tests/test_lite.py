@@ -431,7 +431,7 @@ class AddOns(Base):
 class Profiles(Base):
     def test_add_switch_rename_remove(self):
         self.e.act("profile_add", dict(name="Modded", kind="seven")); name = self.e.settings["profile"]
-        self.assertEqual(len(self.e.rules()), len(self.e.settings["rules"]))
+        self.assertEqual(len(self.e.shown_rules()), len(self.e.settings["rules"]))
         self.e.act("rules", dict(rows=[])); self.assertTrue(self.e.settings["rules"])
         self.e.update_settings({"overlay": {name: {"likes": False}}}); self.assertTrue(self.e.settings["overlay"]["general"]["likes"])
         for bad in (dict(name="modded", kind="general"), dict(name=" ", kind="general"), dict(name="x", kind="what"), dict(name="x", kind="addon:none")):
