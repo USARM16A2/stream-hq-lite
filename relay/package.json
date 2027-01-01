@@ -1,0 +1,13 @@
+{
+  "name": "stream-hq-lite-reports",
+  "private": true,
+  "type": "module",
+  "scripts": {"deploy": "wrangler deploy", "test": "node test.mjs"},
+  "devDependencies": {"wrangler": "^4.177.0"},
+  "cloudflare": {
+    "bindings": {
+      "DISCORD_WEBHOOK": {"description": "The webhook address of the private Discord channel that gets the reports. Discord: channel settings, Integrations, Webhooks, Copy Webhook URL."},
+      "LIMITS": {"description": "Counts reports, so nobody can flood the channel. Leave it as it is."}
+    }
+  }
+}
