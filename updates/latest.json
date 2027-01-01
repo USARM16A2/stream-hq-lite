@@ -1,11 +1,9 @@
 {
- "version": "1.9.6",
- "file": "Stream-HQ-Lite-update-1.9.6.zip",
- "sha256": "f2aea43fa925f1ed29c96039fa4f6662e773671206691e80736c398421edddec",
+ "version": "1.9.7",
+ "file": "Stream-HQ-Lite-update-1.9.7.zip",
+ "sha256": "cf5fe622304bbef13b702cbb3f1285926d6ef7a5becee683ceb9fb7def7c7798",
  "notes": [
-  "Actions tab, Gift icons: the app now gets TikTok's gift pictures by itself, over 1,300 of them",
-  "Actions tab, Gifts and follows: pick a gift by name from the full list, with its picture",
-  "Setup tab, problem report: the button opens the Discord program itself, or your default browser without it",
-  "Links in the app: they open in your default browser instead of always in Edge"
+  "Setup tab, problem report: read it, press Send report, and it arrives by itself. No Discord needed",
+  "Connections: an old, expired certificate left on a PC no longer gets in the way"
  ]
 }
