@@ -251,7 +251,7 @@ public static class PlusFriends
         // The name shows on the host's screen.
         if (alive != null && PlusOptions.On("names"))
             PlusNameLabel.Attach(alive, viewer.Length > 0 ? viewer + " (" + guest.Name + ")" : guest.Name + "'s viewer");
-        return "OK Spawned " + className;
+        return "OK Spawned " + className + " " + creature.entityId; // the number lets their game show the name too
     }
 
     private static string WorldEvent(World world, Guest guest, Rules rules, string verb)

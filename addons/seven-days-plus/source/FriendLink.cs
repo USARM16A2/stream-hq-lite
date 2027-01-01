@@ -26,6 +26,9 @@ public static class FriendLink
     // Called on the game's thread, only after the host said yes. Left empty, those rewards are refused.
     public static Func<string[], string> OwnEffect;
 
+    // Shows a viewer's name above a creature on this PC's screen. The host's game shows it on the host's screen only.
+    public static Action<EntityAlive, string> OwnName;
+
     public static void Install()
     {
         if (!string.Equals(GameUtils.GetLaunchArgument("WebDashboardEnabled"), "true", StringComparison.OrdinalIgnoreCase)
@@ -75,6 +78,100 @@ public sealed class FriendLinkWorker : MonoBehaviour
     private float greeted = -100f;
     private string greeting = "";
 
+    // Names for your viewers' creatures. Used on the game's thread only.
+    private sealed class Sent
+    {
+        public int Id = -1;        // the creature, once known
+        public string ClassName;
+        public string Viewer;
+        public float Until;        // stop looking for it then
+        public HashSet<int> Before; // the creatures of this kind that were there already
+        public EntityAlive Shown;
+    }
+
+    private readonly List<Sent> sent = new List<Sent>();
+    private float nextNames;
+
+    private static HashSet<int> OfKind(string className)
+    {
+        var found = new HashSet<int>();
+        foreach (Entity entity in GameManager.Instance.World.Entities.list)
+            if (IsKind(entity, className))
+                found.Add(entity.entityId);
+        return found;
+    }
+
+    private static bool IsKind(Entity entity, string className)
+    {
+        return entity is EntityAlive && EntityClass.list.ContainsKey(entity.entityClass) && EntityClass.list[entity.entityClass].entityClassName == className;
+    }
+
+    // The creature reaches this PC a moment after the host's answer. It can also leave your area and come back later.
+    private void ShowNames()
+    {
+        float now = Time.realtimeSinceStartup;
+        if (sent.Count == 0 || now < nextNames)
+            return;
+        nextNames = now + 0.25f;
+        World world = GameManager.Instance.World;
+        for (int i = 0; i < sent.Count; i++)
+        {
+            Sent one = sent[i];
+            if (one.Id < 0) // the host's mod didn't say which one it was: the first new one of that kind
+                foreach (Entity entity in world.Entities.list)
+                    if (IsKind(entity, one.ClassName) && !one.Before.Contains(entity.entityId) && (one.Id < 0 || entity.entityId < one.Id)
+                        && !sent.Exists(delegate (Sent other) { return other.Id == entity.entityId; }))
+                        one.Id = entity.entityId;
+            Entity creature;
+            if (one.Id >= 0 && world.Entities.dict.TryGetValue(one.Id, out creature) && creature is EntityAlive)
+            {
+                if (creature.IsDead())
+                    one.Until = 0f;
+                else if (!ReferenceEquals(one.Shown, creature))
+                {
+                    one.Shown = (EntityAlive)creature;
+                    one.Until = float.MaxValue;
+                    FriendLink.OwnName(one.Shown, one.Viewer);
+                }
+            }
+        }
+        sent.RemoveAll(delegate (Sent one) { return now > one.Until; });
+        if (sent.Count > 300)
+            sent.RemoveRange(0, sent.Count - 300);
+    }
+
+    private string Spawn(string className, string code)
+    {
+        string viewer = Viewer(code);
+        HashSet<int> before = null;
+        if (viewer.Length > 0 && FriendLink.OwnName != null)
+            OnGame(delegate { before = OfKind(className); return ""; });
+        string reply = Ask("spawn " + className + (code.Length > 0 ? " " + code : ""));
+        if (before != null && reply != null && reply.StartsWith("OK", StringComparison.Ordinal))
+            OnGame(delegate
+            {
+                var one = new Sent { ClassName = className, Viewer = viewer, Before = before, Until = Time.realtimeSinceStartup + 10f };
+                var number = Regex.Match(reply, @" (\d{1,9})\z");
+                if (number.Success)
+                    one.Id = int.Parse(number.Groups[1].Value, CultureInfo.InvariantCulture);
+                sent.Add(one);
+                return "";
+            });
+        return Said(reply);
+    }
+
+    private static string Viewer(string code)
+    {
+        try
+        {
+            string padded = code.Replace('-', '+').Replace('_', '/');
+            padded += new string('=', (4 - padded.Length % 4) % 4);
+            string name = Regex.Replace(Encoding.UTF8.GetString(Convert.FromBase64String(padded)).TrimEnd('\uFFFD'), @"[\p{C}\s]+", " ").Trim();
+            return name.Length > 32 ? name.Substring(0, 32) : name;
+        }
+        catch (FormatException) { return ""; } // "-" = no name
+    }
+
     private static bool InFriendsWorld()
     {
         return SingletonMonoBehaviour<ConnectionManager>.Instance != null && SingletonMonoBehaviour<ConnectionManager>.Instance.IsClient
@@ -88,6 +185,17 @@ public sealed class FriendLinkWorker : MonoBehaviour
             Listen();
         else if (!joined && listener != null)
             Close();
+        if (!joined)
+            sent.Clear();
+        else
+        {
+            try { ShowNames(); }
+            catch (Exception error)
+            {
+                sent.Clear();
+                Debug.Log("[Stream HQ] Viewers' names: " + error.Message);
+            }
+        }
         for (int i = 0; i < 20; i++)
         {
             Job job;
@@ -263,7 +371,7 @@ public sealed class FriendLinkWorker : MonoBehaviour
         if (verb == "spawnentity" && words.Length >= 3)
             return Said(Ask("spawn " + words[2]));
         if (verb == "hqplus" && words.Length >= 3 && words[1].ToLowerInvariant() == "spawn")
-            return Said(Ask("spawn " + words[2] + (words.Length > 3 ? " " + ShortName(words[3]) : "")));
+            return Spawn(words[2], words.Length > 3 ? ShortName(words[3]) : "");
         if (verb == "kill" && words.Length == 2)
             return Said(Ask("kill " + words[1]));
         if (verb == "spawnairdrop")

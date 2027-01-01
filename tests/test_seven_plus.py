@@ -160,8 +160,15 @@ class Plus(Base):
         for path in SOURCE.rglob("*"):
             if path.is_file():
                 data = path.read_bytes().lower()
-                for word in ("a777", "avarice", "hollow", "dsd", "usarm"):
+                for word in ("a777", "avarice", "hollow", "dsd", "mcbeth", "usarm"):
                     self.assertNotIn(word.encode(), data, path); self.assertNotIn(word.encode("utf-16-le"), data, path)
+
+
+    def test_lite_needs_nobody_elses_mods(self):
+        for path in (Path(engine.__file__).parent).rglob("*"):
+            if path.suffix in (".py", ".js", ".html", ".json"):
+                text = path.read_text(encoding="utf-8").lower()
+                for word in ("hollow", "dsd_", "mcbeth", "a777"): self.assertNotIn(word, text, path)
 
 
 del Base

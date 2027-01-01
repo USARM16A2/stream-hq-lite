@@ -20,6 +20,12 @@ public sealed class StreamHqSevenDaysPlus : IModApi
         try
         {
             FriendLink.OwnEffect = ConsoleCmdStreamHqPlus.OnYourself;
+            FriendLink.OwnName = delegate (EntityAlive creature, string viewer)
+            {
+                PlusKillCredit.Register(creature, viewer);
+                if (PlusOptions.On("names"))
+                    PlusNameLabel.Attach(creature, viewer);
+            };
             FriendLink.Install();
         }
         catch (Exception error) { Debug.LogError("[Stream HQ Plus] Friend link unavailable: " + error.Message); }

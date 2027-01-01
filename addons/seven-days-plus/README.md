@@ -29,11 +29,11 @@ its basic rewards keep working until you remove the profile in Edit profiles.
 
 ## Friends' rewards in your world
 Needs a Stream HQ Lite with **Friends in my world** on the Live tab, and a world you host and play in yourself.
-1. You and your friend both add this add-on and install its game mod. Play the same game version and mod pack.
+1. You and your friend both add this add-on and install its game mod. Play the same game version. If you use other mods, match those too. None are needed.
 2. On your Live tab, under **Friends in my world**, switch it on. Your own rewards can stay off.
 3. Your friend joins your world and turns rewards on in their own Stream HQ Lite. Their name shows up on your Live tab. Press **Allow**.
 
-Your friend's app decides what a gift does, and it lands on them. You set how many of their zombies can be alive (25 to start with),
+Your friend's app decides what a gift does, and it lands on them. The viewer's name shows above each creature on both your screens. You set how many of their zombies can be alive (25 to start with),
 how many can come in a minute (30), which kinds are allowed, and creatures they can't send. **Zombies at once** counts everyone's
 together. What doesn't fit waits in your friend's app. Zombies also wait while they're inside a land claim or at a trader. Wandering hordes are off to
 start with, because the game decides how big they are. Hordes and air drops are only held to the limit for each minute.
