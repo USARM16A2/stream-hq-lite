@@ -545,6 +545,19 @@ class Profiles(Base):
 
 
 class Style(Base):
+    def test_steady_overlay(self):
+        import main
+        page = "<!doctype html><html><body><img src='logo.png'><script>new Image().src=\"icon.png\"; 'mylogo.png'</script>/overlay/state</body></html>"
+        first = main.steady(page, self.e.folder)
+        self.assertEqual(first.count("?v=app"), 2); self.assertIn("mylogo.png'", first); self.assertIn("MutationObserver", first); self.assertTrue(first.startswith("<!doctype html>"))
+        before = self.e.look.revision; store.set_icon(self.e.folder, b"\x89PNG\r\n\x1a\n1")
+        self.assertNotEqual(self.e.look.revision, before); self.assertNotIn("?v=app", main.steady(page, self.e.folder))
+
+    def test_first_steps(self):
+        self.assertFalse(self.e.settings["first_steps"]["hidden"]); self.e.act("test_alert", {"kind": "follow"}); self.assertTrue(self.e.settings["first_steps"]["tested"])
+        old = dict(self.e.settings); old.pop("first_steps"); store.write_json(self.e.folder / "settings.json", old)
+        self.assertTrue(engine.Engine(self.e.folder).settings["first_steps"]["hidden"])
+
     def test_every_template_can_be_read(self):
         self.assertEqual(len({t["id"] for t in colors.TEMPLATES}), len(colors.TEMPLATES))
         for t in colors.TEMPLATES:

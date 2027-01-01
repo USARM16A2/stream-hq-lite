@@ -16,7 +16,7 @@ First start
    TikTok: open TikFinity Desktop. The top right of the app turns to "TikFinity connected".
    Twitch: press Connect Twitch in the Setup tab and approve it. No other program is needed.
    YouTube: the Setup tab has the steps. It needs Streamer.bot, a free program.
-5. Open the Setup tab for the overlay.
+5. Follow "First steps" on the Live tab. The list goes away when you're done.
 6. Playing a game that has an add-on? Get it at https://github.com/USARM16A2/stream-hq-lite/tree/main/addons and add the zip
    in Setup under "Games and add-ons". Games you don't add never show up in the app.
 
@@ -26,11 +26,11 @@ Profiles
 - Setup has ready packages, such as "Just chatting". Adding one makes a new profile.
 - "Save this profile as a package" makes a file others can add. Your key, passwords and viewers are left out.
 
-Gifts, Likes and Commands tabs
+Actions tab: gifts, likes and commands
 - Gifts: what each gift, coin amount, follow or share does. Likes: what happens at a number of likes.
-- Gift icons: press Add gift icons in the Gifts tab and choose a zip of gift pictures named after the gifts. The app
+- Gift icons: press Add gift icons under Gift icons and choose a zip of gift pictures named after the gifts. The app
   comes without pictures. A missing one is fetched from TikTok when someone sends that gift.
-- Gift effects: tick it in the Gifts tab to show each gift, its icon and what it does on stream.
+- Gift effects: tick it under Show effects on stream to show each gift, its icon and what it does on stream.
 - Commands: words viewers type in chat, such as !hello. Set how long everyone and each viewer has to wait.
 - Each can start a game reward or show a message on stream. Game rewards only run while rewards are on.
 - Viewer points are optional. Viewers earn them and pay with them for commands.
@@ -42,9 +42,9 @@ Phone control
 Your overlay
 - Copy the link that matches your program. TikTok LIVE Studio refuses the plain link, so it has its own.
   Keep Stream HQ Lite open while you add it.
-- In the Style tab, set your name, TikTok username and logo, and pick a color template or make your own colors.
-- In the Overlay tab, add your socials. They take turns in your logo's place, and then the logo comes back.
-- In the Overlay tab, tick what shows on stream: viewers, likes, stream time and more. It changes right away.
+- In the Overlay tab, under Name and logo, set your name, TikTok username and logo. Under Colors, pick a template or make your own.
+- In the Overlay tab, under Socials, add your socials. They take turns in your logo's place, and then the logo comes back.
+- In the Overlay tab, under Show on stream, tick what viewers see: viewers, likes, stream time and more. It changes right away.
   Each profile remembers its own choices.
 - To change how it looks, use "Change the look with an AI assistant" in the same tab: type what you want, copy the prompt
   into ChatGPT, paste the answer back, check the preview, then press Put on stream. Your design is saved in the list,

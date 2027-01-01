@@ -110,6 +110,8 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/gifts" and self.headers.get("X-Stream-HQ") == "1":
             self.reply(200, self.engine.gifts.catalog())
         elif path == "/overlay":
+            if "draft=1" not in self.path:
+                self.engine.step("overlay")
             page = steady(self.engine.look.page(draft="draft=1" in self.path), self.engine.folder)
             self.reply(200, (page + strip() + RELOAD % json.dumps(self.engine.look.revision)).encode(), "text/html", OVERLAY_POLICY)
         elif path == "/overlay/code":

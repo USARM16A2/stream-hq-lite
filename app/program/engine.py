@@ -116,6 +116,8 @@ class Engine:
             settings["colors"] = dict(second="", face=colors.FACE, text=colors.TEXT)
         if before and "profiles" not in before:  # from before profiles, when 7 Days to Die was always there
             settings["profiles"].append(dict(store.SEVEN))
+        if before and "first_steps" not in before:  # they found their way before the list existed
+            settings["first_steps"]["hidden"] = True
         self.settings = store.merge(settings, before)
         saved = store.read_json(self.folder / "session.json") or {}
         self.session = store.merge(new_session(), saved.get("session"))
@@ -989,6 +991,13 @@ class Engine:
             self.game_status = dict(state="waiting", text="Connecting to the game.") if on else dict(state="off", text="Rewards are off.")
             self.log("system", "Rewards turned on." if on else "Rewards turned off. Anything waiting is kept.")
 
+    def step(self, name):
+        """Ticks off one of the first steps on the Live tab."""
+        with self.lock:
+            if not self.settings["first_steps"][name]:
+                self.settings["first_steps"][name] = True
+                self.save_settings()
+
     def act(self, name, body):
         with self.lock:
             if name == "rewards":
@@ -1023,6 +1032,7 @@ class Engine:
                 self.enqueue(action, amount, "You", test=True)
             elif name == "rules":
                 self.set_rules(body.get("rows"))
+                self.step("actions")
             elif name == "commands":
                 self.set_commands(body.get("rows"))
             elif name == "command_test":
@@ -1091,6 +1101,7 @@ class Engine:
             elif name == "test_alert":
                 kind = body.get("kind") if body.get("kind") in platforms.ALERTS else "gift"
                 count = {"bits": 500, "raid": 25, "jewels": 100}.get(kind, 5)
+                self.step("tested")
                 self.alert(kind, test=True, name="Test Viewer", gift="Rose", count=count, coins=count, amount="$5.00")
             else:
                 raise ValueError("Unknown button.")

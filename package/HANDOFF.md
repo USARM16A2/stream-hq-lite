@@ -66,7 +66,7 @@ Settings, session and `log.txt` are in `%LOCALAPPDATA%\Stream HQ Lite`. Run the 
 - Add-ons are in `addons\<id>` in the settings folder. Their code only runs while their profile's rewards are on.
 
 ## Gifts, likes and commands
-- Gifts and Likes tabs show the same rule list, split by trigger. In the 7 Days to Die profile, message rows are kept in `profile_rules.seven`, because older versions would refuse them in `rules`.
+- Gifts and Likes in the Actions tab show the same rule list, split by trigger. In the 7 Days to Die profile, message rows are kept in `profile_rules.seven`, because older versions would refuse them in `rules`.
 - Commands are in `settings.commands`. An empty `profile` means everywhere. A row for one viewer wins over the same word for everyone.
 - Waiting times and points only count when the command was carried out. Points are in `points.json`.
 - The app can't write in TikTok chat.
@@ -89,6 +89,14 @@ Settings, session and `log.txt` are in `%LOCALAPPDATA%\Stream HQ Lite`. Run the 
 
 ## Overlay link for LIVE Studio
 - LIVE Studio (1.42.4, read from its code) only accepts a link with a dot followed by 2 to 6 letters, so `x=a.html` is added at the end. The server ignores it. LIVE Studio then requests the page, so the app must be running.
+
+## Tabs with a menu
+- Actions, Overlay and Setup show one page at a time. `MENUS` in `app.js` lists the pages, and each one is a `.page` with the id `page-...` in `index.html`. `goTo("link")` opens one from anywhere.
+- First steps on the Live tab: `STEPS` in `app.js`, ticked off in `settings.first_steps`. People from before 1.9.4 don't see the list.
+
+## Steady overlays
+- `web/steady.js` is put in every overlay page, own designs too. A counter that a design builds again and again keeps its animation where it was, so it doesn't pulse. `overlay.html` itself keeps its counters on the page and only changes their text.
+- The logo gets an address that changes with the picture (`store.picture_stamp`), so the browser can keep it.
 
 ## Overlay looks
 - What shows is saved per profile in `settings.overlay[id]`, and the design in `settings.looks[id]` (empty is the original, `@name` a built-in one).

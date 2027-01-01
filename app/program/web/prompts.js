@@ -57,13 +57,13 @@ How we'll do it
 2. Show me a list of everything it does: each game, each gift and what it triggers, every follow, share, like or coin rule, every counter or picture it shows, and every button I use. For each one, say where it goes:
    - Counting gifts, viewers, likes, top gifters, alerts, goals and stream time: Stream HQ Lite already does this, so it isn't moved.
    - A game it controls: becomes one add-on for that game, which gets its own profile.
-   - Which gift or like count triggers what: becomes that profile's list in the Gifts and Likes tabs.
-   - Chat commands and viewer points: become rows in the Commands tab, with their points and waiting times.
+   - Which gift or like count triggers what: becomes that profile's list in the Actions tab, under Gifts and Likes.
+   - Chat commands and viewer points: become rows in the Actions tab, under Chat commands, with their points and waiting times.
    - The way it looks: becomes a change to the overlay page.
    - Anything that doesn't fit: say so plainly and give me a choice. Don't drop it quietly.
    Wait for my OK on that list.
 3. Build the add-on for the game I play most. Reuse the tracker's own working code for talking to that game, and leave out its TikTok part. Follow the add-on guide below exactly. Give it to me as one zip I can download, with addon.json and addon.py at the top.
-4. Give me the lists to fill in on the Gifts, Likes and Commands tabs, as tables with the same columns: When, Which, What happens, Amount, and for commands also points and waiting times. Copy the values from my tracker, don't invent new ones.
+4. Give me the lists to fill in in the Actions tab, under Gifts, Likes and Chat commands, as tables with the same columns: When, Which, What happens, Amount, and for commands also points and waiting times. Copy the values from my tracker, don't invent new ones.
 5. Give me a short test with no real gifts: install the zip in Setup > Games and add-ons, turn rewards on, and use Try a reward for each reward once, in a save I don't mind losing.
 6. Only when that game works, go on to the next one.
 7. For the look, tell me what to type into the design prompts in this app, so the tracker's style carries over and matches the rest of the overlay.

@@ -12,9 +12,9 @@ A lightweight Windows control panel for streamers on TikTok, Twitch and YouTube.
 
 - **One window** for chat, viewers and everything viewers do: gifts, subs, Bits, Super Chats, raids, follows, likes.
 - **One overlay** for OBS or TikTok LIVE Studio, with a link for each: viewers, likes, stream time, goal bar, alerts and an on-screen notice. Each can be switched on or off while live, and the look can be changed with an AI assistant.
-- **Gifts, Likes and Commands tabs:** each gift, sub, Bits amount, raid, channel point reward, Super Chat, like count, follow or chat command can show a message on stream or start a game reward. Viewer points are optional.
+- **Actions tab:** each gift, sub, Bits amount, raid, channel point reward, Super Chat, like count, follow or chat command can show a message on stream or start a game reward. Viewer points are optional.
 - **Gift effects strip:** shows viewers each gift with its icon and what it does, straight from your list. Gift pictures aren't included; add your own pack, or let the app fetch them as gifts arrive.
-- **Your style without an AI:** a Style tab with your name, your logo and ready color templates, or your own four colors.
+- **Your style without an AI:** the Overlay tab has your name, your logo and ready color templates, or your own four colors.
 - **Waiting list:** set how many rewards can wait. Waiting rewards are kept when the stream ends.
 - **Saved for later:** put waiting rewards aside and send them when you want. Ones that fail, or don't fit in the waiting list, land there too.
 - **Your own designs:** keep several overlay designs and use a different one in each profile. Socials can take turns with your icon.

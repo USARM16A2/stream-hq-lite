@@ -82,6 +82,7 @@ def default_settings():
         ],
         "designs": {}, "looks": {}, "designs_moved": False,  # own overlay designs, and which profile uses which
         "welcomed": not brand.get("generic", False),
+        "first_steps": {"live": False, "overlay": False, "tested": False, "actions": False, "hidden": False},  # the list on the Live tab
         "prompts": [],  # the user's own saved prompts
         "profile_rules": {},  # rewards of every profile except 7 Days to Die, which uses "rules" below
         # Rows for Twitch and YouTube, for every profile. Apart from the others, because versions before 1.9 refuse them.

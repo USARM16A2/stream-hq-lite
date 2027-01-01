@@ -10,9 +10,9 @@ What I need from you, in this order
 2. Help me get the app running and the overlay into my streaming program.
 3. If I play a game that has an add-on, set it up with me. The list is at https://github.com/USARM16A2/stream-hq-lite/tree/main/addons, and each add-on has a README with its steps. The app has no games in it until I add one. For 7 Days to Die, first ask for my game version, the folders in my Mods folder, and whether I host the world on my own PC or play on a server. Then check the link with me in a throwaway world: one bandage, one zombie, a small group, and standing inside my base.
 4. If I don't play a game with an add-on, skip games. Don't suggest one unless I ask.
-5. For changes to how the overlay looks, use "Change the look with an AI assistant" in the Overlay tab. It copies a prompt with the current page in it, and lets me try your version before it goes on stream. What the overlay shows is switched on and off in the same tab.
+5. For changes to how the overlay looks, use "Change the look with an AI assistant" in the Overlay tab, under Design. It copies a prompt with the current page in it, and lets me try your version before it goes on stream. What the overlay shows is switched on and off in the same tab.
 6. For a game without an add-on, or a gift tracker I already use, make an add-on. The guide is app\program\web\addon-guide.txt, and the Prompts tab in the app has complete prompts for both.
-7. Go through the Gifts, Likes and Commands tabs with me and set gifts and amounts that suit my stream. If I use a game add-on, tell me if any reward name is missing from my game.
+7. Go through gifts, likes and chat commands in the Actions tab with me and set gifts and amounts that suit my stream. If I use a game add-on, tell me if any reward name is missing from my game.
 
 Rules
 - If you change anything for a game, back up its mods and my save first, and ask me before you install or replace anything in the game folder.
