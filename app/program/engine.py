@@ -127,6 +127,11 @@ class Engine:
             except OSError:
                 pass
         self.queue = [{"profile": "seven"} | q for q in saved.get("queue", []) if isinstance(q, dict) and q.get("action")]
+        # Rewards to send later. In a file of its own, so an older version can't send them or lose them.
+        self.saved = [{"why": "", "maybe": False} | q for q in (store.read_json(self.folder / "saved.json") or {}).get("rewards", []) if isinstance(q, dict) and {"id", "action", "amount", "sender", "profile"} <= set(q)]
+        kept = {q["id"] for q in self.saved}
+        self.queue = [q for q in self.queue if q.get("id") not in kept]  # the PC stopped in the middle of a move
+        self.saved_written, self.sending = list(self.saved), None  # sending: the reward that is on its way to the game
         for row in self.settings["profiles"]:
             self.settings["overlay"][row["id"]] = store.overlay_choices() | self.settings["overlay"].get(row["id"], {})
         if self.settings["profile"] not in [row["id"] for row in self.settings["profiles"]]:
@@ -168,11 +173,20 @@ class Engine:
     def save_session(self):
         with self.lock:
             self.dirty = False
+            had = {q["id"] for q in self.saved_written}
+            if any(q["id"] not in had for q in self.saved):  # written before it leaves the waiting list, so it's never in neither
+                self.save_saved()
             store.write_json(self.folder / "session.json", dict(
                 session=self.session, queue=self.queue, known_followers=sorted(self.known_followers)[-50000:],
                 timer=self.timer))
             if self.wallets:
                 store.write_json(self.folder / "points.json", self.wallets)
+            if self.saved != self.saved_written:
+                self.save_saved()
+
+    def save_saved(self):
+        store.write_json(self.folder / "saved.json", dict(rewards=self.saved))
+        self.saved_written = list(self.saved)
 
     def log(self, kind, text, who="", safe=None, platform=""):
         with self.lock:
@@ -308,6 +322,7 @@ class Engine:
         self.settings["looks"].pop(identity, None)
         self.settings["commands"] = [c for c in self.settings["commands"] if c["profile"] != identity]
         self.queue = [q for q in self.queue if q["profile"] != identity]
+        self.saved = [q for q in self.saved if q["profile"] != identity]
         self.save_settings()
 
     # ---------- platforms ----------
@@ -696,7 +711,8 @@ class Engine:
 
     # ---------- rewards ----------
     def enqueue(self, action, amount, sender, test=False):
-        if not test and not self.rewards_on:
+        off = not test and not self.rewards_on
+        if off and (not self.settings["game"]["save_when_off"] or sender == "Test Viewer"):
             return False
         kind = self.kind()
         if amount < 1 or kind is None:
@@ -705,18 +721,59 @@ class Engine:
             self.log("problem", f"{kind.label(action)} from {sender} was skipped: the add-on it needs is missing.",
                      safe=f"{kind.label(action)} was skipped: the add-on it needs is missing.")
             return False
+        item = dict(id=uuid.uuid4().hex[:8], action=action, amount=min(amount, kind.limit(action)), sender=sender, profile=self.settings["profile"])
+        if off:
+            return self.keep(item, "came in while rewards were off")
         if len(self.waiting()) >= self.settings["game"]["max_waiting"]:
-            self.log("problem", f"The waiting list is full, so {sender}'s reward was skipped.",
-                     safe="The waiting list is full, so a reward was skipped.")
-            return False
-        self.queue.append(dict(id=uuid.uuid4().hex[:8], action=action, amount=min(amount, kind.limit(action)), sender=sender,
-                               profile=self.settings["profile"]))
+            if test:
+                raise ValueError("The waiting list is full.")
+            kept = self.keep(item, "the waiting list was full")
+            if kept:
+                self.log("problem", f"The waiting list is full, so {sender}'s reward is in Saved for later.", safe="The waiting list is full, so a reward was saved for later.")
+            return kept
+        self.queue.append(item)
         self.dirty = True
         return True
 
     def waiting(self):
         """What is waiting for this profile. Other profiles' rewards stay until it's their turn again."""
         return [q for q in self.queue if q["profile"] == self.settings["profile"]]
+
+    # ---------- saved for later: sent only when the user says so ----------
+    def keep(self, item, why="", maybe=False):
+        """maybe: the game may have done it already."""
+        if len(self.saved) >= 5000:
+            self.log("problem", f"Saved for later is full, so {item['sender']}'s reward was skipped.", safe="Saved for later is full, so a reward was skipped.")
+            return False
+        self.saved = self.saved + [item | dict(why=why, maybe=maybe)]
+        self.dirty = True
+        return True
+
+    def saved_here(self):
+        return [q for q in self.saved if q["profile"] == self.settings["profile"]]
+
+    def act_saved(self, do, identity):
+        """One reward, or all of this profile's when there is no id."""
+        if do == "keep":
+            items = [q for q in self.waiting() if q is not self.sending and identity in (None, q["id"])]
+            items = items[:max(0, 5000 - len(self.saved))]
+            self.queue = [q for q in self.queue if not any(q is x for x in items)]
+            for item in items:
+                self.keep(item)
+            self.log("system", f"Saved {len(items):,} for later." if items else "Nothing could be saved for later right now.")
+            return
+        items = [q for q in self.saved_here() if identity in (None, q["id"])]
+        if do == "send":
+            room = self.settings["game"]["max_waiting"] - len(self.waiting())
+            if items and room < 1:
+                raise ValueError("The waiting list is full. Try again when some have been delivered.")
+            left, items = len(items) - room, items[:room]
+            self.queue += [{k: v for k, v in q.items() if k not in ("why", "maybe")} for q in items]
+            self.log("system", f"Moved {len(items):,} from Saved for later to Waiting." + (f" {left:,} didn't fit and are still saved." if left > 0 else ""))
+        else:
+            self.log("system", f"Deleted {len(items):,} from Saved for later.")
+        gone = {q["id"] for q in items}
+        self.saved = [q for q in self.saved if q["id"] not in gone]
 
     def next_item(self, kind, now, held_until, next_wave):
         """Helpful rewards go ahead of spawns that are waiting for room or for the player to leave base."""
@@ -770,7 +827,7 @@ class Engine:
             now = time.monotonic()
             if now < retry_at:
                 continue
-            item = None
+            item = self.sending = None
             try:
                 if game is None:
                     game = kind.open(config)
@@ -787,6 +844,7 @@ class Engine:
                         self.status("ready", ready)
                 with self.lock:
                     item, hazard = self.next_item(kind, now, held_until, next_wave)
+                    self.sending = item
                 if item:
                     try:
                         done = game.deliver(item["action"], item["amount"], item["sender"])
@@ -794,6 +852,7 @@ class Engine:
                         if not hazard:
                             raise
                         # Only spawns wait here. Heals, ammo and the rest keep arriving.
+                        self.sending = None
                         spawn_hold, held_until = str(error), time.monotonic() + 5
                         self.status("waiting", spawn_hold)
                         continue
@@ -812,18 +871,18 @@ class Engine:
                         next_chat = now + 2
                         game.say(line)
             except game7d.Hold as error:
-                self.alive = None
+                self.alive = self.sending = None
                 self.status("waiting", str(error))
                 retry_at, next_check, spawn_hold = time.monotonic() + 5, 0, ""
             except (game7d.Failed, game7d.Uncertain) as error:
                 if item:
-                    self.settle(item, item["amount"], str(error))
+                    self.settle(item, item["amount"], str(error), isinstance(error, game7d.Uncertain))
                 else:
                     self.status("problem", str(error))
             except Exception as error:
                 logging.exception("Reward link")
                 if item:
-                    self.settle(item, item["amount"], f"Unexpected problem: {error}")
+                    self.settle(item, item["amount"], f"Unexpected problem: {error}", True)
                 self.status("problem", f"Unexpected problem: {error}")
                 retry_at, next_check = time.monotonic() + 5, 0
         close()
@@ -832,11 +891,14 @@ class Engine:
         kind = self.kind(item["profile"])
         return kind.label(item["action"], amount) if kind else item["action"]
 
-    def settle(self, item, done, problem=""):
+    def settle(self, item, done, problem="", maybe=False):
         with self.lock:
+            self.sending = None
             text = self.label(item, min(done, item["amount"]))
             if problem:
-                self.log("problem", f"{text} from {item['sender']}: {problem} It won't be sent again.", safe=f"{text}: {problem}")
+                kept = item["sender"] not in ("You", "Test Viewer") and self.keep(dict(item), problem[:120], maybe)
+                after = ("It may have arrived, so it's in Saved for later." if maybe else "It's in Saved for later.") if kept else "It won't be sent again."
+                self.log("problem", f"{text} from {item['sender']}: {problem} {after}", safe=f"{text}: {problem}")
             else:
                 self.log("reward", f"{text} delivered", item["sender"])
             if item in self.queue:
@@ -888,6 +950,7 @@ class Engine:
                         zombies=sum(q["amount"] for q in waiting if q["action"].startswith("spawn:")),
                         kind=self.row()["kind"], has_seven=self.has_seven(), friends=friends.state(self.folder, self.settings) if self.takes_friends() else None, actions=self.actions(), rules=self.shown_rules(), commands=self.commands(), game_rewards=kind is not None,
                         wallets=len(self.wallets), gift_icons=dict(stamp=self.gifts.stamp, count=len(self.gifts.icons)), addons=addons.found(self.folder),
+                        saved=dict(count=len(self.saved_here()), rows=[dict(id=q["id"], text=self.label(q, q["amount"]), sender=q["sender"], why=q["why"], maybe=q["maybe"]) for q in self.saved_here()[:100]]),
                         elsewhere=len(self.queue) - len(waiting), gifts=[[n, c, self.gifts.find(n)] for n, c in self.gift_list()[:40]],
                         launch=game7d.launch_options(self.settings["game"]), events=list(self.events),
                         queue=[dict(id=q["id"], text=self.label(q, q["amount"]), sender=q["sender"]) for q in waiting],
@@ -940,6 +1003,8 @@ class Engine:
                 gone = self.waiting()
                 self.queue = [q for q in self.queue if q not in gone]
                 self.log("system", f"Cleared {len(gone)} waiting rewards.")
+            elif name in ("saved_keep", "saved_send", "saved_delete"):
+                self.act_saved(name[6:], None if body.get("id") is None else str(body["id"]))
             elif name == "queue_remove":
                 self.queue = [q for q in self.queue if q["id"] != body.get("id")]
             elif name == "template":
@@ -1114,7 +1179,7 @@ def validate(s):
     if not isinstance(socials["list"], list) or len(socials["list"]) > 12:
         raise ValueError("12 socials is the most.")
     socials["list"] = [dict(site=clean(x.get("site"), 20), name=clean(x.get("name"), 40)) for x in socials["list"] if clean(x.get("name"), 40)]
-    game["backpack"] = bool(game["backpack"])
+    game["backpack"], game["save_when_off"] = bool(game["backpack"]), game["save_when_off"] is True
     s["rules"] = check_rules(s["rules"], SevenDays(None))
 
 

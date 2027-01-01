@@ -1,10 +1,16 @@
 {
- "version": "1.8",
- "file": "Stream-HQ-Lite-update-1.8.zip",
- "sha256": "980bd75bf99528804d2a34027a7e9cefaee23b1fddc109905df401a765b240d4",
+ "version": "1.9.2",
+ "file": "Stream-HQ-Lite-update-1.9.2.zip",
+ "sha256": "2811b682d89cca8def81d8a4ee5ced18edd1501d5873488b32df23a965aa7e05",
  "notes": [
-  "Setup tab: add 7 Days to Die Plus for viewer names over their zombies and many more effects",
-  "Profiles: 7 Days to Die now comes as an add-on. If you already have the profile, you keep it",
-  "Gifts, Likes and Commands: a reward stays in your list if its add-on is missing"
+  "Live tab: Saved for later. Keep rewards that can't spawn now and send them when you want",
+  "Live tab: rewards that fail are saved instead of lost. You can also save the ones that come in while rewards are off",
+  "7 Days to Die Plus 1.2: friends who join your world can bring their viewers' rewards, with your limits",
+  "7 Days to Die Plus 1.2: get the new add-on from the download page and run Install the game mod again",
+  "Setup tab: choose where you stream. Twitch and YouTube are new, and only what you pick is shown",
+  "Twitch: connect with one button. Chat, follows, subs, Bits, raids and channel points can start rewards",
+  "YouTube: chat, likes, Super Chats and memberships, through the free program Streamer.bot",
+  "Overlay tab: the full list of sites for socials",
+  "TikTok only: the Twitch and YouTube parts stay hidden, and your setup stays the same"
  ]
 }

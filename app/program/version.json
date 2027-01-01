@@ -1,10 +1,15 @@
 {
- "version": "1.9.1",
+ "version": "1.9.2",
  "notes": [
+  "Live tab: Saved for later. Keep rewards that can't spawn now and send them when you want",
+  "Live tab: rewards that fail are saved instead of lost. You can also save the ones that come in while rewards are off",
+  "7 Days to Die Plus 1.2: friends who join your world can bring their viewers' rewards, with your limits",
+  "7 Days to Die Plus 1.2: get the new add-on from the download page and run Install the game mod again",
   "Setup tab: choose where you stream. Twitch and YouTube are new, and only what you pick is shown",
   "Twitch: connect with one button. Chat, follows, subs, Bits, raids and channel points can start rewards",
   "YouTube: chat, likes, Super Chats and memberships, through the free program Streamer.bot",
-  "TikTok only: nothing changes, and there is nothing to do"
+  "Overlay tab: the full list of sites for socials",
+  "TikTok only: the Twitch and YouTube parts stay hidden, and your setup stays the same"
  ],
  "address": "https://raw.githubusercontent.com/USARM16A2/stream-hq-lite/main/updates/latest.json"
 }

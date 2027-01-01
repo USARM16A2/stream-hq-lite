@@ -45,6 +45,49 @@ class Base(unittest.TestCase):
                                      msgId=key or os.urandom(4).hex(), userId=who, nickname="Vi\u202eewer"))
 
 
+class Saved(Base):
+    def on(self):
+        self.e.settings["profile"] = "seven"; self.e.set_rewards(True)
+
+    def saved(self):
+        return [(q["action"], q["amount"], q["sender"], q["maybe"]) for q in self.e.saved]
+
+    def test_waiting_rewards_can_be_saved_and_sent_later(self):
+        self.e.update_settings({"profile": "seven"}); self.on()
+        for name in ("Ann", "Bo", "Cy"): self.e.enqueue("spawn:zombieSteve", 3, name)
+        first = self.e.queue[0]; self.e.act("saved_keep", dict(id=first["id"])); self.assertEqual([q["sender"] for q in self.e.queue], ["Bo", "Cy"])
+        self.e.sending = self.e.queue[0]; self.e.act("saved_keep", {}); self.assertEqual([q["sender"] for q in self.e.queue], ["Bo"])  # on its way to the game already
+        self.e.save_session(); again = engine.Engine(self.folder); self.assertEqual([q["sender"] for q in again.saved], ["Ann", "Cy"]); self.assertEqual([q["sender"] for q in again.queue], ["Bo"])
+        again.act("new_stream", {}); self.assertEqual(again.state()["saved"]["count"], 2)
+        again.act("saved_send", dict(id=first["id"])); self.assertEqual(again.queue[-1], first); self.assertEqual(len(again.saved), 1)
+        again.act("saved_delete", {}); self.assertEqual(again.saved, [])
+        again.save_session(); self.assertEqual(engine.Engine(self.folder).saved, [])
+
+    def test_sending_respects_the_waiting_list(self):
+        self.on(); self.e.settings["game"]["max_waiting"] = 10
+        for n in range(13): self.e.enqueue("spawn:zombieSteve", 1, f"v{n}")
+        self.assertEqual((len(self.e.queue), len(self.e.saved)), (10, 3)); self.assertIn("full", self.e.saved[0]["why"])
+        with self.assertRaises(ValueError): self.e.act("saved_send", {})
+        self.e.queue = self.e.queue[2:]; self.e.act("saved_send", {}); self.assertEqual((len(self.e.queue), len(self.e.saved)), (10, 1))
+
+    def test_rewards_off(self):
+        self.rules(("gift", "Rose", "spawn:zombieSteve", 2)); self.e.settings["profile"] = "seven"
+        self.gift(); self.assertEqual(self.e.saved, [])
+        self.e.update_settings(dict(game=dict(save_when_off=True))); self.gift(); self.assertEqual([x[:2] for x in self.saved()], [("spawn:zombieSteve", 2)]); self.assertEqual(self.e.queue, [])
+        self.on(); self.assertEqual(self.e.queue, []); self.e.act("profile_remove", dict(id="seven")); self.assertEqual(self.e.saved, [])
+
+    def test_what_fails_is_saved_and_never_sent_by_itself(self):
+        self.go(); self.e.enqueue("spawn:zombieNope", 2, "Ann"); self.assertTrue(until(lambda: self.e.saved)); time.sleep(.6)
+        self.assertEqual(self.saved(), [("spawn:zombieNope", 2, "Ann", False)]); self.assertEqual(self.e.queue, [])
+        item = dict(id="u", action="xp", amount=5, sender="Bo", profile="seven"); self.e.queue.append(item); self.e.settle(item, 5, "Cut off.", True)
+        self.assertEqual(self.saved()[1], ("xp", 5, "Bo", True)); self.assertIn("may have arrived", self.e.events[-1]["text"])
+        self.e.act("send", dict(action="spawn:zombieNope", amount=1)); self.assertTrue(until(lambda: not self.e.queue)); self.assertEqual(len(self.e.saved), 2)  # a try of the user's own isn't kept
+
+    def test_stopped_in_the_middle_of_a_move(self):
+        self.on(); self.e.enqueue("xp", 5, "Ann"); self.e.save_session(); store.write_json(self.folder / "saved.json", dict(rewards=[dict(self.e.queue[0])]))
+        again = engine.Engine(self.folder); self.assertEqual((len(again.queue), len(again.saved)), (0, 1))
+
+
 class Counting(Base):
     def on(self):
         self.e.settings["profile"] = "seven"; self.e.set_rewards(True)

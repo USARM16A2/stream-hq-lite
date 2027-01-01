@@ -16,6 +16,7 @@ A lightweight Windows control panel for streamers on TikTok, Twitch and YouTube.
 - **Gift effects strip:** shows viewers each gift with its icon and what it does, straight from your list. Gift pictures aren't included; add your own pack, or let the app fetch them as gifts arrive.
 - **Your style without an AI:** a Style tab with your name, your logo and ready color templates, or your own four colors.
 - **Waiting list:** set how many rewards can wait. Waiting rewards are kept when the stream ends.
+- **Saved for later:** put waiting rewards aside and send them when you want. Ones that fail, or don't fit in the waiting list, land there too.
 - **Your own designs:** keep several overlay designs and use a different one in each profile. Socials can take turns with your icon.
 - **Packages:** add a ready profile, or save yours as a file for someone else.
 - **Profiles:** switch with one click. Each keeps its own rewards, design and overlay choices.

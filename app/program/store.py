@@ -69,6 +69,7 @@ def default_settings():
             "server_host": "127.0.0.1", "server_port": 8081, "server_password": "", "player": "",
             "max_alive": 40, "wave": 10, "gap": 4, "show_gifts": True, "show_chat": False, "backpack": True,
             "max_waiting": 500,
+            "save_when_off": False,  # rewards that come in while rewards are off go to Saved for later
         },
         "friends": friends.defaults(),  # rewards from friends who join the user's own world
         "gift_strip": {"title": "Gift effects", "style": "one", "seconds": 6, "wide": 92, "tall": 66},  # wide, tall: how far down, in percent
@@ -175,7 +176,7 @@ def back_up(folder, name):
     target = place / name
     shutil.rmtree(target, ignore_errors=True)
     target.mkdir(parents=True)
-    for part in ("settings.json", "session.json", "points.json", "icon.png", "logo.png", "overlay-custom.html", "designs"):
+    for part in ("settings.json", "session.json", "saved.json", "points.json", "icon.png", "logo.png", "overlay-custom.html", "designs"):
         if (folder / part).is_dir():
             shutil.copytree(folder / part, target / part)
         elif (folder / part).exists():

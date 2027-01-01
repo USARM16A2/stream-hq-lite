@@ -36,7 +36,12 @@
         <h3>Waiting <span id="queue-count"></span></h3>
         <ol id="queue" class="queue"></ol>
         <p id="elsewhere" hidden></p>
-        <button id="clear-queue">Clear waiting rewards</button>
+        <div class="row"><button id="save-queue">Save all for later</button><button id="clear-queue">Clear waiting rewards</button></div>
+        <h3>Saved for later <span id="saved-count"></span></h3>
+        <ol id="saved" class="queue"></ol>
+        <div class="row" id="saved-all"><button id="saved-send">Send all</button><button id="saved-delete">Delete all</button></div>
+        <label class="check"><input type="checkbox" data-set="game.save_when_off">While rewards are off, save new ones here</label>
+        <p class="small">Saved rewards wait until you press Send, also after a restart or an update. Rewards that fail land here too.</p>
       </div>
       <div class="panel seven" id="friends" hidden>
         <h2>Friends in my world</h2>

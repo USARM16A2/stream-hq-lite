@@ -346,6 +346,7 @@ $("#design-name").onchange = () => press("look", {do: "rename", id: state.look.c
 function confirmPress(button, question, act) { let armed; const text = button.textContent; button.onclick = () => { if (armed) { clearTimeout(armed); armed = 0; button.textContent = text; act(); } else { button.textContent = question; armed = setTimeout(() => { armed = 0; button.textContent = text; }, 4000); } }; }
 confirmPress($("#design-remove"), "Press again to remove", () => press("look", {do: "remove", id: state.look.current}));
 confirmPress($("#points-reset"), "Press again. This can't be undone", () => press("points_reset"));
+$("#save-queue").onclick = () => press("saved_keep"); $("#saved-send").onclick = () => press("saved_send"); confirmPress($("#saved-delete"), "Press again to delete", () => press("saved_delete"));
 confirmPress($("#clear-queue"), "Press again to clear", () => press("clear_queue"));
 confirmPress($("#new-stream"), "Press again to reset", () => press("new_stream"));
 confirmPress($("#quit"), "Press again to close", () => press("quit"));
@@ -398,7 +399,7 @@ function draw() {
   $("#rewards-toggle").textContent = state.rewards_on ? "Turn rewards off" : "Turn rewards on"; $("#rewards-toggle").classList.toggle("main", !state.rewards_on);
   $("#hazards").textContent = (state.hazards_paused ? "Resume " : "Pause ") + (seven ? "zombies" : "chaos");
   $("#queue-count").textContent = state.queue.length ? `(${state.queue.length.toLocaleString()}${state.zombies ? `, ${state.zombies.toLocaleString()} zombies` : ""})` : ""; $("#clear-queue").disabled = !state.queue.length;
-  drawQueue(); drawFriends();
+  drawQueue(); drawSaved(); drawFriends();
   $("#elsewhere").hidden = !state.elsewhere; $("#elsewhere").textContent = `${state.elsewhere} more waiting in your other profiles.`;
   const giftCounts = JSON.stringify(state.gifts); if (giftCounts !== giftCountKey) { giftCountKey = giftCounts; $("#gift-counts").replaceChildren(...state.gifts.map(([name, count, icon]) => { const line = el("li", "", "gift-line"); if (icon) line.append(giftImage(icon)); line.append(`${count.toLocaleString()} x ${name}`); return line; })); }
   $("#top").replaceChildren(...state.top.map(t => el("li", `${t.name}: ${t.text}`)));
@@ -429,6 +430,18 @@ function draw() {
   if (state.creatures.length !== creatureList.children.length) creatureList.replaceChildren(...state.creatures.map(c => Object.assign(el("option"), {value: c})));
   const missing = seven && state.creatures.length ? [...new Set(state.rules.map(r => r.action).filter(a => a.startsWith("spawn:") && a !== "spawn:random" && !state.creatures.includes(a.slice(6))))] : [];
   $("#unknown").hidden = !missing.length; $("#unknown").textContent = "Your game doesn't have: " + missing.map(m => m.slice(6)).join(", ") + ". Pick something else for those rows.";
+}
+let savedKey = "";
+function drawSaved() {
+  const {count, rows} = state.saved, key = count + JSON.stringify(rows); $("#save-queue").disabled = !state.queue.length; if (key === savedKey) return; savedKey = key;
+  $("#saved-count").textContent = count ? `(${count.toLocaleString()})` : ""; $("#saved-all").hidden = !count;
+  $("#saved").replaceChildren(...rows.map(q => {
+    const line = el("li"), row = el("span"), text = el("span", `${q.text} from ${q.sender}`), send = el("button", "Send"), gone = el("button", "Delete");
+    if (q.why) text.append(el("small", q.maybe ? `May have arrived already. ${q.why}` : q.why));
+    send.setAttribute("aria-label", `Send ${q.text} from ${q.sender}`); gone.setAttribute("aria-label", `Delete ${q.text} from ${q.sender}`);
+    send.onclick = () => press("saved_send", {id: q.id}); confirmPress(gone, "Sure?", () => press("saved_delete", {id: q.id})); row.append(text, send, gone); line.append(row); return line;
+  }));
+  if (count > rows.length) $("#saved").append(el("li", `and ${(count - rows.length).toLocaleString()} more`));
 }
 let friendsKey = "";
 function drawFriends() {
