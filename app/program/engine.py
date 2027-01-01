@@ -1028,7 +1028,11 @@ def validate(s):
     s["platforms"] = {name: bool(s["platforms"].get(name)) for name in platforms.NAMES}
     if not any(s["platforms"].values()):
         raise ValueError("Choose at least one place where you stream.")
-    s["youtube"] = dict(port=whole(s["youtube"]["port"], 1, 65535, "Streamer.bot's port"), password=str(s["youtube"]["password"])[:200])
+    channel = re.sub(r"^\s*(https?://)?((www|m)\.)?youtube\.com/", "", str(s["youtube"]["channel"]), flags=re.I).strip()
+    channel = "" if re.match(r"(channel|c|user)/", channel) and not channel.startswith("@") else channel.lstrip("@").split("?")[0].split("/")[0] if channel else None
+    if channel == "" or channel and not re.fullmatch(r"[\w.·-]{1,30}", channel):
+        raise ValueError("Type your YouTube handle, the name that starts with @.")
+    s["youtube"] = dict(channel="@" + channel if channel else "", port=whole(s["youtube"]["port"], 1, 65535, "Streamer.bot's port"), password=str(s["youtube"]["password"])[:200])
     goal, alerts, game = s["goal"], s["alerts"], s["game"]
     goal["target"] = whole(goal["target"], 1, 100_000_000, "The goal")
     alerts["min_coins"] = whole(alerts["min_coins"], 0, 1_000_000, "Smallest gift to show")

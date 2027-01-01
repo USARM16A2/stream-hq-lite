@@ -24,6 +24,13 @@ class Base(unittest.TestCase):
 
 
 class TwitchOnly(Base):
+    def test_youtube_handle(self):
+        for typed, kept in (("nova.live", "@nova.live"), ("@Nova-1", "@Nova-1"), (" https://www.youtube.com/@nova/videos?x=1", "@nova"), ("", "")):
+            self.e.update_settings({"youtube": {"channel": typed}}); self.assertEqual(self.e.settings["youtube"]["channel"], kept)
+        self.e.update_settings({"youtube": {"channel": "@nova"}}); self.e.update_settings({"youtube": {"port": 8081}}); self.assertEqual(self.e.settings["youtube"]["channel"], "@nova")
+        for wrong in ("two words", "youtube.com/channel/UCabc", "@"):
+            with self.assertRaises(ValueError): self.e.update_settings({"youtube": {"channel": wrong}})
+
     def test_everything_about_the_others_is_gone(self):
         state, overlay = self.e.state(), self.e.overlay_state()
         self.assertEqual(list(state["stats"]), ["viewers", "followers", "subs", "bits"]); self.assertEqual([l["platform"] for l in state["links"]], ["twitch"])

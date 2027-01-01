@@ -2,7 +2,7 @@
 // The prompt library. Each entry makes one complete prompt that works in any AI assistant.
 // Who the user is. The username and the brand are different things, so say which is which.
 const meLine = (s, on = ["tiktok"], twitch = "") => { const brand = s.stream_name && s.stream_name !== "My Stream" && s.stream_name !== s.handle ? s.stream_name : "";
-  const others = on.filter(p => p !== "tiktok").map(p => p === "twitch" ? `Twitch${twitch ? ` as ${twitch}` : ""}` : "YouTube").join(" and ");
+  const others = on.filter(p => p !== "tiktok").map(p => p === "twitch" ? `Twitch${twitch ? ` as ${twitch}` : ""}` : `YouTube${s.youtube?.channel ? ` as ${s.youtube.channel}` : ""}`).join(" and ");
   return (!on.includes("tiktok") ? `I stream live on ${others}.` : (s.handle ? `My TikTok username is ${s.handle}.` : "I stream live on TikTok.") + (others ? ` I also stream on ${others}.` : "")) + (brand ? ` My stream name or brand is ${brand}${s.handle && on.includes("tiktok") ? ". Use my username, not the brand, when you write my handle" : ""}.` : "") + ` My color is ${s.accent}.`; };
 const LOOK_RULES = `Below is the complete current overlay page for my live stream. Make the change I ask for and reply with the complete new page in one code block, from <!doctype html> to </html>, with nothing left out.
 

@@ -41,7 +41,7 @@ def default_settings():
         "stream_name": brand.get("stream_name", "My Stream"),
         "handle": brand.get("handle", ""),  # the TikTok username, with @
         "platforms": {"tiktok": True, "twitch": False, "youtube": False},  # everything about the others stays hidden, see platforms.py
-        "youtube": {"port": 8080, "password": ""},  # Streamer.bot on this computer
+        "youtube": {"channel": "", "port": 8080, "password": ""},  # the channel with @, and Streamer.bot on this computer
         "accent": look["accent"],
         "colors": {k: look[k] for k in ("second", "face", "text")},
         # Each profile remembers its own choice of what is on screen.

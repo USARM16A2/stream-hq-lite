@@ -103,7 +103,7 @@
 <section id="style">
   <div class="panel"><h2>Your name and logo</h2>
     <div class="fields"><label>Stream name or brand<input data-set="stream_name" maxlength="40"></label>
-      <label data-for="tiktok">TikTok username<input data-set="handle" maxlength="80" placeholder="@yourname" autocomplete="off" spellcheck="false"></label></div>
+      <label data-for="tiktok">TikTok username<input data-set="handle" maxlength="80" placeholder="@yourname" autocomplete="off" spellcheck="false"></label><label data-for="youtube">YouTube handle<input data-set="youtube.channel" maxlength="100" placeholder="@yourchannel" autocomplete="off" spellcheck="false"></label></div>
     <div class="brand-row"><img class="own-logo" src="logo.png" alt="Your logo"><button class="icon-pick">Choose a logo</button><button id="icon-reset">Remove my logo</button></div>
     <p id="logo-none">No logo yet, so your overlay leaves that spot empty. The picture above is only the app's own icon.</p>
     <label class="check"><input type="checkbox" data-shown="icon">Show my logo on my overlay</label>
@@ -265,7 +265,7 @@
 <section id="prompts">
   <div class="panel"><h2>Prompt library</h2><p>Pick one, say what you want, and copy it into ChatGPT or another AI assistant. Your app's details are filled in for you, never your game key or passwords.</p></div>
   <div class="panel"><h2>About you</h2><p id="handle-missing" class="warn" data-for="tiktok" hidden>Add your TikTok username, so the prompts use it.</p>
-    <div class="fields"><label data-for="tiktok">TikTok username<input data-set="handle" maxlength="80" placeholder="@yourname" autocomplete="off" spellcheck="false"></label><label>Stream name or brand<input data-set="stream_name" maxlength="40"></label></div>
+    <div class="fields"><label data-for="tiktok">TikTok username<input data-set="handle" maxlength="80" placeholder="@yourname" autocomplete="off" spellcheck="false"></label><label data-for="youtube">YouTube handle<input data-set="youtube.channel" maxlength="100" placeholder="@yourchannel" autocomplete="off" spellcheck="false"></label><label>Stream name or brand<input data-set="stream_name" maxlength="40"></label></div>
     <p>Every prompt below uses these. In your own prompts, {handle}, {name} and {color} are filled in when you copy.</p></div>
   <div id="library"></div>
   <div class="panel"><h2>My own prompts</h2>
@@ -277,9 +277,13 @@
 </main>
 <dialog id="welcome" aria-labelledby="welcome-title">
   <h2 id="welcome-title">Welcome to Stream HQ Lite</h2>
-  <p>Make it yours. You can change all of this later in the Style tab.</p>
+  <p>Make it yours. You can change all of this later in the Style and Setup tabs.</p>
   <p>Where do you stream? Pick one or more.</p><div class="picks" id="welcome-platforms"></div>
   <label id="welcome-tiktok" hidden>TikTok username<input id="welcome-handle" maxlength="80" placeholder="@yourname" autocomplete="off" spellcheck="false"></label>
+  <div id="welcome-twitch" class="source" hidden><b>Twitch channel</b> <span id="welcome-twitch-text" role="status"></span>
+    <div id="welcome-twitch-code" hidden><p>1. Check that Twitch shows this code: <b class="sign-in" id="welcome-twitch-letters"></b></p><p>2. <a id="welcome-twitch-link" target="_blank" rel="noopener">Open Twitch and approve</a>, signed in to the channel you stream on. Then come back here.</p></div>
+    <div class="row"><button id="welcome-twitch-connect">Connect Twitch</button></div></div>
+  <div id="welcome-youtube" hidden><label>YouTube handle<input id="welcome-channel" maxlength="100" placeholder="@yourchannel" autocomplete="off" spellcheck="false"></label></div>
   <label>Stream name or brand<input id="welcome-name" maxlength="40"></label>
   <p>Colors</p><div class="templates" id="welcome-templates"></div>
   <div class="row"><img class="own-icon" src="icon.png" alt="Your logo" width="54" height="54"><button class="icon-pick">Choose a logo</button></div>
