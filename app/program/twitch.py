@@ -16,7 +16,7 @@ import store
 from tikfinity import WebSocket
 
 # Public, like a name. Twitch's sign-in for programs on people's own computers has no secret, so there is none to keep here.
-CLIENT_ID = os.environ.get("STREAMHQ_LITE_TWITCH_ID", "")
+CLIENT_ID = os.environ.get("STREAMHQ_LITE_TWITCH_ID", "jp2dli7pefr7b3j3fdnblksu3tzzg3")
 SIGN_IN, API, EVENTS = "https://id.twitch.tv/oauth2", "https://api.twitch.tv/helix", "wss://eventsub.wss.twitch.tv/ws"
 # What to listen to: version, what the channel is called in the request, and the permission it needs.
 LISTEN = {
