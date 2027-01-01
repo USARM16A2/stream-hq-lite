@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import addons  # noqa: E402
 import colors
 import gifts  # noqa: E402
+import links  # noqa: E402
 import packages  # noqa: E402
 import shortcuts  # noqa: E402
 import platforms  # noqa: E402
@@ -170,6 +171,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.engine.sources["twitch"].connect()
             elif self.path == "/api/twitch/disconnect":
                 self.engine.sources["twitch"].disconnect()
+            elif self.path == "/api/link":
+                links.show(body.get("url", ""))
             elif self.path == "/api/shortcut":
                 shortcuts.make(self.engine.folder, body.get("places") or [])
             elif self.path == "/api/phone":

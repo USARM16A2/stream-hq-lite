@@ -1,12 +1,8 @@
 {
- "version": "1.9.4",
+ "version": "1.9.5",
  "notes": [
-  "Setup tab, problem report: write what happened and how to reach you, then copy it all in one press",
-  "Overlay: likes, viewers and the timer stay steady, also in designs made by an AI assistant",
-  "Actions tab: gifts, likes, chat commands and viewer points are now together in one place",
-  "Overlay tab: the preview stays beside what you change, and colors and your logo are there too",
-  "Setup tab: a menu with icons shows one section at a time, so there is much less to scroll",
-  "Live tab: a short list of first steps for anyone who is just starting"
+  "Setup tab, problem report: the button opens the Discord program itself, or your default browser without it",
+  "Links in the app: they open in your default browser instead of always in Edge"
  ],
  "support": "https://discord.gg/VunnxB3PjN",
  "address": "https://raw.githubusercontent.com/USARM16A2/stream-hq-lite/main/updates/latest.json"

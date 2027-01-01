@@ -557,8 +557,8 @@ let appIconKey = "", giftCountKey = "", designKey = "", previewKey = "", welcome
 function drawUpdates() {
   const news = {updates: !!state.updates.offer, addons: state.addons.some(a => a.problem)}; $$("#setup-items button").forEach(b => b.classList.toggle("news", !!news[b.dataset.page]));
   if (openedIn.setup === "game" && state.kind !== "seven") openPage("stream");
-  const place = state.updates.support; $("#report").textContent = place ? "Copy report and open the support page" : "Copy problem report";
-  $("#report-where").textContent = place ? "The support page opens in your browser. Paste the report there, or add the saved file." : "Send it to the person who gave you the app.";
+  const place = state.updates.support; $("#report").textContent = place ? `Copy report and open ${inDiscord(place) ? "Discord" : "the support page"}` : "Copy problem report";
+  $("#report-where").textContent = place ? `${inDiscord(place) ? "Discord opens by itself." : "The support page opens in your browser."} Paste the report there with Ctrl+V, or add the saved file.` : "Send it to the person who gave you the app.";
   const u = state.updates; if (version && version !== u.version) return location.reload(); version = u.version;
   $("#version").textContent = "Version " + u.version;
   $("#update-bar").hidden = !u.offer || later === u.offer.version;
@@ -589,6 +589,10 @@ $("#update-pick").onchange = async e => {
   updating("file", "Update now", file);
 };
 confirmPress($("#update-back"), "Press again to go back", () => updating("back", "Go back now"));
+// Outside links go through the app, so they open in Discord or the default browser. This window belongs to Edge or Chrome.
+const inDiscord = url => /^https:\/\/discord\.(gg|com)\//.test(url);
+const openLink = url => call("/api/link", {url}).catch(() => {});
+document.addEventListener("click", e => { const a = e.target.closest("a[target=_blank]"); if (a) { e.preventDefault(); openLink(a.href); } });
 async function reportText() {  // the user's own words first, then the details
   const what = $("#report-what").value.trim(), who = $("#report-who").value.trim();
   if (!what) { $("#report-what").focus(); toast("Write in a few words what happened first."); return ""; }
@@ -598,7 +602,7 @@ async function reportText() {  // the user's own words first, then the details
 $("#report").onclick = async () => {
   try {
     const text = await reportText(), place = state.updates.support; if (!text) return;
-    await navigator.clipboard.writeText(text); toast(place ? "Copied. Paste it there with Ctrl+V." : "Copied. Paste it into a message with Ctrl+V."); if (place) window.open(place, "_blank", "noopener");
+    await navigator.clipboard.writeText(text); toast(place ? "Copied. Paste it there with Ctrl+V." : "Copied. Paste it into a message with Ctrl+V."); if (place) openLink(place);
   } catch { toast("The report could not be copied. Try Save it as a file."); }
 };
 $("#report-save").onclick = async () => {

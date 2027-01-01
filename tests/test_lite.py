@@ -1,4 +1,4 @@
-import json, os, shutil, sys, tempfile, threading, time, unittest
+import json, os, re, shutil, sys, tempfile, threading, time, unittest
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "app" / "program")]
@@ -545,6 +545,23 @@ class Profiles(Base):
 
 
 class Style(Base):
+    def test_outside_links(self):
+        import links
+        invite, opened = "https://discord.gg/abc-12", []
+        with mock.patch.object(links.webbrowser, "open", opened.append), mock.patch.object(links.os, "startfile", opened.append, create=True):
+            with mock.patch.object(links, "discord_installed", return_value=True):
+                links.show(invite); links.show("https://github.com/x")
+            with mock.patch.object(links, "discord_installed", return_value=False):
+                links.show(invite)
+            with mock.patch.object(links, "discord_installed", return_value=True), mock.patch.object(links.os, "startfile", side_effect=OSError, create=True):
+                links.show(invite)
+            for bad in ("http://github.com/x", "https://github.com@evil.test/", "file:///c:/x", "discord://-/invite/a", "https://github.com.evil.test/"):
+                self.assertRaises(ValueError, links.show, bad)
+        self.assertEqual(opened, ["discord://-/invite/abc-12", "https://github.com/x", invite, invite])
+        page = (Path(links.__file__).parent / "web/index.html").read_text(encoding="utf-8")
+        for url in re.findall(r'href="(https://[^"]+)"', page):
+            self.assertIn(url.split("/")[2], links.HOSTS)
+
     def test_steady_overlay(self):
         import main
         page = "<!doctype html><html><body><img src='logo.png'><script>new Image().src=\"icon.png\"; 'mylogo.png'</script>/overlay/state</body></html>"

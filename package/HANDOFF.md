@@ -76,6 +76,7 @@ Settings, session and `log.txt` are in `%LOCALAPPDATA%\Stream HQ Lite`. Run the 
 - Color templates are the list at the top of `colors.py`. It also works out every other shade. Overlay pages get `colors` in `/overlay/state`, the app and phone pages get CSS variables.
 - `logo.png` in the settings folder is the user's logo in its own shape, `icon.png` the same picture made square. A general copy without either shows no logo on stream.
 - `support` in `version.json` is the https address the problem report button opens, such as a Discord invite. Empty: people are told to send it to whoever gave them the app. Never put a webhook there: anyone could misuse it.
+- Outside links go through `links.py` (`/api/link`), which opens Discord or the default browser. A new site has to be added to `HOSTS` there.
 - `shortcuts.py` makes the desktop and Start menu shortcuts. The user's own shortcut icon is `shortcut-<id>.ico` in the settings folder, otherwise `app/icon.ico`. It is separate from their logo.
 - A gift finds its picture by name (`gifts.key`). `icon` in a rule is the user's own choice and wins.
 - `gift-strip.js` is added to every overlay page, so it works with the user's own designs, and fills `/gifts` for a separate source. Its list is `gift_menu` in `/overlay/state`; `on` is false for game rewards while rewards are off.
