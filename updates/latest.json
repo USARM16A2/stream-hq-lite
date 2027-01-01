@@ -1,12 +1,13 @@
 {
- "version": "1.9.3",
- "file": "Stream-HQ-Lite-update-1.9.3.zip",
- "sha256": "41cece981d32fb5e5794aaa83e5f234030f82714fd9c8123f39dd56bf6e47dfd",
+ "version": "1.9.4",
+ "file": "Stream-HQ-Lite-update-1.9.4.zip",
+ "sha256": "f5477cce7ed665ab2785e427ad10e225db3104ef819196199d1ac5612f016239",
  "notes": [
-  "Setup tab, Shortcut and icon: add the app to your desktop or Start menu, with the HQ icon",
-  "Setup tab, Shortcut and icon: choose your own picture for the shortcuts, window and taskbar",
-  "Setup tab, Games and add-ons: Check the folder again adds what you put in the add-ons folder, zipped or not",
-  "Setup tab, Profiles: see all your profiles and remove the ones you don't need",
-  "Profiles: 7 Days to Die now offers one profile, without the extra ready-made ones"
+  "Setup tab, problem report: write what happened and how to reach you, then copy it all in one press",
+  "Overlay: likes, viewers and the timer stay steady, also in designs made by an AI assistant",
+  "Actions tab: gifts, likes, chat commands and viewer points are now together in one place",
+  "Overlay tab: the preview stays beside what you change, and colors and your logo are there too",
+  "Setup tab: a menu with icons shows one section at a time, so there is much less to scroll",
+  "Live tab: a short list of first steps for anyone who is just starting"
  ]
 }
