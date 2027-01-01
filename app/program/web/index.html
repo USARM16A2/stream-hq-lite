@@ -346,9 +346,13 @@
   <div class="panel"><h2>Something not working?</h2>
     <label>What happened, and what were you doing?<textarea id="report-what" rows="4" maxlength="2000" placeholder="I pressed Test gift and nothing showed on my overlay"></textarea></label>
     <label>How can we reach you? You can leave this empty<input id="report-who" maxlength="100" placeholder="Your Discord name" autocomplete="off" spellcheck="false"></label>
-    <div class="row"><button id="report" class="main">Copy problem report</button><button id="report-save">Save it as a file</button></div>
+    <div class="row" id="report-first" hidden><button id="report-check" class="main">Check it before sending</button></div>
+    <div id="report-view" hidden><label>This is everything that will be sent<textarea id="report-text" rows="10" readonly spellcheck="false"></textarea></label>
+      <div class="row"><button id="report-send" class="main">Send report</button></div>
+      <p id="report-note" role="status"></p></div>
+    <div class="row" id="report-self"><button id="report">Copy problem report</button><button id="report-save">Save it as a file</button></div>
     <p id="report-where"></p>
-    <p>The app adds technical details under your words and leaves out your game key, passwords and viewer names. Nothing is sent by itself: you can read it all before you post it.</p></div>
+    <p>The app adds technical details under your words and leaves out your game key, passwords and viewer names. <span id="report-promise"></span></p></div>
   </div>
   </div>
 </section>

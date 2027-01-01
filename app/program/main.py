@@ -23,6 +23,7 @@ import links  # noqa: E402
 import packages  # noqa: E402
 import shortcuts  # noqa: E402
 import platforms  # noqa: E402
+import reports  # noqa: E402
 import store  # noqa: E402
 from engine import Engine  # noqa: E402
 from phone import Phone  # noqa: E402
@@ -175,6 +176,8 @@ class Handler(BaseHTTPRequestHandler):
                 threading.Thread(target=self.engine.gifts.get_all, daemon=True).start()
             elif self.path == "/api/link":
                 links.show(body.get("url", ""))
+            elif self.path == "/api/report/send":
+                reports.send(self.engine.updates.reports, self.engine.updates.version, body.get("what", ""), body.get("who", ""), body.get("details", ""))
             elif self.path == "/api/shortcut":
                 shortcuts.make(self.engine.folder, body.get("places") or [])
             elif self.path == "/api/phone":
@@ -304,7 +307,8 @@ def problem_report(engine):
                     *map(str, filter(None, (engine.sources["twitch"].saved.get(k) for k in ("access", "refresh", "login"))))):
         if private:
             text = text.replace(private, "(hidden)")
-    return text.replace(str(Path.home()), "~")
+    text = text.replace(str(Path.home()), "~")
+    return text if len(text) < 60_000 else text[:20_000] + "\n(left out, too long)\n" + text[-35_000:]  # the relay takes 200 KB
 
 
 def main():

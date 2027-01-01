@@ -560,8 +560,10 @@ let appIconKey = "", giftCountKey = "", designKey = "", previewKey = "", welcome
 function drawUpdates() {
   const news = {updates: !!state.updates.offer, addons: state.addons.some(a => a.problem)}; $$("#setup-items button").forEach(b => b.classList.toggle("news", !!news[b.dataset.page]));
   if (openedIn.setup === "game" && state.kind !== "seven") openPage("stream");
-  const place = state.updates.support; $("#report").textContent = place ? `Copy report and open ${inDiscord(place) ? "Discord" : "the support page"}` : "Copy problem report";
-  $("#report-where").textContent = place ? `${inDiscord(place) ? "Discord opens by itself." : "The support page opens in your browser."} Paste the report there with Ctrl+V, or add the saved file.` : "Send it to the person who gave you the app.";
+  const place = state.updates.support, sends = state.updates.reports; $("#report").textContent = place ? `Copy report and open ${inDiscord(place) ? "Discord" : "the support page"}` : "Copy problem report";
+  $("#report").classList.toggle("main", !sends); $("#report-first").hidden = !sends || !!checked; $("#report-view").hidden = !checked; $("#report-self").hidden = $("#report-where").hidden = sends && !checked;
+  $("#report-where").textContent = (sends ? "You can also post it yourself. " : "") + (place ? `${inDiscord(place) ? "Discord opens by itself." : "The support page opens in your browser."} Paste the report there with Ctrl+V, or add the saved file.` : "Send it to the person who gave you the app.");
+  $("#report-promise").textContent = sends ? "Nothing is sent until you press Send report. It goes to a private channel for the people who make this app." : "Nothing is sent by itself: you can read it all before you post it.";
   const u = state.updates; if (version && version !== u.version) return location.reload(); version = u.version;
   $("#version").textContent = "Version " + u.version;
   $("#update-bar").hidden = !u.offer || later === u.offer.version;
@@ -596,12 +598,31 @@ confirmPress($("#update-back"), "Press again to go back", () => updating("back",
 const inDiscord = url => /^https:\/\/discord\.(gg|com)\//.test(url);
 const openLink = url => call("/api/link", {url}).catch(() => {});
 document.addEventListener("click", e => { const a = e.target.closest("a[target=_blank]"); if (a) { e.preventDefault(); openLink(a.href); } });
-async function reportText() {  // the user's own words first, then the details
+let checked = null;  // the report the user is reading. Exactly this is sent, copied or saved.
+const asText = r => `What happened:\n${r.what}\n\nReach me: ${r.who || "not given"}\n\n----------\n${r.details}`;
+async function makeReport() {  // the user's own words first, then the details
   const what = $("#report-what").value.trim(), who = $("#report-who").value.trim();
-  if (!what) { $("#report-what").focus(); toast("Write in a few words what happened first."); return ""; }
+  if (!what) { $("#report-what").focus(); toast("Write in a few words what happened first."); return null; }
   const r = await fetch("/api/report", {headers: {"X-Stream-HQ": "1"}}); if (!r.ok) throw 0;
-  return `What happened:\n${what}\n\nReach me: ${who || "not given"}\n\n----------\n${await r.text()}`;
+  return {what, who, details: await r.text()};
 }
+async function reportText() { const r = checked || await makeReport(); return r ? asText(r) : ""; }
+function showReport(report) {
+  checked = report; $("#report-text").value = report ? asText(report) : ""; $("#report-note").textContent = "";
+  $("#report-send").disabled = false; $("#report-send").textContent = "Send report"; drawUpdates();
+}
+$("#report-what").oninput = $("#report-who").oninput = () => { if (checked) showReport(null); };  // new words have to be read again
+$("#report-check").onclick = async () => {
+  try { const report = await makeReport(); if (report) { showReport(report); $("#report-send").scrollIntoView({block: "nearest"}); } } catch { toast("The report could not be made. Try again."); }
+};
+$("#report-send").onclick = async () => {
+  const button = $("#report-send"), report = checked; button.disabled = true; button.textContent = "Sending…"; $("#report-note").textContent = "";
+  try {
+    await call("/api/report/send", report); if (checked === report) { $("#report-what").value = $("#report-who").value = ""; showReport(null); } toast("Your report was sent. Thank you!");
+  } catch (error) {
+    if (checked === report) { button.disabled = false; button.textContent = "Try again"; $("#toast").hidden = true; $("#report-note").textContent = error instanceof TypeError ? "Stream HQ Lite isn't answering." : error.message; }
+  }
+};
 $("#report").onclick = async () => {
   try {
     const text = await reportText(), place = state.updates.support; if (!text) return;

@@ -3,8 +3,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "app" / "program")]
 from unittest import mock
-import io, urllib.error, urllib.request, zipfile
-import addons, colors, engine, fakes, game7d, gifts, packages, phone, shortcuts, store, tikfinity
+import http.server, io, urllib.error, urllib.request, zipfile
+import addons, colors, engine, fakes, game7d, gifts, packages, phone, reports, shortcuts, store, tikfinity
 
 
 def with_seven(e):
@@ -636,6 +636,32 @@ class Style(Base):
             store.set_icon(e.folder, png + b"square"); self.assertEqual(store.logo(e.folder), png + b"square"); store.set_icon(e.folder, png + b"wide", "logo")
             self.assertTrue(e.overlay_state()["show"]["icon"]); self.assertEqual((store.icon(e.folder), store.logo(e.folder)), (png + b"square", png + b"wide"))
             store.set_icon(e.folder, b""); self.assertFalse(e.overlay_state()["show"]["icon"]); self.assertEqual(store.logo(e.folder), png + b"app")
+
+
+class Reports(unittest.TestCase):
+    def relay(self, status, body):
+        got = []
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                got.append((self.headers, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+                self.send_response(status); self.end_headers(); self.wfile.write(body)
+            def log_message(self, *a): pass
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H); threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
+        return f"http://127.0.0.1:{server.server_port}/", got
+
+    def test_sending(self):
+        address, got = self.relay(200, b'{"ok": true}')
+        reports.send(address, "1.2", "It broke é", "me", "details\udc00"); head, body = got[0]
+        self.assertEqual(body, dict(what="It broke é", who="me", version="1.2", details="details?")); self.assertEqual((head["X-Stream-HQ"], head["User-Agent"]), ("1", "StreamHQLite"))
+        with self.assertRaisesRegex(ValueError, "what happened"): reports.send(address, "1.2", "  ", "", "")
+        self.assertEqual(len(got), 1)
+
+    def test_not_sent(self):
+        with self.assertRaisesRegex(ValueError, "by itself.*Copy"): reports.send("", "1.2", "x", "", "")
+        for status, body, says in ((429, b"{}", "Too many"), (502, b"{}", "get through"), (200, b"<html>", "get through"), (200, b"[]", "get through"), (200, b"{}", "get through")):
+            with self.assertRaisesRegex(ValueError, says + ".*Copy the report"): reports.send(self.relay(status, body)[0], "1.2", "x", "", "")
+        with self.assertRaisesRegex(ValueError, "get through"): reports.send("http://127.0.0.1:9/", "1.2", "x", "", "")
 
 
 class PhoneControl(Base):
