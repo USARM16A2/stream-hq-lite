@@ -35,7 +35,7 @@ input[type=color]{height:40px;padding:4px}
 #stage{position:relative;overflow:hidden;margin:0 auto 10px;background:repeating-conic-gradient(var(--field) 0 25%,var(--panel) 0 50%) 0 0/28px 28px;border-radius:6px}
 #stage iframe{color-scheme:light;border:0;transform-origin:0 0;position:absolute;left:0;top:0}
 #timer{font-variant-numeric:tabular-nums;font-size:20px}
-#update-bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 22px;background:var(--panel);border-bottom:2px solid var(--accent)}
+#update-bar,#addon-bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 22px;background:var(--panel);border-bottom:2px solid var(--accent)}
 #offline{background:var(--warn);color:#231a00;padding:10px 22px}
 #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--ink);padding:10px 18px;border-radius:8px;max-width:90vw}
 body:not(.has-seven) .only-seven,body:not(.is-seven) .seven,body:not(.has-game) .game{display:none}
@@ -48,6 +48,7 @@ dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);bo
 #profile-list .row{flex-wrap:nowrap;margin:6px 0}#profile-list input{flex:1;min-width:0}
 @media(max-width:860px){.side{max-width:none}}
 #page-commands td select{min-width:190px}#page-commands td.amount input{min-width:76px;width:76px}.fields.two{grid-template-columns:1fr 1fr;margin-top:12px}.social{flex-wrap:nowrap}.social input,.social select{min-width:0;flex:1}#welcome .source{margin:8px 0}.own-icon{border-radius:6px;object-fit:contain}
+.addon-tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.starter>div:first-child{min-width:0;flex:1}.addon-tools input{flex:1 1 220px;min-width:0}#update-bar[hidden],#addon-bar[hidden]{display:none}
 .starter{display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:8px 0}.starter span{display:block;color:var(--soft)}
 td.tools{white-space:nowrap}.hint{margin-top:10px}
 .gift-icon{width:44px;height:40px;padding:2px;display:grid;place-items:center;font-size:20px}.gift-icon img{width:34px;height:34px;object-fit:contain}

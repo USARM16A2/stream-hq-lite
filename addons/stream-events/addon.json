@@ -2,6 +2,9 @@
  "id": "stream-events",
  "name": "Stream Events",
  "version": "1.0.0",
+ "date": "2027-01-01",
+ "needs": "1.10",
+ "notes": ["First version"],
  "extends": "stream",
  "rewards": []
 }

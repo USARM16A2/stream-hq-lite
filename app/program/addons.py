@@ -2,6 +2,7 @@
 
 They live in the settings folder under addons, so updates never touch them. web/addon-guide.txt says how to write one.
 """
+import contextlib
 import importlib.util
 import io
 import json
@@ -14,6 +15,8 @@ import time
 import uuid
 import zipfile
 from pathlib import Path, PurePosixPath
+
+import gamemods
 
 LIMIT = 50_000_000
 
@@ -40,6 +43,9 @@ class AddOn:
         self.folder, self.id = folder, folder.name
         self.name = " ".join(str(info.get("name") or folder.name).split())[:30]
         self.extends = str(info.get("extends") or "")  # "seven": adds to the built-in 7 Days to Die instead of being a game of its own. "stream": no game, see extras.py
+        self.version = str(info.get("version") or "")[:20]
+        self.date = str(info.get("date") or "") if re.fullmatch(r"\d{4}-\d\d-\d\d", str(info.get("date"))) else ""  # when this version came out
+        self.game_mod = gamemods.spec(info.get("game_mod"))  # a part of it that goes in the game's own folder
         self.friends = info.get("friends") is True  # its game mod can take rewards from friends who join, see friends.py
         self.rewards = {}
         self.panel = info.get("panel") is True  # has its own controls on the Live tab, see panels.py
@@ -70,6 +76,9 @@ class AddOn:
         return action in self.rewards and self.rewards[action]["danger"]
 
     def module(self):
+        for known, module in list(sys.modules.items()):  # its other files too: after an update they are new ones
+            if str(getattr(module, "__file__", None) or "").startswith(str(self.folder.parent) + os.sep):
+                del sys.modules[known]
         name = "streamhq_addon_" + uuid.uuid4().hex[:8]  # a new name each time, so an edited file is read again
         spec = importlib.util.spec_from_file_location(name, self.folder / "addon.py")
         module = importlib.util.module_from_spec(spec)
@@ -184,8 +193,12 @@ def put_away(folder, parts):
         shutil.move(str(path), str(place / path.name))
 
 
-def install(folder, data):
-    """Unpack an add-on zip. One that was already there is kept next to it as a backup."""
+def install(folder, data, only=None, version=None, lock=None):
+    """Unpack an add-on zip. One that was already there is kept next to it as a backup.
+
+    `only`: the id it has to have. `version`: this is an update the app offered, so its code is tried first and the user's
+    settings.json stays. `lock` is held while the files change places.
+    """
     wrong = "That isn't a Stream HQ Lite add-on. It has to be a zip with addon.json and addon.py in it. Nothing was changed."
     place = folder / "addons"
     staging = place / ("New-" + uuid.uuid4().hex[:8])
@@ -200,6 +213,8 @@ def install(folder, data):
             identity = str(info.get("id", "")).lower()
             if not re.fullmatch(r"[a-z0-9_-]{1,40}", identity):
                 raise ValueError("The add-on's id can only use small letters, numbers, - and _. Nothing was changed.")
+            if only and identity != only or version and info.get("version") != version:
+                raise ValueError("That is a different add-on or version. Nothing was changed.")
             for file in files:
                 path = PurePosixPath(file.filename)
                 if heads[0].parts and path.parts[:len(heads[0].parts)] != heads[0].parts:
@@ -211,11 +226,25 @@ def install(folder, data):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(bundle.read(file))
         compile((staging / "addon.py").read_text(encoding="utf-8-sig"), "addon.py", "exec")
-        AddOn(staging)
-        target = place / identity
-        if target.exists():
-            os.replace(target, place / f"Before {time.strftime('%Y-%m-%d %H%M%S')} {identity}")
-        os.replace(staging, target)
+        addon, target = AddOn(staging), place / identity
+        if version:
+            try:
+                addon.module()
+            except Exception:
+                logging.exception("The new version of add-on %s", identity)
+                raise ValueError("The new version has a mistake in it, so the old one stays. Nothing was changed.") from None
+        with lock or contextlib.nullcontext():
+            if version and (target / "settings.json").is_file():
+                shutil.copy2(target / "settings.json", staging / "settings.json")
+            before = place / f"Before {time.strftime('%Y-%m-%d %H%M%S')} {uuid.uuid4().hex[:4]} {identity}"
+            if target.exists():
+                os.replace(target, before)
+            try:
+                os.replace(staging, target)
+            except OSError:
+                if before.exists():
+                    os.replace(before, target)
+                raise
         return identity
     except SyntaxError as error:
         raise ValueError(f"addon.py has a mistake on line {error.lineno}. Nothing was changed. Tell your AI assistant.") from None

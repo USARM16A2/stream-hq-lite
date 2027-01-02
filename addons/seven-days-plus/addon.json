@@ -1,7 +1,11 @@
 {
  "id": "seven-days-plus",
  "name": "7 Days to Die Plus",
- "version": "1.2.0",
+ "version": "1.2.1",
+ "date": "2027-01-02",
+ "needs": "1.9",
+ "notes": ["Its game mod can now be installed and updated from Setup in Stream HQ Lite"],
+ "game_mod": {"folder": "StreamHQ_SevenDaysPlus", "steam": "7 Days To Die", "has": "7DaysToDie_Data", "user_mods": "7DaysToDie/Mods", "programs": ["7DaysToDie.exe", "7DaysToDie_EAC.exe"]},
  "friends": true,
  "extends": "seven",
  "rewards": [

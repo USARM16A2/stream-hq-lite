@@ -211,7 +211,6 @@ function drawProfiles() {
       return line;
     }));
     options($("#profile-kind"), [["general", "Overlay, chat and alerts only"], ...(state.has_seven ? [["seven", "7 Days to Die with its own reward list"]] : []), ...state.addons.filter(a => !a.problem && !a.extra).map(a => ["addon:" + a.id, "Add-on: " + a.name])], "general");
-    $("#addons").replaceChildren(...state.addons.map(a => el("li", a.problem ? `${a.name}: ${a.problem}` : a.name, a.problem ? "warn" : "")));
   }
   $$("#profiles button").forEach(b => { b.classList.toggle("on", b.dataset.profile === s.profile); b.setAttribute("aria-pressed", b.dataset.profile === s.profile); });
 }
@@ -289,6 +288,51 @@ function drawPhone(again) {
   const shown = p.links[$("#phone-address").value]; $("#phone-link").textContent = shown.link;
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
   path.setAttribute("d", shown.code.flatMap((r, y) => [...r].map((c, x) => c === "1" ? `M${x} ${y}h1v1h-1z` : "")).join("")); $("#phone-code").replaceChildren(path);
+}
+/* ---------- looking after add-ons, see addoncare.py ---------- */
+let careKey = "", careLater = "", careBusy = false;
+async function care(what, body, before) {
+  if (careBusy || unsaved()) return; careBusy = true; careKey = ""; toast(before);
+  try { const d = await call("/api/addon/" + what, body); toast(d.text); sessionStorage.setItem("told", JSON.stringify([Date.now(), d.text])); } catch {} careBusy = false; careKey = ""; refresh();
+}
+try { const [at, text] = JSON.parse(sessionStorage.getItem("told")); if (Date.now() - at < 4000) toast(text); } catch {}  // the page loads again when an add-on brought a new page.js
+const day = d => d ? new Date(d + "T12:00").toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric"}) : "", dated = (v, d) => `Version ${v}${d ? `, released ${day(d)}` : ""}`;
+const names = list => list.length < 2 ? list.join() : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
+const getBack = a => care("restore", {id: a.id}, `Getting ${a.name} back.`);
+const removeAddon = a => { if (unsaved()) return; ask(`Remove ${a.name}?`, `Its files are taken out of the app${a.mod === "old" || a.mod === "same" ? ` and out of ${a.game}` : ""}. If it has a world open, the world is saved and closed. Your profile, rewards and worlds stay on this PC, so they're still there if you add it again.`, "Remove", "Keep it", () => care("remove", {id: a.id}, `Removing ${a.name}.`)); };
+const gamePart = (a, folder) => care("game", {id: a.id, ...(folder === undefined ? {} : {folder})}, "One moment.");
+function careRow(name, text, warn, ...tools) {
+  const line = el("li", "", "starter"), about = el("div"), box = el("div", "", "addon-tools"); about.append(el("b", name), ...text.filter(Boolean).map((t, i) => el("span", t, warn && !i ? "warn" : ""))); box.append(...tools); line.append(about, box); return line;
+}
+const tool = (text, name, go, main) => { const b = el("button", text, main ? "main" : ""); b.setAttribute("aria-label", `${text}: ${name}`); b.onclick = go; return b; };
+const GAME_PART = {missing: g => [`For everything it can do, it also needs a part in ${g}. Close the game first.`, "Put it in the game"], old: g => [`${g} still has the older part. Close the game, then update it.`, "Update it in the game"]};
+function drawCare() {
+  const c = state.addon_care, key = JSON.stringify(c); if (!c) return;
+  if (key !== careKey && !$("#addons input:focus")) {
+    careKey = key;
+    $("#addons").replaceChildren(...c.missing.map(a => a.removed ? careRow(a.name, ["Removed. Its profile and rewards are still here. To use them, add the add-on again. To get rid of them, remove the profile under Profiles."]) :
+      careRow(a.name, ["Its files are gone from this PC. Your rewards and worlds are still here.", a.can ? "" : "Download it again, then press Add a downloaded add-on."], true, ...(a.can ? [tool("Get it back", a.name, () => getBack(a), true)] : []), tool("Remove", a.name, () => removeAddon(a)))),
+    ...c.rows.map(a => {
+      if (!a.installed) return careRow(a.name, [a.problem], true, tool("Check the folder again", a.name, () => $("#addon-check").click()));
+      const part = GAME_PART[a.mod]?.(a.game), tools = [], text = [a.problem || (a.version ? dated(a.version, a.date) + (a.newest ? ". You have the newest version." : "") : "")];
+      if (a.offer) { text.push(`New: ${dated(a.offer.version, a.offer.date).replace("V", "v")}. ${a.offer.notes.join(". ")}`); tools.push(tool("Update", a.name, () => care("update", {id: a.id}, `Updating ${a.name}.`), true)); }
+      if (a.needs) text.push(`Version ${a.needs} is out. Update Stream HQ Lite first, under Updates.`);
+      if (part && !a.offer) { text.push(part[0]); tools.push(tool(part[1], a.name, () => gamePart(a), true)); }
+      if (a.mod === "lost") {
+        text.push(`${a.game} wasn't found. In Steam, right-click it, choose Manage, then Browse local files. Copy that folder's address and paste it here.`);
+        const box = Object.assign(el("input"), {placeholder: "The game's folder", maxLength: 400}); box.setAttribute("aria-label", `Folder of ${a.game}`); tools.push(box, tool("Put it in the game", a.name, () => { const folder = box.value; box.blur(); gamePart(a, folder); }));
+      }
+      return careRow(a.name, text, !!a.problem, ...tools, tool("Remove", a.name, () => removeAddon(a)));
+    }));
+  }
+  $("#addon-message").hidden = !c.message; $("#addon-message").textContent = c.message;
+  const here = c.missing.find(a => a.removed && "addon:" + a.id === state.kind), lost = c.missing.filter(a => !a.removed), back = lost.filter(a => a.can), ready = c.rows.filter(a => a.offer), old = c.rows.find(a => a.mod === "old"), gone = here || lost.length;
+  const say = lost.length ? [`The files of ${names(lost.map(a => a.name))} are gone from this PC, so the rewards and buttons are missing. Nothing else is lost.`, back.length > 1 ? "Get them back" : back.length ? "Get it back" : "Open Setup", () => back.length > 1 ? care("restore", {}, "Getting them back.") : back.length ? getBack(back[0]) : goTo("addons")] :
+    here ? [`${here.name} was removed, so this profile can't do anything in the game. Add it again, or remove the profile.`, "Open Setup", () => goTo("addons")] :
+    ready.length ? [ready.map(a => `${a.name} ${a.offer.version} is ready. ${a.offer.notes.join(". ")}`).join(" · "), ready.length > 1 ? "Update add-ons" : "Update add-on", () => care("update", {}, "Updating.")] :
+    old ? [`${old.name}: ${GAME_PART.old(old.game)[0]}`, "Update it in the game", () => gamePart(old)] : null;
+  const bar = $("#addon-bar"); bar.hidden = !say || careLater === say[0] || (!gone && !$("#update-bar").hidden); if (!say) return;
+  if ($("#addon-bar-text").textContent !== say[0]) $("#addon-bar-text").textContent = say[0]; $("#addon-bar-go").textContent = say[1]; $("#addon-bar-go").onclick = say[2]; $("#addon-bar-later").onclick = () => { careLater = say[0]; drawCare(); };
 }
 $("#addon-folder").onclick = () => press("addon/folder");
 $("#addon-check").onclick = () => { if (!unsaved()) call("/api/addon/check", {}).then(d => { toast(d.text); refresh(); }, () => {}); };
@@ -532,7 +576,7 @@ function draw() {
   if (startersKey !== (startersKey = state.starters.map(x => x.name).join("|"))) $("#starters").replaceChildren(...state.starters.map((x, number) => { const line = el("li", "", "starter"), text = el("div"), b = el("button", "Add"); b.setAttribute("aria-label", "Add " + x.name); text.append(el("b", x.name), el("span", x.about)); b.onclick = () => unsaved() || call("/api/starter", {number}).then(() => { toast(`Added. It's the profile you're in now.`); refresh(); }, () => {}); line.append(text, b); return line; }));
   if ($("#welcome").open) welcomeDraw();
   if (!s.welcomed && !$("#welcome").open && !welcomed) { welcomed = true; $("#welcome-name").value = s.stream_name === "My Stream" ? "" : s.stream_name; welcomeDraw(); $("#welcome").showModal(); }
-  $("#launch").textContent = state.launch; drawUpdates();
+  $("#launch").textContent = state.launch; drawUpdates(); drawCare();
   $("#setup-local").hidden = s.game.mode !== "local"; $("#setup-server").hidden = s.game.mode !== "server";
   for (const f of $$("[data-set]")) if (f !== document.activeElement) { const v = dig(s, f.dataset.set) || (f.type === "color" ? s.accent : dig(s, f.dataset.set)); if (f.type === "checkbox") f.checked = v; else if (f.value !== String(v)) f.value = v; }
   const can = s.profile + JSON.stringify(state.actions);
@@ -588,7 +632,7 @@ function drawFriends() {
 }
 let appIconKey = "", giftCountKey = "", designKey = "", previewKey = "", welcomed = false, actionKey = "", later = "", version = "";
 function drawUpdates() {
-  const news = {updates: !!state.updates.offer, addons: state.addons.some(a => a.problem)}; $$("#setup-items button").forEach(b => b.classList.toggle("news", !!news[b.dataset.page]));
+  const news = {updates: !!state.updates.offer, addons: state.addons.some(a => a.problem) || state.addon_care?.rows.some(a => a.offer || a.mod === "old") || state.addon_care?.missing.some(a => !a.removed)}; $$("#setup-items button").forEach(b => b.classList.toggle("news", !!news[b.dataset.page]));
   if (openedIn.setup === "game" && state.kind !== "seven") openPage("stream");
   const place = state.updates.support, sends = state.updates.reports; $("#report").textContent = place ? `Copy report and open ${inDiscord(place) ? "Discord" : "the support page"}` : "Copy problem report";
   $("#report").classList.toggle("main", !sends); $("#report-first").hidden = !sends || !!checked; $("#report-view").hidden = !checked; $("#report-self").hidden = $("#report-where").hidden = sends && !checked;
@@ -617,7 +661,7 @@ async function updating(what, yes = "Update now", body = "{}", now = "") {  // w
 }
 $("#update-now").onclick = $("#update-install").onclick = () => updating("install");
 $("#update-later").onclick = () => { later = state.updates.offer.version; drawUpdates(); };
-$("#update-check").onclick = () => { later = ""; press("update/check"); };
+$("#update-check").onclick = () => { later = careLater = ""; press("update/check"); };
 $("#update-file").onclick = () => $("#update-pick").click();
 $("#update-pick").onchange = async e => {
   const file = e.target.files[0]; e.target.value = ""; if (!file) return;

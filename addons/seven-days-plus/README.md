@@ -17,14 +17,18 @@ The 7 Days to Die add-on for Stream HQ Lite. People who don't add it see nothing
 For everything, you need a world you host yourself on Windows. On a dedicated server only the rewards in the first line above work.
 1. In Stream HQ Lite, turn rewards off. In **Setup**, press **Add a downloaded add-on** and choose `7-Days-to-Die-Plus.zip`.
 2. Follow **7 Days to Die** in Setup to connect the game. It takes one line in Steam.
-3. Press **Open the add-ons folder**, open `seven-days-plus`, and run **Install the game mod** with the game closed.
+3. Close the game. In **Setup** under **Games and add-ons**, press **Put it in the game**. In Stream HQ Lite 1.9 and older, press **Open the add-ons folder** instead, open `seven-days-plus`, and run **Install the game mod**.
 4. Start the game **without Easy Anti-Cheat**. The game doesn't load mods like this one with it on.
 5. Turn rewards on. The Live tab should say "Game mod 1.2.0". Try a reward from Setup before you go live.
 
 In Stream HQ Lite 1.7.3 and older, the add-on gets its own profile with its own reward list. In newer versions it brings in the
 7 Days to Die profile, or adds to the one you already have.
 
-To take it out: run **Remove the game mod**, then delete the `seven-days-plus` folder. The profile and
+**Updates:** when a newer version is out, the app says so at the top. **Update add-on** updates the add-on, and the game mod with it when the game
+is closed. If the game is open, close it and press **Update it in the game**. Your rewards, settings and world stay. When you play in
+a friend's world, both of you should have the same version.
+
+To take it out: press **Remove** next to it in Setup. That takes the game mod out too. The profile and
 its basic rewards keep working until you remove the profile in Setup under Profiles.
 
 ## Friends' rewards in your world
@@ -57,7 +61,7 @@ does. Save it and the game uses it within a few seconds. Updates never replace i
 | `source/build.cmd` | Rebuilds the DLL with the compiler that comes with Windows. |
 | `StreamHQ_SevenDaysPlus` | What goes into the game's `Mods` folder. |
 
-- To add an effect: a line in `Effects` in `Command.cs`, a line in `addon.json`, then `build.cmd` and **Install the game mod**.
+- To add an effect: a line in `Effects` in `Command.cs`, a line in `addon.json`, then `build.cmd` and **Update it in the game**.
 - Change `id`, `name`, the mod's folder name and `ModInfo.xml` if you share your own version, so it doesn't replace this one.
 - The effects and events are the game's own Twitch ones, started without Twitch. Mod packs can rename or remove them; the add-on then
   says so and drops the reward.

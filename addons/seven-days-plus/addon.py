@@ -12,8 +12,8 @@ from game7d import Game
 
 EFFECT_SECONDS = 30
 PATIENCE = 60  # seconds to keep trying an event the game is busy with, because everything behind it waits too
-NO_MOD = ("The game mod isn't installed yet. In Setup, press Open the add-ons folder, open seven-days-plus, "
-          "run Install the game mod, and restart the game.")
+NO_MOD = ("The game mod isn't installed yet. Close the game. In Setup, under Games and add-ons, press Put it in the game, "
+          "then start the game again.")
 
 
 class NamedSpawns:

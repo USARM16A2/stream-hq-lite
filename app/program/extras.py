@@ -61,6 +61,8 @@ class Extras:
         for identity, (addon, extra) in self.all.items():
             try:
                 rows.append(dict(id=identity, name=addon.name, stamp=str(addon.stamp()), **extra.state()))
+            except FileNotFoundError:
+                pass  # its files were deleted; addoncare.py offers to put them back
             except Exception:
                 logging.exception("Add-on %s", identity)
         return rows

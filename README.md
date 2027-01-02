@@ -23,7 +23,7 @@ A lightweight Windows control panel for streamers on TikTok, Twitch and YouTube.
 - **Phone control** on your own Wi-Fi: read chat, switch profiles, run rewards.
 - **Prompt library** for changing designs or connecting other games with an AI assistant, through add-ons.
 - **Games are add-ons:** the app has no games in it until you add one, so you never see the ones you don't play. The first is [7 Days to Die Plus](addons/seven-days-plus): zombies, items, XP and air drops from gifts, the viewer's name above every creature they spawn, timed effects, supply drops and heals. [Minecraft](addons/minecraft) spawns mobs, gives items and changes the weather, in a private world the app makes and runs for you. [Stream Events](addons/stream-events) works with every game. See [all add-ons](addons).
-- **Updates** show up in the app. It installs them only when you press the button, keeps everything you made (settings, designs, profiles, add-ons), makes a backup first, and goes back by itself if a new version doesn't start.
+- **Updates** show up in the app, for the app itself and for each add-on you have, with what is new. It installs them only when you press the button, keeps everything you made (settings, designs, profiles, add-ons), makes a backup first, and goes back by itself if a new version doesn't start.
 
 It needs Windows, and TikFinity Desktop for TikTok or Streamer.bot for YouTube. Twitch needs nothing extra. Everything runs on your own computer.
 
@@ -36,6 +36,6 @@ This page holds the shared program and its updates. It isn't affiliated with Tik
 - `package` holds the guides and starters that go in each download. `package/HANDOFF.md` has the design notes.
 - **Shared download:** `python make_copy.py generic <runtime folder> download`. `generic/icon.svg` is the drawing behind `icon.png` (font: Inter Display Black).
 - **Ready-made copy for one person:** make `people/<name>/person.json` (`person`, `handle`, `stream_name`, `accent`, `color`, `games`) and `icon.jpg`, then `python make_copy.py people/<name> <runtime folder> <output folder>`. `people` stays off GitHub. `<runtime folder>` is `runtime` from any earlier download.
-- **Add-ons:** each has a folder in `addons` with its own README. After changing one, run `python tests/test_seven_plus.py` and `python make_addon.py addons/seven-days-plus download/7-Days-to-Die-Plus.zip`, and the same with the others' names. This doesn't send anyone an update; people add the new zip themselves.
+- **Add-ons:** each has a folder in `addons` with its own README. After changing one, raise `version`, set `date` to the day it goes out and write `notes` in its `addon.json`, set `needs` if it uses something new in the app, run its test, then `python make_addons.py` (it also fills in the table in `addons/README.md`), commit and push. Everyone who has that add-on is offered it within about 6 hours, so publish only with the owner's OK.
 - **New update:** change `version` and `notes` in `app/program/version.json`, run the files in `tests`, then `python make_update.py updates`, commit and push. Everyone is offered it within about 6 hours, so publish only with the owner's OK.
 - Something only one person wants becomes a setting that is off for everyone else.
