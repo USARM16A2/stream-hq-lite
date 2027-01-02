@@ -27,6 +27,7 @@ AGREEMENT = "https://www.minecraft.net/en-us/eula"
 PORT, CONSOLE = 25570, 25580  # not Minecraft's usual ones, so a server the user already has isn't in the way
 ADDRESS = f"localhost:{PORT}"
 OLD_START = "Start test world.cmd"  # only in worlds made by the first test versions of this add-on
+OLD_PLACE = Path.home() / "Stream HQ Minecraft test"
 LEVEL = "test-world"
 
 
@@ -115,10 +116,12 @@ class World:
 
     # ---------- what is there ----------
     def folder(self):
+        """The server that rewards go to, or a world from the first test versions that was left where they put it."""
         try:
-            return self.place / read_lines(self.options)["server_folder"]
+            chosen = self.place / read_lines(self.options)["server_folder"]
         except (OSError, KeyError):
-            return None
+            chosen = None
+        return next((f for f in (chosen, None if self.made() else OLD_PLACE) if f and (f / "server.properties").is_file()), None)
 
     def info(self):
         try:
@@ -182,13 +185,13 @@ class World:
         if running == "starting":
             return dict(text="The world is starting. The first time takes a minute or two.", status="waiting", buttons=[stop | dict(off=True)])
         old = folder and folder != self.home and (folder / OLD_START).is_file()
-        if running and (old or folder == self.home):
-            version = self.info().get("version") if folder == self.home else ""
+        if running and folder == self.home:
+            version = self.info().get("version")
             return dict(text="Your world is open. Minecraft can join it.", status="ready", copy=ADDRESS,
                         notes=[f"Open Minecraft: Java Edition{f', version {version}' if version else ''}.", "Choose Multiplayer, then Direct Connection.", "Paste the address above and join.", "Turn rewards on below."], buttons=[stop])
         if old:
-            return dict(text="You have a test world in a folder of its own. Move it here to start and stop it with a button. Nothing in the world is lost.", **{k: v for k, v in trouble.items() if k == "status"},
-                        notes=[self.problem] if self.problem else [], buttons=[dict(id="move", label="Move it here", main=True)])
+            return dict(text="You already made a test world. Press the button to bring it into this app and open it. Everything in it is kept, and its old folder goes away.",
+                        buttons=[dict(id="move", label="Use my test world", main=True)]) | trouble
         if folder and folder != self.home:
             return dict(text=f"Rewards go to your own server in {folder}. Start and stop it yourself.")
         if self.made():
@@ -206,6 +209,9 @@ class World:
             if self.busy:
                 raise Failed("One moment, it's still busy.")
             self.looked = 0
+            old = self.folder() and (self.folder() / OLD_START).is_file()
+            if button == "move" and old:  # also when it is open in its own window
+                return self.work("Bringing your world into the app. This takes a minute or two.", self.move)
             running = self.running()
             if button == "stop":
                 return self.stop() if running == "ready" else None
@@ -220,8 +226,6 @@ class World:
                 self.start()
             elif button == "update" and self.made() and self.newer:
                 self.work("Copying your world, then getting the new version.", self.update)
-            elif button == "move" and self.folder() and (self.folder() / OLD_START).is_file():
-                self.work("Moving your world.", self.move)
             elif button == "folder" and hasattr(os, "startfile"):
                 os.startfile(self.home)
 
@@ -276,6 +280,18 @@ class World:
         old = self.folder()
         if self.home.exists() or not old or not (old / OLD_START).is_file():
             raise Failed("There is no world to move.")
+        set_line(self.options, "server_folder", str(old))  # where its console is
+        if self.answers():
+            self.stop()
+            for _ in range(60):
+                self.looked = 0
+                if not self.answers():
+                    break
+                time.sleep(0.5)
+            else:
+                raise Failed("The test world didn't close. Type stop in its window, then press the button again.")
+            time.sleep(2)  # it still lets go of its files
+            self.stopping = 0
         new = self.place / "world.new"
         shutil.rmtree(new, ignore_errors=True)
         shutil.copytree(old, new)  # the old one goes last, so a hitch never costs the world
@@ -294,6 +310,7 @@ class World:
                 (desktop / "Minecraft test world.lnk").unlink(missing_ok=True)
             except OSError:
                 pass
+        self.start()
 
     def update(self):
         about = newest()
