@@ -1,8 +1,10 @@
 {
- "version": "1.9.9",
+ "version": "1.10",
  "notes": [
-  "Live tab, games: an add-on can bring its own buttons, such as making and starting a private Minecraft world",
-  "Add-ons: one can now work with every game, such as Stream Events"
+  "New add-on, Minecraft: viewers spawn mobs, give you items and change the weather. No mods needed",
+  "Live tab, Minecraft: make, start and stop a private world with a button",
+  "New add-on, Stream Events: gift history, random bosses, combos, group calls and safe time, in any game",
+  "Setup, Games and add-ons: both are on the download page there. You only see what you add"
  ],
  "support": "https://discord.gg/VunnxB3PjN",
  "reports": "https://stream-hq-lite.avarice777-hq.workers.dev/",

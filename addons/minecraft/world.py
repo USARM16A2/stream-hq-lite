@@ -26,9 +26,7 @@ JAVAS = "https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a7
 AGREEMENT = "https://www.minecraft.net/en-us/eula"
 PORT, CONSOLE = 25570, 25580  # not Minecraft's usual ones, so a server the user already has isn't in the way
 ADDRESS = f"localhost:{PORT}"
-OLD_START = "Start test world.cmd"  # only in worlds made by the first test versions of this add-on
-OLD_PLACE = Path.home() / "Stream HQ Minecraft test"
-LEVEL = "test-world"
+LEVEL = "stream-world"
 
 
 def read_lines(path):
@@ -116,12 +114,12 @@ class World:
 
     # ---------- what is there ----------
     def folder(self):
-        """The server that rewards go to, or a world from the first test versions that was left where they put it."""
+        """The server that rewards go to, if it is really there."""
         try:
             chosen = self.place / read_lines(self.options)["server_folder"]
         except (OSError, KeyError):
-            chosen = None
-        return next((f for f in (chosen, None if self.made() else OLD_PLACE) if f and (f / "server.properties").is_file()), None)
+            return None
+        return chosen if (chosen / "server.properties").is_file() else None
 
     def info(self):
         try:
@@ -184,14 +182,10 @@ class World:
             return dict(text="Saving and closing the world.", status="waiting", buttons=[stop | dict(off=True)])
         if running == "starting":
             return dict(text="The world is starting. The first time takes a minute or two.", status="waiting", buttons=[stop | dict(off=True)])
-        old = folder and folder != self.home and (folder / OLD_START).is_file()
         if running and folder == self.home:
             version = self.info().get("version")
             return dict(text="Your world is open. Minecraft can join it.", status="ready", copy=ADDRESS,
                         notes=[f"Open Minecraft: Java Edition{f', version {version}' if version else ''}.", "Choose Multiplayer, then Direct Connection.", "Paste the address above and join.", "Turn rewards on below."], buttons=[stop])
-        if old:
-            return dict(text="You already made a test world. Press the button to bring it into this app and open it. Everything in it is kept, and its old folder goes away.",
-                        buttons=[dict(id="move", label="Use my test world", main=True)]) | trouble
         if folder and folder != self.home:
             return dict(text=f"Rewards go to your own server in {folder}. Start and stop it yourself.")
         if self.made():
@@ -209,9 +203,6 @@ class World:
             if self.busy:
                 raise Failed("One moment, it's still busy.")
             self.looked = 0
-            old = self.folder() and (self.folder() / OLD_START).is_file()
-            if button == "move" and old:  # also when it is open in its own window
-                return self.work("Bringing your world into the app. This takes a minute or two.", self.move)
             running = self.running()
             if button == "stop":
                 return self.stop() if running == "ready" else None
@@ -275,46 +266,10 @@ class World:
         if "most_mobs" not in read_lines(self.options):
             set_line(self.options, "most_mobs", "25")
 
-    def move(self):
-        """A world from the first test versions, which had a folder and windows of its own."""
-        old = self.folder()
-        if self.home.exists() or not old or not (old / OLD_START).is_file():
-            raise Failed("There is no world to move.")
-        set_line(self.options, "server_folder", str(old))  # where its console is
-        if self.answers():
-            self.stop()
-            for _ in range(60):
-                self.looked = 0
-                if not self.answers():
-                    break
-                time.sleep(0.5)
-            else:
-                raise Failed("The test world didn't close. Type stop in its window, then press the button again.")
-            time.sleep(2)  # it still lets go of its files
-            self.stopping = 0
-        new = self.place / "world.new"
-        shutil.rmtree(new, ignore_errors=True)
-        shutil.copytree(old, new)  # the old one goes last, so a hitch never costs the world
-        about = newest()
-        self.server(about, new)
-        set_line(new / "server.properties", "white-list", "false")
-        (new / OLD_START).unlink()
-        os.replace(new, self.home)
-        self.use()
-        try:
-            shutil.rmtree(old)
-        except OSError as error:
-            logging.warning("The old Minecraft folder couldn't be removed: %s", error)
-        for desktop in (Path.home() / "Desktop", Path.home() / "OneDrive" / "Desktop"):  # its shortcut, which leads nowhere now
-            try:
-                (desktop / "Minecraft test world.lnk").unlink(missing_ok=True)
-            except OSError:
-                pass
-        self.start()
-
     def update(self):
         about = newest()
-        level, copy = self.home / LEVEL, self.home / f"{LEVEL} before {about['id']}"
+        name = Path(read_lines(self.home / "server.properties").get("level-name") or LEVEL).name
+        level, copy = self.home / name, self.home / f"{name} before {about['id']}"
         if level.is_dir() and not copy.exists():
             shutil.copytree(level, copy.with_name("copy.new"), dirs_exist_ok=True)
             os.replace(copy.with_name("copy.new"), copy)

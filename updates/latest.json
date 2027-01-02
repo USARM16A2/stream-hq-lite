@@ -1,9 +1,11 @@
 {
- "version": "1.9.7",
- "file": "Stream-HQ-Lite-update-1.9.7.zip",
- "sha256": "cf5fe622304bbef13b702cbb3f1285926d6ef7a5becee683ceb9fb7def7c7798",
+ "version": "1.10",
+ "file": "Stream-HQ-Lite-update-1.10.zip",
+ "sha256": "a1043f357d26f3e184e4d3ae88d09b0c5fb3b92d728e05f6dc682e808eaa2f14",
  "notes": [
-  "Setup tab, problem report: read it, press Send report, and it arrives by itself. No Discord needed",
-  "Connections: an old, expired certificate left on a PC no longer gets in the way"
+  "New add-on, Minecraft: viewers spawn mobs, give you items and change the weather. No mods needed",
+  "Live tab, Minecraft: make, start and stop a private world with a button",
+  "New add-on, Stream Events: gift history, random bosses, combos, group calls and safe time, in any game",
+  "Setup, Games and add-ons: both are on the download page there. You only see what you add"
  ]
 }

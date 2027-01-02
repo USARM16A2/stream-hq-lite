@@ -1,7 +1,7 @@
 {
  "id": "minecraft",
  "name": "Minecraft",
- "version": "0.2.1",
+ "version": "1.0.0",
  "panel": true,
  "rewards": [
   {"id": "spawn:random", "label": "Random monsters", "max": 50, "danger": true},

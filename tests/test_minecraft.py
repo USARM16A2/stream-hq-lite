@@ -1,5 +1,5 @@
 """The Minecraft add-on, against a pretend server that speaks the remote console's protocol."""
-import json, os, re, shutil, socketserver, struct, sys, threading, time, unittest
+import json, os, re, socketserver, struct, sys, threading, time, unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_lite import Base, addons, engine, packages, store, until
@@ -154,38 +154,17 @@ class Minecraft(Base):
         with self.assertRaisesRegex(ValueError, "Stop the world"): p.press("start", False)
         p.press("stop", False); self.assertTrue(until(lambda: "closed" in p.state()["text"])); self.assertEqual(p.state()["status"], "")
         type(p.current()).__init__.__globals__["world"].newest = lambda: dict(id="26.5", javaVersion=dict(component="java-x"), downloads=dict(server=dict(url="jar", sha1="")))
-        (home / "test-world").mkdir(); (home / "test-world/level.dat").write_text("mine")
+        (home / "stream-world").mkdir(); (home / "stream-world/level.dat").write_text("mine")
         p.press("start", False); self.assertTrue(until(lambda: w.newer == "26.5" and p.state()["status"] == "ready")); p.close(); self.assertTrue(until(lambda: "update" in [b["id"] for b in p.state()["buttons"]]))
-        p.press("update", False); self.assertTrue(until(lambda: "26.5" in p.state()["text"] and not w.busy)); self.assertEqual((home / "test-world before 26.5/level.dat").read_text(), "mine")
+        p.press("update", False); self.assertTrue(until(lambda: "26.5" in p.state()["text"] and not w.busy)); self.assertEqual((home / "stream-world before 26.5/level.dat").read_text(), "mine")
         (home / "server.jar").write_text("raise SystemExit('ERROR: no')"); p.press("start", False); self.assertTrue(until(lambda: "closed by itself" in p.state()["text"])); self.assertEqual(p.state()["buttons"][0]["id"], "start")
 
-    @unittest.skipIf(os.name == "nt", "the pretend Java is a shell script")
-    def test_one_press_brings_the_first_test_world_in(self):
-        import subprocess
-        for opened, known in ((False, True), (True, True), (False, False)):
-            with self.subTest(opened=opened, known=known):
-                old = self.folder / "old test"; old.mkdir(); (old / "Start test world.cmd").write_text("x"); (old / "test-world").mkdir(); (old / "test-world/level.dat").write_text("mine")
-                (old / "server.properties").write_text("enable-rcon=true\nrcon.port=25580\nrcon.password=x\nwhite-list=true\n"); (old / "fake.py").write_text(FAKE_SERVER)
-                shutil.rmtree(self.folder / "Minecraft/world", ignore_errors=True); self.options.unlink(missing_ok=True)
-                if known: self.options.write_text(f"server_folder={old}\n")
-                running = subprocess.Popen([sys.executable, "fake.py"], cwd=old, stdout=subprocess.DEVNULL) if opened else None
-                if opened: self.addCleanup(running.kill); time.sleep(1)
-                p = self.panel(); module = type(p.current()).__init__.__globals__["world"]; self.fake_mojang(module); module.OLD_PLACE = old; w = p.current().world
-                self.assertEqual([b["id"] for b in p.state()["buttons"]], ["move"]); self.assertNotEqual(p.state()["status"], "ready")
-                p.press("move", False); self.addCleanup(lambda w=w: w.process and w.process.kill())
-                self.assertTrue(until(lambda: p.state()["status"] == "ready", 15), p.state()); self.assertFalse(old.exists())
-                if opened: self.assertIsNotNone(running.wait(2))
-                self.assertEqual((self.folder / "Minecraft/world/test-world/level.dat").read_text(), "mine"); self.assertEqual(p.current().link.choices()["server_folder"], "world")
-                self.assertIn("white-list=false", (self.folder / "Minecraft/world/server.properties").read_text()); p.close(); self.assertTrue(until(lambda: not w.running()))
-                self.e.update_settings({"profile": "general"}); self.e.act("profile_remove", dict(id=self.e.settings["profiles"][-1]["id"]))
-
-    def test_a_folder_that_is_gone_or_half_made_means_a_fresh_start(self):
-        self.options.write_text(f"server_folder={self.folder / 'deleted'}\n"); p = self.panel(); w = type(p.current()).__init__.__globals__["world"]
-        w.OLD_PLACE = self.folder / "half"; w.OLD_PLACE.mkdir(); self.assertEqual([b["id"] for b in p.state()["buttons"]], ["make"])
+    def test_a_folder_that_is_gone_means_a_fresh_start(self):
+        self.options.write_text(f"server_folder={self.folder / 'deleted'}\n"); self.assertEqual([b["id"] for b in self.panel().state()["buttons"]], ["make"])
 
     def test_leaves_the_users_own_server_alone(self):
         p = self.panel(); self.assertEqual(p.state()["buttons"], []); self.assertIn("your own server", p.state()["text"])
-        for button in ("move", "start", "update"): p.press(button, True)
+        for button in ("start", "update"): p.press(button, True)
         self.assertTrue(until(lambda: not p.current().world.busy)); self.assertTrue(self.properties.exists()); self.assertIsNone(p.current().world.process)
 
     def test_a_failed_download_leaves_nothing_half_made(self):

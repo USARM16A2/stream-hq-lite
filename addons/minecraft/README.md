@@ -1,6 +1,6 @@
-# Minecraft
+# Minecraft add-on
 
-The Minecraft add-on for Stream HQ Lite. People who don't add it see nothing about the game.
+For Stream HQ Lite. [Download](../../download/Minecraft.zip), and leave the zip as it is. People who don't add it see nothing about the game.
 
 Gifts, follows, likes and chat commands can:
 - **Spawn mobs** near you, with the viewer's name above them: zombies, skeletons, spiders, creepers, chickens.
@@ -14,7 +14,7 @@ every Minecraft server has, so no mod is needed. It doesn't work in a normal sin
 that belongs to someone else. Made for Minecraft 26.4.
 
 ## Start
-Needs Stream HQ Lite 1.9.9 or newer.
+Needs Stream HQ Lite 1.10 or newer.
 1. In Stream HQ Lite, turn rewards off. In **Setup**, press **Add a downloaded add-on** and choose `Minecraft.zip`.
 2. On the **Live** tab, under **My Minecraft world**, read Mojang's agreement, tick the box, and press **Make my world**. The app gets
    Minecraft's server from Mojang (about 170 MB) and starts a new private world on your PC. Your own worlds stay as they are, and nobody
@@ -39,3 +39,5 @@ port (`rcon.port`) in your router. Then open `%LOCALAPPDATA%\Stream HQ Lite\Mine
 - Spawns wait while you are dead, while the limit is reached, and while the world is set to Peaceful.
 - A full inventory drops the items at your feet.
 - Weather only shows in the Overworld.
+
+NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.
