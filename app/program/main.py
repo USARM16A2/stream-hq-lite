@@ -24,6 +24,7 @@ import colors
 import gifts  # noqa: E402
 import links  # noqa: E402
 import packages  # noqa: E402
+import panels  # noqa: E402
 import shortcuts  # noqa: E402
 import platforms  # noqa: E402
 import reports  # noqa: E402
@@ -129,7 +130,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/overlay/state":
             self.reply(200, self.engine.overlay_state())
         elif path == "/api/state" and self.headers.get("X-Stream-HQ") == "1":
-            self.reply(200, self.engine.state() | {"updates": self.engine.updates.state(), "phone": self.engine.phone.state(), "sources": {name: source.state() for name, source in self.engine.sources.items()}, "address": ADDRESS,
+            self.reply(200, self.engine.state() | {"updates": self.engine.updates.state(), "phone": self.engine.phone.state(), "panel": self.engine.panels.state(), "sources": {name: source.state() for name, source in self.engine.sources.items()}, "address": ADDRESS,
                              "starters": [dict(name=x["name"], about=x["about"]) for x in self.engine.starters()], "templates": colors.TEMPLATES, "shortcuts": shortcuts.available(), "app_icon": shortcuts.stamp(self.engine.folder), "own_icon": (self.engine.folder / "icon.png").exists(), "has_logo": store.has_logo(self.engine.folder)})
         else:
             self.reply(404, {"error": "Not found"})
@@ -181,6 +182,8 @@ class Handler(BaseHTTPRequestHandler):
                 links.show(body.get("url", ""))
             elif self.path == "/api/report/send":
                 reports.send(self.engine.updates.reports, self.engine.updates.version, body.get("what", ""), body.get("who", ""), body.get("details", ""))
+            elif self.path == "/api/panel":
+                self.engine.panels.press(body.get("button"), body.get("checked"))
             elif self.path == "/api/shortcut":
                 shortcuts.make(self.engine.folder, body.get("places") or [])
             elif self.path == "/api/phone":
@@ -334,6 +337,7 @@ def main():
     engine = Handler.engine = Engine(folder)
     engine.updates = Updates(folder)
     engine.phone = Phone(engine)
+    engine.panels = panels.Panels(engine)
     engine.save_settings()  # keeps the game link key the same from the first start on
     engine.sources = {"twitch": Twitch(engine), "youtube": YouTube(engine)}
     for source in engine.sources.values():
@@ -360,6 +364,8 @@ def main():
         pass
     settled.cancel()
     engine.phone.stop()
+    if not server.restart:  # an update only takes seconds, so a game world stays open through it
+        engine.panels.close()
     server.server_close()
     listener.stopping.set()
     engine.stopping.set()

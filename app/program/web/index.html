@@ -26,6 +26,15 @@
       <div id="feed" class="feed" tabindex="0" aria-label="Activity"></div>
     </div>
     <div class="live-game">
+      <div class="panel" id="game-panel" hidden>
+        <h2 id="panel-title"></h2>
+        <p id="panel-text" class="status" role="status"></p>
+        <div class="copy" id="panel-copy-row"><code id="panel-copy"></code><button id="panel-copy-button">Copy</button></div>
+        <ol id="panel-notes" class="hint"></ol>
+        <p id="panel-link-row"><a id="panel-link" target="_blank" rel="noopener"></a></p>
+        <label class="check" id="panel-check-row"><input type="checkbox" id="panel-check"><span id="panel-check-text"></span></label>
+        <div class="row" id="panel-buttons"></div>
+      </div>
       <div class="panel game">
         <h2>Game rewards</h2>
         <p id="game-status" class="status"></p>

@@ -1,8 +1,7 @@
 {
- "version": "1.9.7",
+ "version": "1.9.8",
  "notes": [
-  "Setup tab, problem report: read it, press Send report, and it arrives by itself. No Discord needed",
-  "Connections: an old, expired certificate left on a PC no longer gets in the way"
+  "Live tab, games: an add-on can bring its own buttons, such as making and starting a private Minecraft world"
  ],
  "support": "https://discord.gg/VunnxB3PjN",
  "reports": "https://stream-hq-lite.avarice777-hq.workers.dev/",

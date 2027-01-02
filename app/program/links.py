@@ -5,7 +5,7 @@ import re
 import urllib.parse
 import webbrowser
 
-HOSTS = {"discord.gg", "discord.com", "github.com", "streamer.bot", "twitch.tv", "www.twitch.tv"}  # the only places the app links to
+HOSTS = {"discord.gg", "discord.com", "github.com", "streamer.bot", "twitch.tv", "www.twitch.tv", "www.minecraft.net"}  # the only places the app links to
 
 
 def discord_installed():

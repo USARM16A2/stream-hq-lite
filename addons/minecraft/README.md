@@ -13,18 +13,19 @@ It works with **Minecraft: Java Edition** on a server you run yourself, which ca
 every Minecraft server has, so no mod is needed. It doesn't work in a normal single player world, on Bedrock Edition, or on a server
 that belongs to someone else. Made for Minecraft 26.4.
 
-## Try it in a test world
+## Start
+Needs Stream HQ Lite 1.9.8 or newer.
 1. In Stream HQ Lite, turn rewards off. In **Setup**, press **Add a downloaded add-on** and choose `Minecraft.zip`.
-2. Press **Open the add-ons folder**, open `minecraft`, and run **Make a test world**. It shows Mojang's agreement, and makes a new
-   private world once you agree. Your own worlds and servers aren't touched, and nobody else can join this one.
-3. The world starts by itself in a second window. **Keep that window open**: closing it closes the world. Wait until the first window
-   says `READY`. The first start can take a few minutes.
-4. In Minecraft choose **Multiplayer**, **Direct Connection**, and type `localhost:25570`, with the colon and no space.
-5. Turn rewards on. The Live tab should say "Connected to Minecraft". Use **Try a reward** in Setup.
+2. On the **Live** tab, under **My Minecraft world**, read Mojang's agreement, tick the box, and press **Make my world**. The app gets
+   Minecraft's server from Mojang (about 170 MB) and starts a new private world on your PC. Your own worlds stay as they are, and nobody
+   else can join this one.
+3. When it says the world is open: in Minecraft choose **Multiplayer**, **Direct Connection**, and paste the address shown there.
+4. Turn rewards on. Use **Try a reward** in Setup before you go live.
 
-Another day, open **Minecraft test world** on your desktop and wait for the word `Done`. To close the world, type `stop` in its window.
+After that it's **Start my world** and **Stop my world** on the Live tab. The world also closes, saved, when you close Stream HQ Lite.
+When a new Minecraft comes out, **Update it** shows up there. It keeps a copy of your world first. Play the same version in the launcher.
 
-If Minecraft says it can't connect, the world isn't running. Start it and try again.
+Everything is in `%LOCALAPPDATA%\Stream HQ Lite\Minecraft`. To remove it, stop the world and delete that folder.
 
 ## Use it on your own server
 In the server's `server.properties`, set `enable-rcon=true` and a long `rcon.password`, and restart the server. Don't open the console's

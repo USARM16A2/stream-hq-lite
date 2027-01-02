@@ -19,6 +19,7 @@
 | `app/program/looks.py`, `web/design-*.css` | Overlay designs: built-in ones and the user's own. |
 | `app/program/packages.py`, `starters.json` | Packages: profiles to share, and the ready ones. |
 | `app/program/addons.py` | Add-ons: loads, installs and runs them. `web/addon-guide.txt` is the guide for writing one. |
+| `app/program/panels.py` | A game add-on's own buttons on the Live tab, such as Start world. |
 | `app/program/phone.py`, `qr.py`, `web/phone.html` | Phone control on port 18771. |
 | `app/program/store.py` | Default settings, saving with a backup copy. |
 | `app/program/web/` | Control page (`index.html`, `app.js`, `prompts.js`, `style.css`), overlay (`overlay.html`). |

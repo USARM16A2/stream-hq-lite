@@ -1,31 +1,28 @@
 """Minecraft (Java): rewards through the remote console (RCON) that every Minecraft server has. No mod is needed.
 
 Port and password are read from the server's own server.properties, so they are never typed or kept twice. Which server
-that is stands in options.txt, in the folder Minecraft next to Stream HQ Lite's settings. Make a test world.cmd writes it.
+that is stands in options.txt, in the folder Minecraft next to Stream HQ Lite's settings. world.py makes and runs a private one.
 """
+import importlib.util
 import random
 import re
 import socket
 import struct
 import time
+from pathlib import Path
 
 from addons import Failed, Hold, Uncertain
+
+_spec = importlib.util.spec_from_file_location(__name__ + "_world", Path(__file__).with_name("world.py"))  # read again together with this file
+world = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(world)
+read_lines = world.read_lines
 
 TAG = "streamhq"  # on everything this add-on spawns, so the limit counts only those
 MONSTERS = ("zombie", "skeleton", "spider", "creeper")
 WEATHER_SECONDS = 120
 WAVE = 5  # most spawns in one go; the rest stays waiting
-NO_SERVER = ("No Minecraft server is set up yet. In Setup, press Open the add-ons folder, open minecraft, and run Make a test world.")
-
-
-def read_lines(path):
-    """key=value lines, as in options.txt and server.properties."""
-    rows = {}
-    for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
-        key, equals, value = line.partition("=")
-        if equals and not line.lstrip().startswith("#"):
-            rows[key.strip()] = value.strip()
-    return rows
+NO_SERVER = "There is no Minecraft world yet. Press Make my world on the Live tab."
 
 
 def quoted(text):
@@ -44,7 +41,7 @@ class Console:
         try:
             self.sock = socket.create_connection((host, port), timeout=3)
         except OSError:
-            raise Hold("Your Minecraft server isn't running. Start it first. For the test world, open Minecraft test world on your desktop.") from None
+            raise Hold("Your Minecraft world isn't open. Start it first.") from None
         try:
             self.send(3, password)
             while True:
@@ -94,6 +91,21 @@ class Console:
         self.sock.close()
 
 
+class Panel:
+    """The world's own buttons on the Live tab. They work while rewards are off too."""
+
+    def __init__(self, folder):
+        self.link = Link(folder)
+        self.world = world.World(folder.parents[1] / "Minecraft", self.ask)
+        self.state, self.press, self.close = self.world.state, self.world.press, self.world.close
+
+    def ask(self, text):
+        try:
+            return self.link.do(text)
+        finally:
+            self.link.close()
+
+
 class Link:
     def __init__(self, folder):
         self.options = folder.parents[1] / "Minecraft" / "options.txt"
@@ -122,7 +134,7 @@ class Link:
         try:
             server = read_lines(self.options.parent / place / "server.properties")
         except OSError:
-            raise Hold(f"There is no server.properties in {place}. Run Make a test world again.") from None
+            raise Hold(f"There is no server.properties in {place}. Make the world again.") from None
         password = re.sub(r"\\(.)", r"\1", server.get("rcon.password", ""))
         if server.get("enable-rcon") != "true" or not password:
             raise Hold("The server's remote console is off. In server.properties set enable-rcon=true and a rcon.password, then restart the server.")
@@ -158,7 +170,7 @@ class Link:
         if wanted:
             online = [n for n in online if n.casefold() == wanted]
         if not online:
-            raise Hold("Waiting for you to join your Minecraft server.")
+            raise Hold("Waiting for you to join your Minecraft world.")
         if len(online) > 1:
             raise Hold(f"More than one player is on the server. Write player=YourName in {self.options}.")
         return online[0]
@@ -167,7 +179,7 @@ class Link:
         player = self.player()
         health = re.search(r"(-?[\d.]+)f\s*$", self.ask(f"data get entity {player} Health"))
         if not health:
-            raise Hold("Waiting for you to join your Minecraft server.")
+            raise Hold("Waiting for you to join your Minecraft world.")
         if float(health[1]) <= 0:
             raise Hold("Waiting for you to respawn.")
         what, _, key = action.partition(":")
@@ -184,7 +196,7 @@ class Link:
     @staticmethod
     def expect(answer, good):
         if "No player was found" in answer or "No entity was found" in answer:
-            raise Hold("Waiting for you to join your Minecraft server.")
+            raise Hold("Waiting for you to join your Minecraft world.")
         if good not in answer:
             raise Failed(answer.splitlines()[0][:200] if answer else "The game gave no answer.")
 

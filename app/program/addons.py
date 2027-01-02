@@ -42,6 +42,7 @@ class AddOn:
         self.extends = str(info.get("extends") or "")  # "seven": adds to the built-in 7 Days to Die instead of being a game of its own
         self.friends = info.get("friends") is True  # its game mod can take rewards from friends who join, see friends.py
         self.rewards = {}
+        self.panel = info.get("panel") is True  # has its own controls on the Live tab, see panels.py
         for row in info["rewards"][:200]:
             if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", str(row["id"])):
                 raise ValueError(f"The reward id {str(row['id'])[:40]!r} can only use letters, numbers and _ . : -")

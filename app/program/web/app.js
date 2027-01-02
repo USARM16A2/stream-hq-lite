@@ -497,7 +497,7 @@ function draw() {
   $("#queue-count").textContent = state.queue.length ? `(${state.queue.length.toLocaleString()}${state.zombies ? `, ${state.zombies.toLocaleString()} zombies` : ""})` : ""; $("#clear-queue").disabled = !state.queue.length;
   drawQueue(); drawSaved(); drawFriends();
   $("#elsewhere").hidden = !state.elsewhere; $("#elsewhere").textContent = `${state.elsewhere} more waiting in your other profiles.`;
-  const giftCounts = JSON.stringify(state.gifts); if (giftCounts !== giftCountKey) { giftCountKey = giftCounts; $("#gift-counts").replaceChildren(...state.gifts.map(([name, count, icon]) => { const line = el("li", "", "gift-line"); if (icon) line.append(giftImage(icon)); line.append(`${count.toLocaleString()} x ${name}`); return line; })); }
+  drawPanel(); const giftCounts = JSON.stringify(state.gifts); if (giftCounts !== giftCountKey) { giftCountKey = giftCounts; $("#gift-counts").replaceChildren(...state.gifts.map(([name, count, icon]) => { const line = el("li", "", "gift-line"); if (icon) line.append(giftImage(icon)); line.append(`${count.toLocaleString()} x ${name}`); return line; })); }
   $("#top").replaceChildren(...state.top.map(t => el("li", `${t.name}: ${t.text}`)));
   $("#timer").textContent = clock(state.elapsed); $("#timer-toggle").textContent = state.timer ? "Pause" : "Start";
   $("#notice-toggle").textContent = s.notice.on ? "Hide notice" : "Show notice"; $("#notice-toggle").classList.toggle("main", s.notice.on);
@@ -541,6 +541,22 @@ function drawSaved() {
   }));
   if (count > rows.length) $("#saved").append(el("li", `and ${(count - rows.length).toLocaleString()} more`));
 }
+/* ---------- a game add-on's own controls, see panels.py ---------- */
+let panelKey = "";
+const panelButtons = () => $$("#panel-buttons button").forEach(b => b.disabled = b.dataset.off === "1" || (b.dataset.checked === "1" && !$("#panel-check").checked));
+function drawPanel() {
+  const p = state.panel, key = JSON.stringify(p); $("#game-panel").hidden = !p; if (!p || key === panelKey) return; panelKey = key;
+  $("#panel-title").textContent = p.title; $("#panel-text").textContent = p.text; $("#panel-text").className = "status " + p.status;
+  $("#panel-copy-row").hidden = !p.copy; $("#panel-copy").textContent = p.copy;
+  $("#panel-notes").hidden = !p.notes.length; $("#panel-notes").replaceChildren(...p.notes.map(n => el("li", n)));
+  $("#panel-link-row").hidden = !p.link; if (p.link) { $("#panel-link").textContent = p.link[0]; $("#panel-link").href = p.link[1]; }
+  $("#panel-check-row").hidden = !p.check; $("#panel-check-text").textContent = p.check; if (!p.check) $("#panel-check").checked = false;
+  $("#panel-buttons").replaceChildren(...p.buttons.map(b => { const button = el("button", b.label, b.main ? "main" : ""); button.dataset.off = b.off ? "1" : ""; button.dataset.checked = b.checked ? "1" : "";
+    button.onclick = () => { button.disabled = true; call("/api/panel", {button: b.id, checked: $("#panel-check").checked}).catch(() => {}).then(() => { panelKey = ""; refresh(); }); }; return button; }));
+  panelButtons();
+}
+$("#panel-check").onchange = panelButtons;
+$("#panel-copy-button").onclick = () => navigator.clipboard.writeText($("#panel-copy").textContent).then(() => toast("Copied."), () => toast("Select the text and press Ctrl+C."));
 let friendsKey = "";
 function drawFriends() {
   const f = state.friends, s = state.settings.friends; $("#friends").hidden = !f; if (!f) return;
