@@ -56,6 +56,16 @@ Put "extends": "seven" in addon.json. The rewards then join the 7 Days to Die pr
 profile is made. Link must be a subclass of game7d.Game with __init__(self, folder, config=None), where config is the game's
 settings. Only one add-on can do this at a time. addons/seven-days-plus in the project on GitHub is a full example.
 
+Adding to the stream itself, without a game
+Put "extends": "stream" and "rewards": [] in addon.json. It works in every profile and gets none of its own. Its code runs the
+whole time the app is open, so keep every call short. addon.py has a class Extra instead of Link:
+  __init__(self, engine, folder, store)   engine: the app, see engine.py. store.get(profile), store.set(value, profile) keep settings.
+  state(self)              what the page gets every second, as a dict         act(self, body)   a button on the page
+  tidy(self, setup, profile)   checks a profile's settings from a package, and returns them or raises ValueError
+Optional: gift(self, row), command(self, platform, user, name, word) which returns True when it was for the add-on,
+started(self, action, sender, items), tick(self) every 2 seconds, uses(self, profile) with the game rewards it needs, and wrap(self, kind, profile) to add rewards to a game's own.
+Reward names it adds start with "mix:". page.js is its part of the page. addons/stream-events on GitHub is a full example.
+
 What to raise in deliver():
 - Hold("reason")       Nothing happened. The app tries again in 5 seconds. Use it for: game closed, loading, no room.
 - Uncertain("reason")  It may have happened, for example the answer was lost. The app never repeats it.

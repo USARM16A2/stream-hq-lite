@@ -44,11 +44,11 @@ function options(select, pairs, value) { select.replaceChildren(...pairs.map(([v
 const LIKE_TRIGGERS = ["likes", "viewer_likes"], MESSAGE = "@message";
 const free = () => state.kind === "seven"; // other creatures and items can be typed in
 /* The "what happens" and "amount" cells, the same for gifts, likes and commands. */
-function whatCells(row, i, cell, edit, changed) {
-  const known = {...state.actions}, custom = !(row.action in known), kind = row.action.split(":")[0], gone = custom && free() && !["spawn", "item"].includes(kind), action = el("select"); // gone: a saved reward whose add-on is missing
+function whatCells(row, i, cell, edit, changed, offered = state.actions) {
+  const known = {...offered}, custom = !(row.action in known), kind = row.action.split(":")[0], gone = custom && free() && !["spawn", "item"].includes(kind), action = el("select"); // gone: a saved reward whose add-on is missing
   options(action, [...Object.entries(known), ...(free() ? [["custom:spawn", "Other creature"], ["custom:item", "Other item"]] : custom ? [["custom:" + kind, "Choose a reward"]] : []), ...(gone ? [[row.action, "Needs its add-on: " + row.action.split(":").pop().replaceAll("_", " ")]] : [])], gone ? row.action : custom ? "custom:" + kind : row.action);
   action.setAttribute("aria-label", `What happens, row ${i + 1}`);
-  action.addEventListener("change", () => { row.action = action.value.startsWith("custom:") ? action.value.slice(7) + ":" : action.value; if (row.action === "xp") row.amount = 1000; else if (+row.amount > 100) row.amount = 1; changed(true); });
+  action.addEventListener("change", () => { row.action = action.value.startsWith("custom:") ? action.value.slice(7) + ":" : action.value; if (row.action === "xp") row.amount = 1000; else if (row.action === "safetime") row.amount = 60; else if (+row.amount > 100) row.amount = 1; changed(true); });
   const what = cell(action);
   if (row.action === MESSAGE) { what.append(edit(Object.assign(el("input"), {value: row.text ?? "", maxLength: 120, placeholder: "{name} is here!", className: "custom"}), "Message", "text")); cell(""); return; }
   if (custom && free() && !gone) { const name = Object.assign(el("input"), {value: row.action.slice(kind.length + 1), placeholder: kind === "spawn" ? "Creature name in the game" : "Item name in the game", className: "custom"});
@@ -158,11 +158,12 @@ const MENUS = {
     ["updates", "Updates", "M12 3v11M7.5 10l4.5 4.5L16.5 10M4 19.5h16"],
     ["help", "Something not working?", "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.5h.01"]]};
 const openedIn = {actions: "events", overlay: "show", setup: "stream"};
-for (const [menu, pages] of Object.entries(MENUS)) $(`#${menu}-items`).replaceChildren(...pages.map(([id, name, drawing, where]) => {
+const menuButton = ([id, name, drawing, where]) => {
   const b = el("button", "", id === "game" ? "seven" : ""), svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path");
   svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); path.setAttribute("d", drawing); svg.append(path);
   b.dataset.page = id; if (where) b.dataset.for = where; b.append(svg, el("span", name)); b.onclick = () => openPage(id); return b;
-}));
+};
+for (const [menu, pages] of Object.entries(MENUS)) $(`#${menu}-items`).replaceChildren(...pages.map(menuButton));
 function openPage(id) {
   const menu = Object.keys(MENUS).find(m => MENUS[m].some(p => p[0] === id)); openedIn[menu] = id;
   $$(`#${menu} .page`).forEach(p => p.classList.toggle("on", p.id === "page-" + id));
@@ -171,8 +172,21 @@ function openPage(id) {
 }
 const goTo = id => { showTab(openPage(id)); scrollTo(0, 0); };
 Object.values(openedIn).forEach(openPage);
+/* ---------- add-ons for the stream itself: each brings its own page.js, which calls extraPage and sets EXTRAS[id] = {draw(mine), unsaved()} ---------- */
+const EXTRAS = {}, extraLoaded = {};
+function extraPage(menu, id, name, drawing) {
+  let page = $("#page-" + id); if (page) { page.replaceChildren(); return page; }
+  page = el("div", "", "page"); page.id = "page-" + id; $(`#${menu} .pages`).append(page); MENUS[menu].push([id, name, drawing]); $(`#${menu}-items`).append(menuButton([id, name, drawing])); return page;
+}
+function drawExtras() {
+  for (const x of state.extras) {
+    if (extraLoaded[x.id] !== x.stamp) { if (extraLoaded[x.id]) return location.reload(); extraLoaded[x.id] = x.stamp; document.body.append(Object.assign(el("script"), {src: `/extra.js?id=${x.id}&v=${encodeURIComponent(x.stamp)}`})); }
+    EXTRAS[x.id]?.draw(x);
+  }
+  if (Object.keys(extraLoaded).some(id => !state.extras.some(x => x.id === id))) location.reload();
+}
 // ---------- profiles ----------
-const unsaved = () => { if (rulesDirty || commandsDirty) { goTo(commandsDirty ? "commands" : rows.some((r, i) => !LIKE_TRIGGERS.includes(r.trigger) && JSON.stringify(r) !== JSON.stringify(state.rules[i])) || openedIn.actions !== "likes" ? "events" : "likes"); toast("Save your changes here first, or press Undo changes."); return true; } return false; };
+const unsaved = () => { const waiting = Object.values(EXTRAS).map(x => x.unsaved?.()).find(Boolean); if (waiting) { goTo(waiting); toast("Save your changes here first, or press Undo changes."); return true; } if (rulesDirty || commandsDirty) { goTo(commandsDirty ? "commands" : rows.some((r, i) => !LIKE_TRIGGERS.includes(r.trigger) && JSON.stringify(r) !== JSON.stringify(state.rules[i])) || openedIn.actions !== "likes" ? "events" : "likes"); toast("Save your changes here first, or press Undo changes."); return true; } return false; };
 async function switchTo(id) {
   if (!state || id === state.settings.profile) return;
   if (unsaved()) return;
@@ -196,7 +210,7 @@ function drawProfiles() {
       if (p.id === "general") line.append(el("span", "Always there")); else { const b = el("button", "Remove"); b.setAttribute("aria-label", "Remove " + p.name); b.onclick = () => removeProfile(p); line.append(b); }
       return line;
     }));
-    options($("#profile-kind"), [["general", "Overlay, chat and alerts only"], ...(state.has_seven ? [["seven", "7 Days to Die with its own reward list"]] : []), ...state.addons.filter(a => !a.problem).map(a => ["addon:" + a.id, "Add-on: " + a.name])], "general");
+    options($("#profile-kind"), [["general", "Overlay, chat and alerts only"], ...(state.has_seven ? [["seven", "7 Days to Die with its own reward list"]] : []), ...state.addons.filter(a => !a.problem && !a.extra).map(a => ["addon:" + a.id, "Add-on: " + a.name])], "general");
     $("#addons").replaceChildren(...state.addons.map(a => el("li", a.problem ? `${a.name}: ${a.problem}` : a.name, a.problem ? "warn" : "")));
   }
   $$("#profiles button").forEach(b => { b.classList.toggle("on", b.dataset.profile === s.profile); b.setAttribute("aria-pressed", b.dataset.profile === s.profile); });
@@ -208,7 +222,7 @@ function removeProfile(p) {
 }
 $("#profile-edit").onclick = () => $("#profile-dialog").showModal();
 $("#profile-close").onclick = () => $("#profile-dialog").close();
-$("#profile-add").onclick = async () => { if (rulesDirty || commandsDirty) { $("#profile-dialog").close(); return unsaved(); } try { await call("/api/profile_add", {name: $("#profile-name").value, kind: $("#profile-kind").value}); $("#profile-name").value = ""; $("#profile-dialog").close(); refresh(); } catch {} };
+$("#profile-add").onclick = async () => { if (unsaved()) return $("#profile-dialog").close(); try { await call("/api/profile_add", {name: $("#profile-name").value, kind: $("#profile-kind").value}); $("#profile-name").value = ""; $("#profile-dialog").close(); refresh(); } catch {} };
 $$("#filter button").forEach(b => b.onclick = () => { filter = b.dataset.filter; feedKey = ""; draw(); });
 $$("#layout button").forEach(b => b.onclick = () => { layout = b.dataset.layout; sizePreview(); draw(); });
 $$("[data-alert]").forEach(b => b.onclick = () => press("test_alert", {kind: b.dataset.alert}));
@@ -283,7 +297,7 @@ async function addFile(file, ok) {
   try {
     const r = await fetch("/api/addon/file" + (ok ? "?ok=1" : ""), {method: "POST", headers: {"X-Stream-HQ": "1"}, body: file}), d = await r.json();
     if (d.ask) return ask("Before you add this", d.ask, "Continue", "Cancel", () => addFile(file, true));
-    toast(r.ok ? `${d.name} is ready. It's the profile you're in now.` : d.error); refresh();
+    toast(!r.ok ? d.error : d.everywhere ? `${d.name} is ready. Its pages are in the Actions tab.` : `${d.name} is ready. It's the profile you're in now.`); refresh();
   } catch { toast("Stream HQ Lite isn't answering."); }
 }
 $("#addon-pick").onchange = e => { const file = e.target.files[0]; e.target.value = ""; if (file && !unsaved()) addFile(file); };
@@ -495,7 +509,7 @@ function draw() {
   $("#rewards-toggle").textContent = state.rewards_on ? "Turn rewards off" : "Turn rewards on"; $("#rewards-toggle").classList.toggle("main", !state.rewards_on);
   $("#hazards").textContent = (state.hazards_paused ? "Resume " : "Pause ") + (seven ? "zombies" : "chaos");
   $("#queue-count").textContent = state.queue.length ? `(${state.queue.length.toLocaleString()}${state.zombies ? `, ${state.zombies.toLocaleString()} zombies` : ""})` : ""; $("#clear-queue").disabled = !state.queue.length;
-  drawQueue(); drawSaved(); drawFriends();
+  drawQueue(); drawSaved(); drawFriends(); drawExtras();
   $("#elsewhere").hidden = !state.elsewhere; $("#elsewhere").textContent = `${state.elsewhere} more waiting in your other profiles.`;
   drawPanel(); const giftCounts = JSON.stringify(state.gifts); if (giftCounts !== giftCountKey) { giftCountKey = giftCounts; $("#gift-counts").replaceChildren(...state.gifts.map(([name, count, icon]) => { const line = el("li", "", "gift-line"); if (icon) line.append(giftImage(icon)); line.append(`${count.toLocaleString()} x ${name}`); return line; })); }
   $("#top").replaceChildren(...state.top.map(t => el("li", `${t.name}: ${t.text}`)));

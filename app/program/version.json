@@ -1,7 +1,8 @@
 {
- "version": "1.9.8",
+ "version": "1.9.9",
  "notes": [
-  "Live tab, games: an add-on can bring its own buttons, such as making and starting a private Minecraft world"
+  "Live tab, games: an add-on can bring its own buttons, such as making and starting a private Minecraft world",
+  "Add-ons: one can now work with every game, such as Stream Events"
  ],
  "support": "https://discord.gg/VunnxB3PjN",
  "reports": "https://stream-hq-lite.avarice777-hq.workers.dev/",

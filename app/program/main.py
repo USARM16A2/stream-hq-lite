@@ -125,6 +125,9 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/package" and self.headers.get("X-Stream-HQ") == "1":
             _, data = packages.make(self.engine)
             self.reply(200, data, "application/zip")
+        elif path == "/extra.js":
+            page = self.engine.extras.page(urllib.parse.parse_qs(self.path.partition("?")[2]).get("id", [""])[0])
+            self.reply(200, page, "text/javascript") if page else self.reply(404, {"error": "Not found"})
         elif path == "/ping":
             self.reply(200, {"app": "Stream HQ Lite", "version": self.engine.updates.version})
         elif path == "/overlay/state":
@@ -172,6 +175,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Unexpected request")
             if self.path == "/api/settings":
                 self.engine.update_settings(body)
+            elif self.path == "/api/extra":
+                return self.reply(200, self.engine.extras.act(str(body.get("id")), body) or {"ok": True})
             elif self.path == "/api/twitch/connect":
                 self.engine.sources["twitch"].connect()
             elif self.path == "/api/twitch/disconnect":
@@ -224,7 +229,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {"ask": f"{str(info.get('name'))[:40]} includes an add-on, which is a small program that runs on this computer. "
                                            "If you already have that add-on, this version replaces it. Only continue if you trust the person it came from."})
         if info is None:
-            return self.reply(200, {"ok": True, "name": packages.bring_in(engine, addons.install(engine.folder, addon))})
+            identity = addons.install(engine.folder, addon)
+            return self.reply(200, {"ok": True, "name": packages.bring_in(engine, identity), "everywhere": identity in engine.extras.all})
         self.reply(200, {"ok": True, "name": packages.add(engine, info, design, addon)})
 
     def update(self, change):

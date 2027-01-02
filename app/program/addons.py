@@ -39,7 +39,7 @@ class AddOn:
             raise ValueError("addon.json needs a name and a list of rewards.")
         self.folder, self.id = folder, folder.name
         self.name = " ".join(str(info.get("name") or folder.name).split())[:30]
-        self.extends = str(info.get("extends") or "")  # "seven": adds to the built-in 7 Days to Die instead of being a game of its own
+        self.extends = str(info.get("extends") or "")  # "seven": adds to the built-in 7 Days to Die instead of being a game of its own. "stream": no game, see extras.py
         self.friends = info.get("friends") is True  # its game mod can take rewards from friends who join, see friends.py
         self.rewards = {}
         self.panel = info.get("panel") is True  # has its own controls on the Live tab, see panels.py
@@ -49,7 +49,7 @@ class AddOn:
             self.rewards[str(row["id"])] = dict(label=str(row.get("label") or row["id"])[:80],
                                                 most=max(1, min(100_000, int(row.get("max", 100)))),
                                                 danger=bool(row.get("danger")))
-        if not self.rewards:
+        if not self.rewards and self.extends != "stream":
             raise ValueError("addon.json has no rewards in it.")
         self.actions = {key: row["label"] for key, row in self.rewards.items()}
 
@@ -130,7 +130,8 @@ def found(folder):
     for path in sorted(place.iterdir()) if place.is_dir() else []:
         if (path / "addon.json").is_file() and re.fullmatch(r"[a-z0-9_-]{1,40}", path.name):
             try:
-                rows.append(dict(id=path.name, name=load(folder, path.name).name, problem=""))
+                addon = load(folder, path.name)
+                rows.append(dict(id=path.name, name=addon.name, problem="") | ({"extra": True} if addon.extends == "stream" else {}))
             except (OSError, ValueError, KeyError, TypeError) as error:
                 rows.append(dict(id=path.name, name=path.name, problem=str(error)[:200]))
     return rows + [dict(id=path.name, name=path.name if path != place else "Files in the add-ons folder", problem="Not added yet. Press Check the folder again.")
