@@ -1,11 +1,12 @@
 {
- "version": "1.10",
- "file": "Stream-HQ-Lite-update-1.10.zip",
- "sha256": "a1043f357d26f3e184e4d3ae88d09b0c5fb3b92d728e05f6dc682e808eaa2f14",
+ "version": "1.11",
+ "file": "Stream-HQ-Lite-update-1.11.zip",
+ "sha256": "e4e4e47f70af8be9ffbaba1409821ba2135656de1cb92f98c8ef5b0fa13e9e2c",
  "notes": [
-  "New add-on, Minecraft: viewers spawn mobs, give you items and change the weather. No mods needed",
-  "Live tab, Minecraft: make, start and stop a private world with a button",
-  "New add-on, Stream Events: gift history, random bosses, combos, group calls and safe time, in any game",
-  "Setup, Games and add-ons: both are on the download page there. You only see what you add"
+  "Add-ons: when a newer version is out, the app says so at the top. One button updates it",
+  "Setup tab, Games and add-ons: each add-on shows its version, its release date and if it's the newest",
+  "Setup tab, Games and add-ons: Remove takes an add-on out, and Get it back returns one whose files were deleted",
+  "7 Days to Die: the game mod goes in and gets updated from Setup, without opening folders",
+  "Live tab, Minecraft: viewers' chat can show in the game's own chat, once you turn it on"
  ]
 }

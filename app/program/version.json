@@ -1,5 +1,5 @@
 {
- "version": "1.10.1",
+ "version": "1.11",
  "notes": [
   "Add-ons: when a newer version is out, the app says so at the top. One button updates it",
   "Setup tab, Games and add-ons: each add-on shows its version, its release date and if it's the newest",

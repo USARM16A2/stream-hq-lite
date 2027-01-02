@@ -1,0 +1,40 @@
+{
+ "addons": [
+  {
+   "id": "minecraft",
+   "name": "Minecraft",
+   "version": "1.1.0",
+   "date": "2027-01-02",
+   "needs": "1.10.1",
+   "file": "addons/minecraft-1.1.0.zip",
+   "sha256": "36741717510c75183c5a02c3351c644ac39fdfe81b043c366b0593fe1f919bf5",
+   "notes": [
+    "Viewers' chat can show up in Minecraft's own chat. Turn it on in the My Minecraft world card on the Live tab"
+   ]
+  },
+  {
+   "id": "seven-days-plus",
+   "name": "7 Days to Die Plus",
+   "version": "1.2.1",
+   "date": "2027-01-02",
+   "needs": "1.9",
+   "file": "addons/seven-days-plus-1.2.1.zip",
+   "sha256": "f4adeae3aefea2a2edf923ef20f0417931a90a9660586e888003a527fea73a92",
+   "notes": [
+    "Its game mod can now be installed and updated from Setup in Stream HQ Lite"
+   ]
+  },
+  {
+   "id": "stream-events",
+   "name": "Stream Events",
+   "version": "1.0.0",
+   "date": "2027-01-01",
+   "needs": "1.10",
+   "file": "addons/stream-events-1.0.0.zip",
+   "sha256": "d317058eadc44100aea7cdc31f20611c375f914aff63c6a824f7545e1018a330",
+   "notes": [
+    "First version"
+   ]
+  }
+ ]
+}
