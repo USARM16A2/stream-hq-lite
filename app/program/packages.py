@@ -11,6 +11,7 @@ import addons
 import game7d
 import looks
 import platforms
+from extras import extra_action
 
 LIMIT = addons.LIMIT
 WRONG = "That isn't a Stream HQ Lite package or add-on. Nothing was changed."
@@ -27,9 +28,13 @@ def make(engine):
         for r in engine.shown_rules():  # apart, so that versions before 1.9 can still add the package
             info["rules" if r["trigger"] in platforms.FIRST else "platform_rules"].append({k: v for k, v in r.items() if k != "id"})
         used = [r["action"] for r in info["rules"] + info["platform_rules"] + info["commands"] if r["action"] != "@message"]
+        extras = engine.extras.pack(row["id"])
+        used = [a for a in used if not extra_action(a)] + [a for actions in engine.extras.each("uses", row["id"]) for a in actions]
         if row["kind"] == "seven" and not all(map(game7d.valid_action, used)):
             extra = addons.extending(engine.folder, "seven")
             info["needs"] = extra.name if extra else "an add-on for 7 Days to Die"
+        if extras:
+            info["extras"] = extras
         out = io.BytesIO()
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as bundle:
             if look not in looks.BUILT_IN:
@@ -93,6 +98,8 @@ def add(engine, info, design=None, addon=None):
             identity = engine.settings["profile"]
             shown = info.get("overlay") if isinstance(info.get("overlay"), dict) else {}
             engine.settings["overlay"][identity].update({k: bool(v) for k, v in shown.items() if k in engine.settings["overlay"][identity]})
+            engine.extras.forget(identity)  # a copy of what the first 7 Days to Die profile has
+            engine.extras.unpack(info.get("extras"), identity)
             engine.set_rules(info.get("rules", []) + info.get("platform_rules", []), everything=True)
             engine.set_commands(info.get("commands", []), adding=True)
             look = str(info.get("design", ""))
@@ -110,6 +117,9 @@ def add(engine, info, design=None, addon=None):
 def bring_in(engine, identity):
     """Open the profile an installed add-on works in, and make it if it isn't there. Returns its name."""
     addon = addons.load(engine.folder, identity)
+    engine.extras.load()
+    if addon.extends == "stream":  # works in every profile, so it has none of its own
+        return addon.name
     with engine.lock:
         kind = "seven" if addon.extends == "seven" else "addon:" + identity
         known = next((p for p in engine.settings["profiles"] if p["kind"] == kind), None)
@@ -125,6 +135,7 @@ def check_folder(engine):
     if engine.rewards_on:
         raise ValueError("Turn rewards off first.")
     added, problems = [], []
+    engine.extras.load()
     for path in addons.strays(engine.folder):
         name = path.name if path != engine.folder / "addons" else "The files there"
         try:
@@ -140,7 +151,7 @@ def check_folder(engine):
             problems.append(f"{name} was added, but couldn't be moved out of the folder: {error}")
     kinds = {p["kind"] for p in engine.settings["profiles"]}
     for row in addons.found(engine.folder):
-        if not row["problem"] and not {"addon:" + row["id"], "seven" if addons.load(engine.folder, row["id"]).extends == "seven" else ""} & kinds:
+        if not row["problem"] and not row.get("extra") and not {"addon:" + row["id"], "seven" if addons.load(engine.folder, row["id"]).extends == "seven" else ""} & kinds:
             added.append(bring_in(engine, row["id"]))
     there = [r["name"] for r in addons.found(engine.folder) if not r["problem"]]
     text = f"Added: {', '.join(dict.fromkeys(added))}." if added else "" if problems else f"Nothing new. You have: {', '.join(there)}." if there else "There is no add-on in the folder. Put its zip there, then press this again."

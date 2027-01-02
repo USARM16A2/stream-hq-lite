@@ -11,12 +11,14 @@ from pathlib import Path
 
 import addons
 import colors
+import extras
 import friends
 import game7d
 import gifts
 import packages
 import platforms
 import store
+from extras import extra_action
 from looks import Look
 
 HAZARDS = ("spawn:", "horde")
@@ -166,6 +168,8 @@ class Engine:
         self.stopping = threading.Event()
         self.sources = {}  # the Twitch and YouTube links, set by main
         self.reset_if_old()  # a restart in the middle of a live keeps its counts
+        self.extras = None
+        self.extras = extras.Extras(self)
 
     # ---------- saving ----------
     def save_settings(self):
@@ -202,6 +206,11 @@ class Engine:
 
     def kind(self, identity=None):
         """What a profile can do in a game, or None for one that only shows an overlay or whose add-on can't be read."""
+        kind = self.game(identity)
+        return self.extras.wrap(kind, identity or self.settings["profile"]) if kind and self.extras else kind
+
+    def game(self, identity=None):
+        """The same, without what add-ons for the stream put on top."""
         row = self.row(identity)
         if row and row["kind"] == "seven":
             return SevenDays(self.game_factory, addons.extending(self.folder, "seven"))
@@ -261,8 +270,8 @@ class Engine:
         return [c for c in self.settings["commands"] if c["profile"] in ("", self.settings["profile"])]
 
     def kept(self):
-        """Rewards already in this 7 Days to Die profile. They stay when the add-on they need is gone."""
-        return {r["action"] for r in self.rules() + self.commands()} if self.row()["kind"] == "seven" else ()
+        """Rewards already in this profile that stay when the add-on they need is gone."""
+        return {r["action"] for r in self.rules() + self.commands() if self.row()["kind"] == "seven" or extra_action(r["action"])}
 
     def set_commands(self, rows, adding=False):
         name, mine = self.settings["profile"], self.commands()
@@ -298,6 +307,8 @@ class Engine:
                     self.settings["overlay"]["seven"] = dict(self.settings["overlay"][self.settings["profile"]])
                     self.settings["profiles"] = profiles + [row]
                 return self.update_settings({"profile": "seven"})
+            if addons.load(self.folder, kind[6:]).extends == "stream":
+                raise ValueError("That add-on works in every profile, so it doesn't need one.")
         elif kind not in ("general", "seven"):
             raise ValueError("Choose what the profile is for.")
         elif kind == "seven" and not self.has_seven():
@@ -309,6 +320,7 @@ class Engine:
             self.settings["profile_rules"][identity] = [
                 dict(r, id=uuid.uuid4().hex[:8]) for r in self.settings["rules"] + self.settings["profile_rules"].get("seven", [])]
             self.settings["platform_rules"][identity] = [dict(r, id=uuid.uuid4().hex[:8]) for r in self.settings["platform_rules"].get("seven", [])]
+            self.extras.copy("seven", identity)
         profiles.append(dict(id=identity, name=name, kind=kind))
         self.update_settings({"profile": identity})
 
@@ -322,6 +334,7 @@ class Engine:
         self.settings["profile_rules"].pop(identity, None)
         self.settings["platform_rules"].pop(identity, None)
         self.settings["looks"].pop(identity, None)
+        self.extras.forget(identity)
         self.settings["commands"] = [c for c in self.settings["commands"] if c["profile"] != identity]
         self.queue = [q for q in self.queue if q["profile"] != identity]
         self.saved = [q for q in self.saved if q["profile"] != identity]
@@ -439,6 +452,9 @@ class Engine:
             self.alert(kind, name=name, **values)
         if self.rewards_on and self.settings["game"]["show_gifts"] and kind != "redeem":
             self.chat_out.append((time.time(), f"{name} {line}"))
+        if worth:
+            self.extras.each("gift", dict(platform=platform, kind=kind, user=user or name, name=name, gift={"superchat": "Super Chat", "bits": "Bits", "jewels": "Jewels", "sub": "Sub", "giftsub": "Gifted sub", "member": "Membership", "giftmember": "Gifted membership"}[kind],
+                                          count=count, worth=worth, amount=amount if kind == "superchat" else ""))
         rows = [r for r in self.rules() if r["enabled"] and r["trigger"] == kind]
         if value is not None:
             self.best(rows, value, name, times, **values)
@@ -568,7 +584,8 @@ class Engine:
         if not home:
             return
         if text.startswith("!"):
-            self.command(handles, user, name, text.split()[0].casefold())
+            if not any(self.extras.each("command", platform, user, name, text.split()[0].casefold())):
+                self.command(handles, user, name, text.split()[0].casefold())
         elif user and time.time() - self.earned.get(user, 0) >= self.settings["points"]["wait"]:
             self.earned[user] = time.time()
             self.earn(user, name, self.settings["points"]["chat"])
@@ -660,6 +677,7 @@ class Engine:
             self.alert("gift", name=name, gift=gift["name"], count=gift["count"], coins=coins)
         if self.rewards_on and self.settings["game"]["show_gifts"]:
             self.chat_out.append((time.time(), f"{name} sent {gift['count']} x {gift['name']}"))
+        self.extras.each("gift", dict(platform="tiktok", kind="gift", user=user or name, name=name, gift=gift["name"], count=gift["count"], worth=coins, amount=""))
         rules = [r for r in self.rules() if r["enabled"]]
         exact = [r for r in rules if r["trigger"] == "gift" and gifts.same(r["value"], gift["name"])]
         self.best([r for r in rules if r["trigger"] == "coins"], gift["coins"], name, gift["count"], exact, gift=gift["name"], count=gift["count"], coins=coins)
@@ -723,18 +741,20 @@ class Engine:
             self.log("problem", f"{kind.label(action)} from {sender} was skipped: the add-on it needs is missing.",
                      safe=f"{kind.label(action)} was skipped: the add-on it needs is missing.")
             return False
-        item = dict(id=uuid.uuid4().hex[:8], action=action, amount=min(amount, kind.limit(action)), sender=sender, profile=self.settings["profile"])
+        rows = kind.split(action, amount) if hasattr(kind, "split") else [dict(action=action, amount=amount)]  # one reward can be several
+        items = [row | dict(id=uuid.uuid4().hex[:8], amount=min(row["amount"], kind.limit(row["action"])), sender=sender, profile=self.settings["profile"]) for row in rows]
         if off:
-            return self.keep(item, "came in while rewards were off")
-        if len(self.waiting()) >= self.settings["game"]["max_waiting"]:
+            return all([self.keep(item, "came in while rewards were off") for item in items])
+        if len(self.waiting()) + len(items) > self.settings["game"]["max_waiting"]:
             if test:
                 raise ValueError("The waiting list is full.")
-            kept = self.keep(item, "the waiting list was full")
+            kept = all([self.keep(item, "the waiting list was full") for item in items])
             if kept:
                 self.log("problem", f"The waiting list is full, so {sender}'s reward is in Saved for later.", safe="The waiting list is full, so a reward was saved for later.")
             return kept
-        self.queue.append(item)
+        self.queue += items
         self.dirty = True
+        self.extras.each("started", action, sender, items)
         return True
 
     def waiting(self):
@@ -779,11 +799,12 @@ class Engine:
 
     def next_item(self, kind, now, held_until, next_wave):
         """Helpful rewards go ahead of spawns that are waiting for room or for the player to leave base."""
+        held = self.hazards_paused or getattr(kind, "holding", bool)()
         for item in self.waiting():
             if not kind.valid(item["action"]):  # its add-on is gone: keep it, don't block the rest
                 continue
             hazard = kind.danger(item["action"])
-            if hazard and (self.hazards_paused or now < held_until or now < next_wave):
+            if hazard and (held or now < held_until or now < next_wave):
                 continue
             return item, hazard
         return None, False
@@ -897,6 +918,12 @@ class Engine:
         with self.lock:
             self.sending = None
             text = self.label(item, min(done, item["amount"]))
+            if problem and not maybe and item in self.queue and item.get("others"):  # picked at random: the game doesn't have it, so the next one
+                action, amount = item["others"][0]
+                self.log("problem", f"{text} from {item['sender']}: {problem} Trying {self.label(dict(item, action=action), amount)} instead.", safe=f"{text}: {problem} Trying another one.")
+                item.update(action=action, amount=amount, others=item["others"][1:])
+                self.dirty = True
+                return
             if problem:
                 kept = item["sender"] not in ("You", "Test Viewer") and self.keep(dict(item), problem[:120], maybe)
                 after = ("It may have arrived, so it's in Saved for later." if maybe else "It's in Saved for later.") if kept else "It won't be sent again."
@@ -951,7 +978,7 @@ class Engine:
                         readable=colors.contrast(self.settings["colors"]["face"], self.settings["colors"]["text"]) >= 4.5,
                         zombies=sum(q["amount"] for q in waiting if q["action"].startswith("spawn:")),
                         kind=self.row()["kind"], has_seven=self.has_seven(), held={p["id"]: sum(q["profile"] == p["id"] for q in self.queue + self.saved) for p in self.settings["profiles"]}, friends=friends.state(self.folder, self.settings) if self.takes_friends() else None, actions=self.actions(), rules=self.shown_rules(), commands=self.commands(), game_rewards=kind is not None,
-                        wallets=len(self.wallets), gift_icons=self.gifts.state(), addons=addons.found(self.folder),
+                        wallets=len(self.wallets), gift_icons=self.gifts.state(), addons=self.extras.found(), extras=self.extras.state(),
                         saved=dict(count=len(self.saved_here()), rows=[dict(id=q["id"], text=self.label(q, q["amount"]), sender=q["sender"], why=q["why"], maybe=q["maybe"]) for q in self.saved_here()[:100]]),
                         elsewhere=len(self.queue) - len(waiting), gifts=[[n, c, self.gifts.find(n)] for n, c in self.gift_list()[:40]],
                         launch=game7d.launch_options(self.settings["game"]), events=list(self.events),
@@ -963,6 +990,7 @@ class Engine:
         with self.lock:
             merged = store.merge(self.settings, changes)
             merged["friends"] = {**merged["friends"], "players": self.settings["friends"]["players"]}  # only the Allow button adds people
+            merged["extras"] = self.settings["extras"]  # add-ons check these themselves
             validate(merged)
             if merged["friends"] != self.settings["friends"] or merged["game"]["max_alive"] != self.settings["game"]["max_alive"]:
                 self.tell_friends(merged)
@@ -1123,6 +1151,8 @@ class Engine:
                 self.watch_friends()
             except (OSError, ValueError, KeyError) as error:
                 logging.warning("Friends' rewards: %s", error)
+            with self.lock:
+                self.extras.each("tick")
             if self.dirty:
                 try:
                     self.save_session()

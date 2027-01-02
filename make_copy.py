@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory() as work:
     top = Path(work) / "Stream HQ Lite"
     skip = shutil.ignore_patterns("__pycache__")
     shutil.copytree(root / "app", top / "app", ignore=skip)
-    shutil.copytree(root / "tests", top / "tests", ignore=shutil.ignore_patterns("__pycache__", "test_seven_plus.py"))  # that one needs the add-on's folder
+    shutil.copytree(root / "tests", top / "tests", ignore=shutil.ignore_patterns("__pycache__", "test_seven_plus.py", "test_stream_events.py"))  # those need the add-ons' folders
     shutil.copytree(runtime, top / "runtime", ignore=skip)
     for path in (root / "package").iterdir():
         text = path.read_bytes().decode("utf-8")

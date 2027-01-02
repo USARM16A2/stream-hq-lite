@@ -65,6 +65,15 @@ Settings, session and `log.txt` are in `%LOCALAPPDATA%\Stream HQ Lite`. Run the 
 - `Engine.kind()` returns what the profile can do: `SevenDays` or `addons.AddOn`, with the same methods.
 - Add-ons are in `addons\<id>` in the settings folder. Their code only runs while their profile's rewards are on.
 
+## Add-ons for the stream itself
+- `"extends": "stream"` in `addon.json`: no game and no profile of its own. `extras.py` loads them at start and after one is added. Their class `Extra` is asked at the points marked `self.extras` in `engine.py`. Each call is guarded, so a mistake in one can't stop the counts or the rewards.
+- `Engine.kind()` is the game with what they add on top (`wrap`), `Engine.game()` is the game alone. One reward can become several (`split` in `enqueue`), so the waiting list only ever holds the game's own rewards and `safetime`.
+- Their rewards are called `mix:...` or `safetime` (`extra_action`), so rows with them are kept while the add-on is away.
+- Settings are in `settings.extras[add-on][profile]`. They go along when a profile is copied, packaged or removed.
+- `page.js` from the add-on is loaded into the page and adds to `MENUS` with `extraPage`.
+- `addons/stream-events` is the one there is. Combos belong to one profile, so to one game. Gifts and group calls are never added up across platforms. Its gift history is in `gift history` in the settings folder, one file for each stream, and not in update backups or problem reports.
+- A random pick carries the rest of its list as `others` in the waiting list. If the game says no, `settle` tries the next one.
+
 ## Gifts, likes and commands
 - Gifts and Likes in the Actions tab show the same rule list, split by trigger. In the 7 Days to Die profile, message rows are kept in `profile_rules.seven`, because older versions would refuse them in `rules`.
 - Commands are in `settings.commands`. An empty `profile` means everywhere. A row for one viewer wins over the same word for everyone.

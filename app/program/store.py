@@ -84,6 +84,7 @@ def default_settings():
         "welcomed": not brand.get("generic", False),
         "first_steps": {"live": False, "overlay": False, "tested": False, "actions": False, "hidden": False},  # the list on the Live tab
         "prompts": [],  # the user's own saved prompts
+        "extras": {},  # what people set up in add-ons for the stream itself: {add-on: {profile: ...}}, see extras.py
         "profile_rules": {},  # rewards of every profile except 7 Days to Die, which uses "rules" below
         # Rows for Twitch and YouTube, for every profile. Apart from the others, because versions before 1.9 refuse them.
         "platform_rules": {"seven": [

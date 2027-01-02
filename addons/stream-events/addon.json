@@ -1,0 +1,7 @@
+{
+ "id": "stream-events",
+ "name": "Stream Events",
+ "version": "1.0.0",
+ "extends": "stream",
+ "rewards": []
+}
