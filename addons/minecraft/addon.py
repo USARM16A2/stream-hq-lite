@@ -9,6 +9,7 @@ import re
 import socket
 import struct
 import time
+import unicodedata
 from pathlib import Path
 
 from addons import Failed, Hold, Uncertain
@@ -21,6 +22,7 @@ read_lines = world.read_lines
 TAG = "streamhq"  # on everything this add-on spawns, so the limit counts only those
 MONSTERS = ("zombie", "skeleton", "spider", "creeper")
 WEATHER_SECONDS = 120
+LINK = re.compile(r"https?://|www\.|\b[\w-]+\.(?:com|net|org|gg|tv|io|co|me|ly|link|shop|xyz|live|store|ru)\b", re.I)
 WAVE = 5  # most spawns in one go; the rest stays waiting
 NO_SERVER = "There is no Minecraft world yet. Press Make my world on the Live tab."
 
@@ -31,6 +33,25 @@ def quoted(text):
     for c in "".join(c if c.isprintable() else " " for c in str(text)):
         out += c if c.isascii() and c not in '"\\' else f"\\u{ord(c):04x}" if ord(c) < 65536 else f"\\U{ord(c):08x}"
     return f'"{out}"'
+
+
+def plain(text):
+    """Fancy letters become normal ones and emoji go, because Minecraft's chat can't draw many of them."""
+    kept = "".join(" " if unicodedata.category(c) == "Cc" else c for c in unicodedata.normalize("NFKC", str(text))
+                   if ord(c) < 0x10000 and unicodedata.category(c) not in ("Cf", "Cs", "Co", "Cn", "So") and c not in "\ufe0e\ufe0f")
+    return " ".join(kept.split())
+
+
+def chat_line(have, platform, name, text):
+    """One message as the game's text, or nothing when it shouldn't be shown."""
+    who, said = plain(name), plain(text)
+    if not said or said.startswith("!") and have.get("chat_commands") != "on":
+        return ""
+    whole = f"{who} \n {said}".casefold()  # the filters see all of it, not only the part that fits
+    if LINK.search(whole) or any(re.search(rf"(?<!\w){re.escape(word.strip())}(?!\w)", whole) for word in have.get("chat_hide", "").split(",") if word.strip()):
+        return ""
+    parts = [f'{{text:{quoted(f"[{platform}] ")},color:"gray"}}'] if platform else []
+    return f'["",{",".join(parts + [f"{{text:{quoted((who[:24] or "Viewer") + ": ")},color:\"gold\"}}", f"{{text:{quoted(said[:160])},color:\"white\"}}"])}]'
 
 
 class Console:
@@ -97,7 +118,52 @@ class Panel:
     def __init__(self, folder):
         self.link = Link(folder)
         self.world = world.World(folder.parents[1] / "Minecraft", self.ask)
-        self.state, self.press, self.close = self.world.state, self.world.press, self.world.close
+        self.press, self.talk, self.name, self.again = self.world.press, Link(folder), "", 0  # talk: a line of its own, so chat and rewards don't wait for each other
+
+    def state(self):
+        try:
+            have = self.link.choices()
+        except Hold:
+            have = {}
+        return self.world.state() | dict(options=[
+            dict(id="chat", label="Show viewers' chat in Minecraft's chat", value=have.get("chat") == "on"),
+            *([dict(id="chat_commands", label="Also show !commands", value=have.get("chat_commands") == "on"),
+               dict(id="chat_hide", label="Never show these words or names (commas between)", value=have.get("chat_hide", ""))] if have.get("chat") == "on" else [])])
+
+    def set(self, option, value):
+        if option not in ("chat", "chat_commands", "chat_hide"):
+            raise Failed("That option isn't there.")
+        if option == "chat_hide":
+            value = ", ".join(sorted({" ".join(word.split()).casefold()[:60] for word in str(value).split(",")} - {""}))
+        else:
+            value = "on" if value is True else "off"
+        self.link.options.parent.mkdir(parents=True, exist_ok=True)
+        world.set_line(self.link.options, option, value)
+        if option == "chat":
+            self.talk.close()
+
+    def chat(self, rows):
+        """Viewers' messages in the game's own chat. Only the player sees them, and anyone watching the game's picture."""
+        try:
+            have = self.link.choices()
+        except Hold:
+            return
+        lines = [x for x in (chat_line(have, *row) for row in rows) if x] if have.get("chat") == "on" else []
+        if not lines or time.monotonic() < self.again:
+            return
+        try:
+            self.name = self.name or self.talk.player()
+            for text in lines:
+                if "No player" in self.talk.do(f"tellraw {self.name} {text}"):
+                    self.name = ""
+                    break
+        except (Hold, Uncertain):  # nobody is playing, so there is nobody to read it
+            self.talk.close()
+            self.name, self.again = "", time.monotonic() + 5
+
+    def close(self):
+        self.talk.close()
+        self.world.close()
 
     def ask(self, text):
         try:

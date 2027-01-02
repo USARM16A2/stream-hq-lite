@@ -188,7 +188,10 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/report/send":
                 reports.send(self.engine.updates.reports, self.engine.updates.version, body.get("what", ""), body.get("who", ""), body.get("details", ""))
             elif self.path == "/api/panel":
-                self.engine.panels.press(body.get("button"), body.get("checked"))
+                if "option" in body:
+                    self.engine.panels.set(body["option"], body.get("value"))
+                else:
+                    self.engine.panels.press(body.get("button"), body.get("checked"))
             elif self.path == "/api/shortcut":
                 shortcuts.make(self.engine.folder, body.get("places") or [])
             elif self.path == "/api/phone":
@@ -344,6 +347,8 @@ def main():
     engine.updates = Updates(folder)
     engine.phone = Phone(engine)
     engine.panels = panels.Panels(engine)
+    engine.on_chat = engine.panels.heard
+    threading.Thread(target=engine.panels.pass_on, daemon=True).start()
     engine.save_settings()  # keeps the game link key the same from the first start on
     engine.sources = {"twitch": Twitch(engine), "youtube": YouTube(engine)}
     for source in engine.sources.values():

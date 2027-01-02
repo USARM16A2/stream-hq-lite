@@ -7,6 +7,10 @@ Gifts, follows, likes and chat commands can:
 - **Give you items:** bread, torches, arrows, iron, diamonds, golden apples.
 - **Change the weather** for two minutes: clear, rain, thunderstorm.
 
+**Chat in the game:** tick **Show viewers' chat in Minecraft's chat** on the Live tab, and what viewers write shows up in the game's own chat,
+also while rewards are off. Messages with links never show. `!commands` are left out unless you want them, and you can list words and names to
+hide. Needs Stream HQ Lite 1.11 or newer.
+
 It gets its own profile with its own reward list. Nothing from it reaches another game.
 
 It works with **Minecraft: Java Edition** on a server you run yourself, which can be on your own PC. It uses the remote console that

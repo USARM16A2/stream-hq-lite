@@ -556,7 +556,7 @@ function drawSaved() {
   if (count > rows.length) $("#saved").append(el("li", `and ${(count - rows.length).toLocaleString()} more`));
 }
 /* ---------- a game add-on's own controls, see panels.py ---------- */
-let panelKey = "";
+let panelKey = "", panelOptions = "";
 const panelButtons = () => $$("#panel-buttons button").forEach(b => b.disabled = b.dataset.off === "1" || (b.dataset.checked === "1" && !$("#panel-check").checked));
 function drawPanel() {
   const p = state.panel, key = JSON.stringify(p); $("#game-panel").hidden = !p; if (!p || key === panelKey) return; panelKey = key;
@@ -567,7 +567,12 @@ function drawPanel() {
   $("#panel-check-row").hidden = !p.check; $("#panel-check-text").textContent = p.check; if (!p.check) $("#panel-check").checked = false;
   $("#panel-buttons").replaceChildren(...p.buttons.map(b => { const button = el("button", b.label, b.main ? "main" : ""); button.dataset.off = b.off ? "1" : ""; button.dataset.checked = b.checked ? "1" : "";
     button.onclick = () => { button.disabled = true; call("/api/panel", {button: b.id, checked: $("#panel-check").checked}).catch(() => {}).then(() => { panelKey = ""; refresh(); }); }; return button; }));
-  panelButtons();
+  panelButtons(); const options = JSON.stringify(p.options); if (options === panelOptions) return; panelOptions = options;
+  $("#panel-options").replaceChildren(...p.options.map(o => {
+    const tick = typeof o.value === "boolean", box = Object.assign(el("input"), tick ? {type: "checkbox", checked: o.value} : {value: o.value, maxLength: 2000, autocomplete: "off"}), line = el("label", "", tick ? "check" : "");
+    box.onchange = () => call("/api/panel", {option: o.id, value: tick ? box.checked : box.value}).catch(() => {}).then(() => { panelKey = panelOptions = ""; refresh(); });
+    line.append(...(tick ? [box, o.label] : [o.label, box])); return line;
+  }));
 }
 $("#panel-check").onchange = panelButtons;
 $("#panel-copy-button").onclick = () => navigator.clipboard.writeText($("#panel-copy").textContent).then(() => toast("Copied."), () => toast("Select the text and press Ctrl+C."));

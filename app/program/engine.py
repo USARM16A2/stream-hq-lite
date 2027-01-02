@@ -167,6 +167,7 @@ class Engine:
         self.earned, self.used = {}, {}  # when viewers last earned points, and when commands were last used
         self.stopping = threading.Event()
         self.sources = {}  # the Twitch and YouTube links, set by main
+        self.on_chat = None  # a game add-on that shows chat itself, set by main, see panels.py
         self.reset_if_old()  # a restart in the middle of a live keeps its counts
         self.extras = None
         self.extras = extras.Extras(self)
@@ -579,6 +580,8 @@ class Engine:
 
     def said(self, user, name, text, handles, platform, home=True):
         self.log("chat", text, name, platform=platform)
+        if self.on_chat:
+            self.on_chat(self.tag(platform), name, text)
         if self.rewards_on and self.settings["game"]["show_chat"]:
             self.chat_out.append((time.time(), f"{name}: {text}"))
         if not home:

@@ -177,6 +177,21 @@ class Minecraft(Base):
         p = self.panel(); self.assertTrue(p.state()); self.e.update_settings({"profile": "seven"}); self.assertIsNone(p.state())
         with self.assertRaises(ValueError): p.press("start", False)
 
+    def test_viewers_chat_shows_in_the_game(self):
+        p = self.panel(); self.e.on_chat = p.heard; threading.Thread(target=p.pass_on, daemon=True).start()
+        say = lambda text, name="Ann": self.e.on_event("chat", dict(comment=text, nickname=name, uniqueId=name, userId=name))
+        told = lambda: [c for c in self.mc.log if c.startswith("tellraw")]
+        say("before"); time.sleep(.6); self.assertEqual(self.mc.log, []); self.assertEqual([o["id"] for o in p.state()["options"]], ["chat"])  # off until ticked
+        p.set("chat", True); p.set("chat_hide", "Spoiler , bad bot,"); self.assertEqual([o["value"] for o in p.state()["options"]], [True, False, "bad bot, spoiler"])
+        for text in ("hi \u0001there \U0001f600 \ud835\udcf1", "!zombie", "see evil.com", "a SPOILER!", '"}] /op me \\'): say(text)
+        say("hey", "Bad Bot"); self.assertTrue(until(lambda: len(told()) == 2), told()); time.sleep(.5); self.assertEqual(len(told()), 2)
+        self.assertTrue(told()[0].startswith('tellraw Steve_1 ["",{text:"Ann: ",color:"gold"},{text:"hi there')); self.assertIn("\\u0022}] /op me \\u005c", told()[1])
+        self.assertFalse(self.e.rewards_on); p.set("chat_commands", True); say("!zombie"); self.assertTrue(until(lambda: "!zombie" in told()[-1]))
+        self.e.update_settings({"platforms": {"tiktok": True, "twitch": True}}); say("two places"); self.assertTrue(until(lambda: "[TikTok] " in told()[-1]))
+        self.mc.online = []; p.current().name = ""; say("nobody here"); time.sleep(.6); self.assertNotIn("nobody", told()[-1])
+        n = len(self.mc.log); self.e.update_settings({"profile": "seven"}); say("another game"); time.sleep(.6); self.assertEqual(len(self.mc.log), n)
+        with self.assertRaises(ValueError): p.set("chat", False)
+
     def test_shared_packages_keep_the_server_private(self):
         self.e.act("profile_add", dict(name="Minecraft", kind="addon:minecraft"))
         data = packages.make(self.e)[1]; self.assertNotIn(b"options.txt", data); self.assertNotIn(b"my server", data)

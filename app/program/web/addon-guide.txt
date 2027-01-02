@@ -49,6 +49,9 @@ class Panel:                                  # made when its profile is opened,
                                               # link ([text, address]), check (a box to tick; buttons with "checked": True need it), off
     def press(self, button, checked): ...     # a button was pressed. Raise Failed("why") to show a message.
     def close(self): ...                      # the app is closing
+  Optional: "options" in state, such as [{"id": "chat", "label": "Show chat", "value": True}], shown as a box to tick, or a text field when
+  value is text. set(self, id, value) is called when the user changes one.
+  Optional: chat(self, rows) gets viewers' messages as (platform, name, text), also while rewards are off. platform is empty when there is only one.
 The app has no window for programs: start them with subprocess.CREATE_NO_WINDOW. addons/minecraft is a full example.
 
 Adding to the built-in 7 Days to Die instead
