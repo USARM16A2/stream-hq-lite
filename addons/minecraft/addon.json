@@ -1,0 +1,22 @@
+{
+ "id": "minecraft",
+ "name": "Minecraft",
+ "version": "0.1.2",
+ "rewards": [
+  {"id": "spawn:random", "label": "Random monsters", "max": 50, "danger": true},
+  {"id": "spawn:zombie", "label": "Zombies", "max": 50, "danger": true},
+  {"id": "spawn:skeleton", "label": "Skeletons", "max": 50, "danger": true},
+  {"id": "spawn:spider", "label": "Spiders", "max": 50, "danger": true},
+  {"id": "spawn:creeper", "label": "Creepers", "max": 20, "danger": true},
+  {"id": "spawn:chicken", "label": "Chickens", "max": 50, "danger": true},
+  {"id": "item:bread", "label": "Bread", "max": 64},
+  {"id": "item:torch", "label": "Torches", "max": 64},
+  {"id": "item:arrow", "label": "Arrows", "max": 64},
+  {"id": "item:iron_ingot", "label": "Iron ingots", "max": 64},
+  {"id": "item:diamond", "label": "Diamonds", "max": 64},
+  {"id": "item:golden_apple", "label": "Golden apples", "max": 64},
+  {"id": "weather:clear", "label": "Clear sky (2 minutes)", "max": 10},
+  {"id": "weather:rain", "label": "Rain (2 minutes)", "max": 10},
+  {"id": "weather:thunder", "label": "Thunderstorm (2 minutes)", "max": 10}
+ ]
+}
