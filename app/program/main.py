@@ -135,7 +135,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, self.engine.overlay_state())
         elif path == "/api/state" and self.headers.get("X-Stream-HQ") == "1":
             self.reply(200, self.engine.state() | {"updates": self.engine.updates.state(), "phone": self.engine.phone.state(), "panel": self.engine.panels.state(), "addon_care": self.engine.care.state(), "sources": {name: source.state() for name, source in self.engine.sources.items()}, "address": ADDRESS,
-                             "starters": [dict(name=x["name"], about=x["about"]) for x in self.engine.starters()], "templates": colors.TEMPLATES, "shortcuts": shortcuts.available(), "app_icon": shortcuts.stamp(self.engine.folder), "own_icon": (self.engine.folder / "icon.png").exists(), "has_logo": store.has_logo(self.engine.folder)})
+                             "starters": [dict(name=x["name"], about=x["about"]) for x in self.engine.starters()], "templates": colors.TEMPLATES, "shortcuts": shortcuts.available(), "installed": bool(shortcuts.starter()), "app_icon": shortcuts.stamp(self.engine.folder), "own_icon": (self.engine.folder / "icon.png").exists(), "has_logo": store.has_logo(self.engine.folder)})
         else:
             self.reply(404, {"error": "Not found"})
 

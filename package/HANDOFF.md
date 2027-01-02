@@ -30,6 +30,14 @@
 
 Settings, session and `log.txt` are in `%LOCALAPPDATA%\Stream HQ Lite`. Run the tests with `runtime\python.exe -B tests\test_lite.py` and the same for `tests\test_platforms.py` and `tests\test_updates.py`.
 
+## Installer
+- `make_installer.py` in the repository turns the zip download into `Stream-HQ-Lite-Setup.exe` (NSIS, sources in `installer/`). It holds the same program, in `%LOCALAPPDATA%\Programs\Stream HQ Lite`, for one Windows user and without administrator rights. The zip stays available.
+- `Stream HQ Lite.exe` only starts `runtime\pythonw.exe` with `app\launch.py`, so updates from inside the app work the same and never replace it. `shortcuts.py` points shortcuts at it when it is there.
+- The installer and uninstaller never touch the settings folder. Uninstalling removes only shortcuts that open the installed copy.
+- The installer closes a running copy first, also one from a zip, and waits until its files are free.
+- Neither .exe is signed, so Windows warns about the download.
+- Tried in Wine: fresh install over a running 1.11 zip copy, installing again, update, uninstall. In Wine the app needs `CopyFile2` switched off in Python's `shutil.py`, because Wine doesn't have it.
+
 ## Rules the code keeps
 - Rewards start off every time. A profile without a game only shows messages (`@message`), which work with rewards off.
 - A gift streak counts once, when it ends. Repeated message ids are ignored. A follow pays once per viewer, ever.

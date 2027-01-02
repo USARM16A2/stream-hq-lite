@@ -483,7 +483,7 @@ $("#welcome-done").onclick = async () => {
   try {
     const platforms = welcomePicks(), handle = platforms.tiktok ? $("#welcome-handle").value.trim() : "", channel = platforms.youtube ? $("#welcome-channel").value.trim() : "", t = state.sources.twitch, twitch = platforms.twitch && t.login || "";
     await call("/api/settings", {welcomed: true, platforms, handle, youtube: {channel}, stream_name: $("#welcome-name").value.trim() || handle || twitch || channel || "My Stream"});
-    if (state.shortcuts && $("#welcome-shortcut").checked) shortcut(["desktop", "start"], "Stream HQ Lite is on your desktop and in your Start menu.");
+    if (state.shortcuts && !state.installed && $("#welcome-shortcut").checked) shortcut(["desktop", "start"], "Stream HQ Lite is on your desktop and in your Start menu.");
     $("#welcome").close(); if (platforms.youtube || platforms.twitch && !t.signed_in) { goTo("stream"); } refresh();
   } catch {}
 };
@@ -571,7 +571,7 @@ function draw() {
   $("#design-old").hidden = !state.look.old; $("#design-remove").hidden = $("#design-name-row").hidden = !state.look.own; if ($("#design-name") !== document.activeElement) $("#design-name").value = state.look.designs.find(d => d.id === state.look.current)?.name ?? "";
   if (state.look.preview !== previewKey) { previewKey = state.look.preview; sizePreview(); }
   if (appIconKey !== state.app_icon) { appIconKey = state.app_icon; $("#app-icon").href = $("#app-icon-now").src = "app.ico?" + appIconKey; }
-  $("#app-icon-reset").hidden = !state.app_icon; $$(".shortcut-only").forEach(x => x.hidden = !state.shortcuts); $("#welcome-shortcut-row").hidden = !state.shortcuts;
+  $("#app-icon-reset").hidden = !state.app_icon; $$(".shortcut-only").forEach(x => x.hidden = !state.shortcuts); $("#welcome-shortcut-row").hidden = !state.shortcuts || state.installed;
   $("#icon-reset").hidden = !state.own_icon; $("#wallets").textContent = state.wallets ? `${state.wallets.toLocaleString()} viewers have points` : ""; $$(".points").forEach(x => x.hidden = !s.points.on);
   if (startersKey !== (startersKey = state.starters.map(x => x.name).join("|"))) $("#starters").replaceChildren(...state.starters.map((x, number) => { const line = el("li", "", "starter"), text = el("div"), b = el("button", "Add"); b.setAttribute("aria-label", "Add " + x.name); text.append(el("b", x.name), el("span", x.about)); b.onclick = () => unsaved() || call("/api/starter", {number}).then(() => { toast(`Added. It's the profile you're in now.`); refresh(); }, () => {}); line.append(text, b); return line; }));
   if ($("#welcome").open) welcomeDraw();

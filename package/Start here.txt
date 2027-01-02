@@ -5,7 +5,11 @@ What it does
 - Gives you one overlay link for OBS or TikTok LIVE Studio: counts, goal bar, alerts, notice.
 - With a game add-on, turns gifts, subs, follows and the like into things that happen in your game.
 
-First start
+First start with the installer (Stream-HQ-Lite-Setup.exe)
+Open it, and if Windows shows a blue warning, choose More info, then Run anyway. Then go on with step 4 below.
+To remove the app, use Windows Settings, Apps. Your settings stay, in case you come back.
+
+First start with the zip
 1. Right-click the zip and choose Extract All. Put the folder somewhere it can stay.
 2. Double-click "Start Stream HQ Lite". If Windows shows a blue warning, choose More info, then Run anyway.
    (It appears because the file came from the internet.) There is nothing to install.

@@ -41,15 +41,21 @@ def available():
     return os.name == "nt" and (store.BASE.parent / "runtime/pythonw.exe").exists()
 
 
+def starter():
+    """Stream HQ Lite.exe, when the app came from the installer. The zip has no such file."""
+    path = store.BASE.parent / "Stream HQ Lite.exe"
+    return path if path.exists() else None
+
+
 def make(folder, places, only_existing=False):
     places = [p for p in PLACES if p in places]
     if not places:
         raise ValueError("Choose where the shortcut goes.")
     if not available():
         raise ValueError("Shortcuts only work in the Windows download.")
-    home = store.BASE.parent
-    values = dict(HQ_PLACES=",".join(places), HQ_NAME=NAME, HQ_FOLDER=str(home), HQ_TARGET=str(home / "runtime/pythonw.exe"),
-                  HQ_ARGUMENTS=f'-I -B "{store.BASE / "launch.py"}"', HQ_ICON=str(icon(folder)), HQ_ONLY_EXISTING="1" if only_existing else "")
+    home, own_exe = store.BASE.parent, starter()
+    values = dict(HQ_PLACES=",".join(places), HQ_NAME=NAME, HQ_FOLDER=str(home), HQ_TARGET=str(own_exe or home / "runtime/pythonw.exe"),
+                  HQ_ARGUMENTS="" if own_exe else f'-I -B "{store.BASE / "launch.py"}"', HQ_ICON=str(icon(folder)), HQ_ONLY_EXISTING="1" if only_existing else "")
     shell = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32/WindowsPowerShell/v1.0/powershell.exe"
     try:
         done = subprocess.run([str(shell), "-NoProfile", "-NonInteractive", "-EncodedCommand", base64.b64encode(SCRIPT.encode("utf-16-le")).decode()],
@@ -59,7 +65,8 @@ def make(folder, places, only_existing=False):
         problem = str(error)
     if problem:
         logging.warning("Shortcut: %s", problem[:500])
-        raise ValueError("Windows didn't allow the shortcut. Try Add desktop shortcut in the app's folder.")
+        raise ValueError("Windows didn't allow the shortcut. " + ("In the Start menu, right-click Stream HQ Lite and choose Open file location to copy it from there."
+                         if own_exe else "Try Add desktop shortcut in the app's folder."))
 
 
 def set_icon(folder, data):
@@ -83,7 +90,7 @@ def beside_the_app(folder):
     """A shortcut with the icon next to Start Stream HQ Lite, which Windows shows with a plain picture."""
     link, target = store.BASE.parent / NAME, str(store.BASE.parent / "runtime/pythonw.exe")
     try:
-        if available() and not (link.exists() and target.encode("utf-16-le") in link.read_bytes()):
+        if available() and not starter() and not (link.exists() and target.encode("utf-16-le") in link.read_bytes()):
             make(folder, ["folder"])
     except (OSError, ValueError):
         logging.info("No shortcut beside the app.")
