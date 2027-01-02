@@ -38,7 +38,7 @@ def quoted(text):
 def plain(text):
     """Fancy letters become normal ones and emoji go, because Minecraft's chat can't draw many of them."""
     kept = "".join(" " if unicodedata.category(c) == "Cc" else c for c in unicodedata.normalize("NFKC", str(text))
-                   if ord(c) < 0x10000 and unicodedata.category(c) not in ("Cf", "Cs", "Co", "Cn", "So") and c not in "\ufe0e\ufe0f")
+                   if ord(c) < 0x10000 and unicodedata.category(c) not in ("Cf", "Cs", "Co", "Cn", "So") and c not in "\ufe0e\ufe0f\u00a7")
     return " ".join(kept.split())
 
 

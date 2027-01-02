@@ -9,7 +9,7 @@ Gifts, follows, likes and chat commands can:
 
 **Chat in the game:** tick **Show viewers' chat in Minecraft's chat** on the Live tab, and what viewers write shows up in the game's own chat,
 also while rewards are off. Messages with links never show. `!commands` are left out unless you want them, and you can list words and names to
-hide. Needs Stream HQ Lite 1.11 or newer.
+hide. It's off until you tick it, because people watching your stream can read it too.
 
 It gets its own profile with its own reward list. Nothing from it reaches another game.
 
@@ -18,7 +18,7 @@ every Minecraft server has, so no mod is needed. It doesn't work in a normal sin
 that belongs to someone else. Made for Minecraft 26.4.
 
 ## Start
-Needs Stream HQ Lite 1.10 or newer.
+Needs Stream HQ Lite 1.11 or newer.
 1. In Stream HQ Lite, turn rewards off. In **Setup**, press **Add a downloaded add-on** and choose `Minecraft.zip`.
 2. On the **Live** tab, under **My Minecraft world**, read Mojang's agreement, tick the box, and press **Make my world**. The app gets
    Minecraft's server from Mojang (about 170 MB) and starts a new private world on your PC. Your own worlds stay as they are, and nobody

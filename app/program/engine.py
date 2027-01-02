@@ -580,9 +580,8 @@ class Engine:
 
     def said(self, user, name, text, handles, platform, home=True):
         self.log("chat", text, name, platform=platform)
-        if self.on_chat:
-            self.on_chat(self.tag(platform), name, text)
-        if self.rewards_on and self.settings["game"]["show_chat"]:
+        shown = self.on_chat and self.on_chat(self.tag(platform), name, text)
+        if not shown and self.rewards_on and self.settings["game"]["show_chat"]:
             self.chat_out.append((time.time(), f"{name}: {text}"))
         if not home:
             return

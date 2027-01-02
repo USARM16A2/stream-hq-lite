@@ -71,9 +71,15 @@ class Panels:
 
     # ---------- viewers' chat, for games that can show it ----------
     def heard(self, platform, name, text):
-        """Called for every message, so it only notes it down. `platform` is empty when there is just one."""
-        if self.engine.row()["kind"].startswith("addon:"):
+        """Called for every message, so it only notes it down. `platform` is empty when there is just one.
+        Answers if the game shows chat this way, so that it isn't shown twice."""
+        try:
+            takes = hasattr(self.current(), "chat")
+        except Exception:
+            return False  # its card on the Live tab says so
+        if takes:
             self.lines.append((time.monotonic(), platform, name, text))
+        return takes
 
     def pass_on(self):
         """Runs in a thread of its own, so a slow game never holds up the stream."""
