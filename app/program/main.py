@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import certs  # noqa: E402
 certs.install()  # before anything connects
 
+import addoncare  # noqa: E402
 import addons  # noqa: E402
 import colors
 import gifts  # noqa: E402
@@ -133,7 +134,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/overlay/state":
             self.reply(200, self.engine.overlay_state())
         elif path == "/api/state" and self.headers.get("X-Stream-HQ") == "1":
-            self.reply(200, self.engine.state() | {"updates": self.engine.updates.state(), "phone": self.engine.phone.state(), "panel": self.engine.panels.state(), "sources": {name: source.state() for name, source in self.engine.sources.items()}, "address": ADDRESS,
+            self.reply(200, self.engine.state() | {"updates": self.engine.updates.state(), "phone": self.engine.phone.state(), "panel": self.engine.panels.state(), "addon_care": self.engine.care.state(), "sources": {name: source.state() for name, source in self.engine.sources.items()}, "address": ADDRESS,
                              "starters": [dict(name=x["name"], about=x["about"]) for x in self.engine.starters()], "templates": colors.TEMPLATES, "shortcuts": shortcuts.available(), "app_icon": shortcuts.stamp(self.engine.folder), "own_icon": (self.engine.folder / "icon.png").exists(), "has_logo": store.has_logo(self.engine.folder)})
         else:
             self.reply(404, {"error": "Not found"})
@@ -167,7 +168,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not 0 < size <= addons.LIMIT:
                     raise ValueError("That file is too big to be an add-on.")
                 data = self.rfile.read(size)
-                return self.add_on(data)
+                self.add_on(data)
+                return self.engine.care.look_again()
             if not 0 <= size <= 500_000:
                 raise ValueError("Too large")
             body = json.loads(self.rfile.read(size) or b"{}")
@@ -197,7 +199,17 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/phone":
                 self.engine.phone.set(bool(body.get("on")), bool(body.get("new_key")))
             elif self.path == "/api/addon/check":
-                return self.reply(200, {"text": packages.check_folder(self.engine)})
+                text = packages.check_folder(self.engine)
+                self.engine.care.look_again()
+                return self.reply(200, {"text": text})
+            elif self.path == "/api/addon/update":
+                return self.reply(200, {"text": self.engine.care.update(body.get("id"))})
+            elif self.path == "/api/addon/restore":
+                return self.reply(200, {"text": self.engine.care.restore(body.get("id"))})
+            elif self.path == "/api/addon/remove":
+                return self.reply(200, {"text": self.engine.care.remove(body.get("id"))})
+            elif self.path == "/api/addon/game":
+                return self.reply(200, {"text": self.engine.care.game_part(body.get("id"), body.get("folder"))})
             elif self.path == "/api/addon/folder":
                 place = self.engine.folder / "addons"
                 place.mkdir(parents=True, exist_ok=True)
@@ -205,6 +217,7 @@ class Handler(BaseHTTPRequestHandler):
                     os.startfile(place)
             elif self.path == "/api/update/check":
                 self.engine.updates.check(by_hand=True)
+                self.engine.care.check(by_hand=True)
             elif self.path.split("?")[0] == "/api/update/install":
                 return self.update(self.engine.updates.install_offer)
             elif self.path.split("?")[0] == "/api/update/back":
@@ -298,7 +311,7 @@ def take_over(old, new):
 
 def problem_report(engine):
     """Everything useful for fixing a problem, without keys, passwords, server details or viewer names."""
-    state = engine.state()
+    state, care = engine.state(), engine.care.state()
     game = {k: v for k, v in state["settings"]["game"].items() if k not in ("token", "server_password", "server_host", "player")}
     lines = [f"Stream HQ Lite {engine.updates.version} problem report", f"Windows: {platform.platform()}, Python {platform.python_version()}",
              f"Profile: {state['settings']['profile']}, TikFinity connected: {state['connected']}, live: {state['live']}",
@@ -306,7 +319,8 @@ def problem_report(engine):
              f"Rewards on: {state['rewards_on']}, game: {state['game']['text']}, waiting: {len(state['queue'])}",
              f"Game settings: {json.dumps(game)}", f"Own overlay design: {state['look']['own']}, failed update: {engine.updates.saved().get('failed') or 'none'}",
              f"Profiles: {', '.join(p['kind'] for p in state['settings']['profiles'])}, phone control on: {engine.phone.server is not None}",
-             "Add-ons: " + (", ".join(a["id"] + (f" ({a['problem']})" if a["problem"] else "") for a in state["addons"]) or "none"),
+             "Add-ons: " + (", ".join(" ".join(filter(None, (a["id"], a["version"], f"({a['problem']})" if a["problem"] else "", f"(in the game: {a['mod']})" if a["mod"] else ""))) for a in care["rows"]) or "none")
+             + "".join(f", {a['id']} ({'removed' if a['removed'] else 'files missing'})" for a in care["missing"]),
              f"Creature names found: {len(state['creatures'])}", "Rewards: " + "; ".join(
                  f"{r['trigger']} {r['value']} -> {r['action']} x{r['amount']}" for r in state["rules"] if r["enabled"]),
              "Commands: " + "; ".join(f"{c['command']} -> {c['action']} x{c['amount']}" for c in state["commands"] if c["enabled"]),
@@ -349,6 +363,7 @@ def main():
     engine.panels = panels.Panels(engine)
     engine.on_chat = engine.panels.heard
     threading.Thread(target=engine.panels.pass_on, daemon=True).start()
+    engine.care = addoncare.AddonCare(engine)
     engine.save_settings()  # keeps the game link key the same from the first start on
     engine.sources = {"twitch": Twitch(engine), "youtube": YouTube(engine)}
     for source in engine.sources.values():
@@ -359,6 +374,7 @@ def main():
     link.start()
     threading.Thread(target=engine.housekeeping, daemon=True).start()
     threading.Thread(target=engine.updates.watch, args=(engine.stopping,), daemon=True).start()
+    threading.Thread(target=engine.care.watch, args=(engine.stopping,), daemon=True).start()
     settled = threading.Timer(3, engine.updates.healthy)
     settled.daemon = True
     settled.start()

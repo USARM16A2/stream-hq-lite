@@ -2,6 +2,9 @@
  "id": "minecraft",
  "name": "Minecraft",
  "version": "1.1.0",
+ "date": "2027-01-02",
+ "needs": "1.10.1",
+ "notes": ["Viewers' chat can show up in Minecraft's own chat. Turn it on in the My Minecraft world card on the Live tab"],
  "panel": true,
  "rewards": [
   {"id": "spawn:random", "label": "Random monsters", "max": 50, "danger": true},

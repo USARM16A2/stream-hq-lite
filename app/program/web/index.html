@@ -15,6 +15,7 @@
   <button data-tab="live">Live</button><button data-tab="actions">Actions</button><button data-tab="overlay">Overlay</button><button data-tab="prompts">Prompts</button><button data-tab="setup">Setup</button>
 </nav>
 <div id="update-bar" hidden><span id="update-text"></span> <button id="update-install" class="main">Update now</button> <button id="update-later">Later</button></div>
+<div id="addon-bar" role="status" hidden><span id="addon-bar-text"></span> <button id="addon-bar-go" class="main"></button> <button id="addon-bar-later">Later</button></div>
 <div id="offline" hidden>Stream HQ Lite is closed. Start it again from its folder, then this page comes back by itself.</div>
 <main>
 <section id="live">
@@ -308,9 +309,12 @@
     <p>1. <a href="https://github.com/USARM16A2/stream-hq-lite/tree/main/addons" target="_blank" rel="noopener">Download an add-on</a>. Leave the zip as it is, in your Downloads folder.<br>2. Press Add a downloaded add-on and choose that zip.</p>
     <button id="addon-file" class="main">Add a downloaded add-on</button>
     <h3>Your add-ons</h3>
-    <ul id="addons" class="queue plain"></ul>
-    <p>Did you put the zip in the add-ons folder yourself? Press Check the folder again. Add-ons run on this computer like any other program, so only use ones you made or that come from someone you trust.</p>
-    <div class="row"><button id="addon-check">Check the folder again</button><button id="addon-folder">Open the add-ons folder</button></div>
+    <ul id="addons" class="plain"></ul>
+    <p id="addon-message" class="warn" hidden></p>
+    <p>Once an add-on is in this list, you can delete the zip you downloaded. Add-ons run on this computer like any other program, so only use ones you made or that come from someone you trust.</p>
+    <details class="prompt"><summary>For people who make add-ons</summary>
+      <p class="after">This folder holds the installed add-ons themselves. Don't delete anything in it: use Remove above. If you put an add-on in it yourself, press Check the folder again.</p>
+      <div class="row"><button id="addon-check">Check the folder again</button><button id="addon-folder">Open the add-ons folder</button></div></details>
     <input type="file" id="addon-pick" accept=".zip" hidden></div>
   </div>
   <div class="page" id="page-profiles">

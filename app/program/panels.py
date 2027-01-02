@@ -36,6 +36,27 @@ class Panels:
                 self.all[addon.id] = (stamp, addon.module().Panel(addon.folder))
             return self.all[addon.id][1]
 
+    def check_free(self, identity, name):
+        """Its files can't be changed while it is in the middle of something, such as getting a game's server."""
+        known = self.all.get(identity)
+        try:
+            told = known[1].state() if known else {}
+        except Exception:
+            return
+        if told.get("status") == "waiting":
+            raise ValueError(f"{name} is still busy: {line(told.get('text'))} Try again when that is done.")
+
+    def let_go(self, identity):
+        """The add-on is being removed, so what it runs is closed first."""
+        addon = addons.load(self.engine.folder, identity)
+        if addon.panel:
+            with self.lock:
+                known = self.all.pop(identity, None)
+            try:
+                (known[1] if known else addon.module().Panel(addon.folder)).close()
+            except Exception:
+                logging.exception("Closing an add-on's panel")
+
     def state(self):
         try:
             panel = self.current()

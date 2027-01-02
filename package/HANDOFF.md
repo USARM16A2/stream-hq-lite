@@ -19,6 +19,8 @@
 | `app/program/looks.py`, `web/design-*.css` | Overlay designs: built-in ones and the user's own. |
 | `app/program/packages.py`, `starters.json` | Packages: profiles to share, and the ready ones. |
 | `app/program/addons.py` | Add-ons: loads, installs and runs them. `web/addon-guide.txt` is the guide for writing one. |
+| `app/program/addoncare.py` | Looks after installed add-ons: newer versions, putting back missing files, removing. |
+| `app/program/gamemods.py` | The part of an add-on that sits in the game's own folder. |
 | `app/program/panels.py` | A game add-on's own buttons on the Live tab, such as Start world. |
 | `app/program/phone.py`, `qr.py`, `web/phone.html` | Phone control on port 18771. |
 | `app/program/store.py` | Default settings, saving with a backup copy. |
@@ -65,6 +67,13 @@ Settings, session and `log.txt` are in `%LOCALAPPDATA%\Stream HQ Lite`. Run the 
 - The game's web service answers 404 for a command it doesn't know, not an error text. Ask `help <command>` first to find out if a mod is there.
 - `Engine.kind()` returns what the profile can do: `SevenDays` or `addons.AddOn`, with the same methods.
 - Add-ons are in `addons\<id>` in the settings folder. Their code only runs while their profile's rewards are on.
+
+## Updating, restoring and removing add-ons
+- `addons.json` next to `latest.json` lists the newest version of each published add-on, with a SHA-256 and `needs`, the oldest app version it works with. The app reads it when it looks for its own updates. Only installed add-ons are offered, and nothing is installed by itself. An add-on without a `version` is someone's own and is never offered one. The id decides which add-on is meant, so a changed copy should get its own id; the replaced one is kept as `Before ...` in the add-ons folder.
+- An update runs with rewards on and while live. The files change under `engine.lock`, between two events, and `run_game` opens the link again because `stamp()` changed. The new code is tried first. `settings.json` stays. An add-on whose panel says `waiting` (getting a server, starting a world) is left alone until that is done.
+- `add-on copies` in the settings folder has a zip of each installed add-on. That is how the app knows one went missing, and how it puts it back without internet. Remove deletes the copy, moves the files to `removed add-ons`, closes the add-on's world and takes its mod out of the game. It never touches profiles, rewards or what the add-on made.
+- The game's part is compared file by file, not by version. It changes only while the game is closed, and what was there goes to `game mod backups`. Only one copy of a game is looked after: Steam's, or the folder the user typed. Other copies need the mod by hand.
+- A folder `test-addons` in `app/program` (`addons.json` and zips) is used instead of the published list. It is only for test copies. `make_update.py` refuses to make a release with it.
 
 ## Add-ons for the stream itself
 - `"extends": "stream"` in `addon.json`: no game and no profile of its own. `extras.py` loads them at start and after one is added. Their class `Extra` is asked at the points marked `self.extras` in `engine.py`. Each call is guarded, so a mistake in one can't stop the counts or the rewards.

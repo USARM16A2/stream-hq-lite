@@ -18,7 +18,7 @@ every Minecraft server has, so no mod is needed. It doesn't work in a normal sin
 that belongs to someone else. Made for Minecraft 26.4.
 
 ## Start
-Needs Stream HQ Lite 1.11 or newer.
+Needs Stream HQ Lite 1.10.1 or newer.
 1. In Stream HQ Lite, turn rewards off. In **Setup**, press **Add a downloaded add-on** and choose `Minecraft.zip`.
 2. On the **Live** tab, under **My Minecraft world**, read Mojang's agreement, tick the box, and press **Make my world**. The app gets
    Minecraft's server from Mojang (about 170 MB) and starts a new private world on your PC. Your own worlds stay as they are, and nobody

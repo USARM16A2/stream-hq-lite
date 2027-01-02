@@ -7,11 +7,15 @@ only does two things: say whether the game is reachable, and carry out one rewar
 It is a zip with two files at the top: addon.json and addon.py. Other files may sit beside them.
 The user installs it in Setup > Games and add-ons. That makes a profile for it with its own reward list and
 overlay switches. App updates never touch add-ons. Installing one with the same id replaces the old one and keeps a backup.
+The add-on's folder is replaced when a newer version is added. Only settings.json stays when the app itself offers the update, so
+keep anything else the user makes, such as a world, in a folder of its own: folder.parents[1] / "My add-on".
 
 addon.json
 {
   "id": "playrooms",                 small letters, numbers, - and _. Never change it later.
   "name": "Playrooms",
+  "version": "1.0.0",                optional, shown in Setup. Raise it with each change.
+  "date": "2027-01-31",              optional, the day this version came out. Shown next to it.
   "rewards": [
     {"id": "balls", "label": "Balls", "max": 500},
     {"id": "chaos", "label": "Chaos mode", "max": 1, "danger": true}
@@ -53,6 +57,12 @@ class Panel:                                  # made when its profile is opened,
   value is text. set(self, id, value) is called when the user changes one.
   Optional: chat(self, rows) gets viewers' messages as (platform, name, text), also while rewards are off. platform is empty when there is only one.
 The app has no window for programs: start them with subprocess.CREATE_NO_WINDOW. addons/minecraft is a full example.
+
+A part in the game's own folder, optional
+For a mod that goes with the add-on. In addon.json: "game_mod": {"folder": "MyMod", "steam": "The Game", "has": "TheGame_Data", "into": "Mods", "programs": ["TheGame.exe"]}
+folder: the mod's folder in the add-on, copied as it is. steam: the game's folder name in Steam. has: a folder that is always in the game's folder.
+into: where mods go (Mods if left out). user_mods: optional, a second place under %APPDATA% that the game loads mods from, such as "MyGame/Mods". programs: the game's programs, because files can only change while it's closed.
+Setup then has a button that puts it in the game, and one that updates it when the add-on has a newer one. Never make the user copy files.
 
 Adding to the built-in 7 Days to Die instead
 Put "extends": "seven" in addon.json. The rewards then join the 7 Days to Die profile, next to the built-in ones, and no new
