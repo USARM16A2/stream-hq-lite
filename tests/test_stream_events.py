@@ -126,7 +126,7 @@ class Events(Base):
         self.both(); self.act("calls", rows=[group(action="@message", text="Saved by {count}!", need=2, where="twitch")]); row = self.x.setup()["calls"][0]
         self.say("a"); key = (row["id"], "twitch"); self.x.groups[key]["twitch:a"] = (time.monotonic() - 61, "a"); self.say("b"); self.assertNotIn("Saved by 2!", self.shown())
         self.say("a", platform="youtube"); self.say("c", platform="youtube"); self.assertNotIn("Saved by 2!", self.shown()); self.assertEqual(list(self.x.groups), [key])
-        self.say("c"); self.assertIn("Saved by 2!", self.shown()); self.x.groups[key] = {"z": (0, "z")}; self.x.tick(); self.assertEqual(self.x.groups, {})
+        self.say("c"); self.assertIn("Saved by 2!", self.shown()); self.x.groups[key] = {"z": (time.monotonic() - 61, "z")}; self.x.tick(); self.assertEqual(self.x.groups, {})
 
     def test_group_call_can_set_off_a_combo(self):
         help_, = self.made(mix("Rescue", ("clear", 1), ("safetime", 60))); self.act("calls", rows=[group(action=help_, need=2)]); self.e.update_settings(dict(platforms=dict(twitch=True))); self.on()
