@@ -535,6 +535,14 @@ class AddOns(Base):
             with self.assertRaises(ValueError): shortcuts.make(self.folder, ["desktop"])
             with self.assertRaises(ValueError): shortcuts.make(self.folder, ["elsewhere"])
 
+    def test_shortcuts_of_an_installed_copy_open_its_exe(self):
+        home = self.folder / "installed"; (home / "app").mkdir(parents=True); (home / "Stream HQ Lite.exe").write_bytes(b"MZ")
+        with mock.patch.object(shortcuts, "available", return_value=True), mock.patch.object(shortcuts.subprocess, "run") as run, mock.patch.object(shortcuts.store, "BASE", home / "app"):
+            run.return_value = mock.Mock(returncode=0, stderr=b"")
+            shortcuts.make(self.folder, ["desktop"]); env = run.call_args.kwargs["env"]
+            self.assertEqual((env["HQ_TARGET"], env["HQ_ARGUMENTS"]), (str(home / "Stream HQ Lite.exe"), ""))
+            run.reset_mock(); shortcuts.beside_the_app(self.folder); run.assert_not_called()
+
 
 class Profiles(Base):
     def test_add_switch_rename_remove(self):
